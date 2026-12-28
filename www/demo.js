@@ -54,7 +54,15 @@ globalThis.FormaDemo = (() => {
     const alternate = cycle === 1 ? goal === 0 : goal === 1;
     const details = FormaMotion.exercises[exercise];
     let span;
-    if (exercise === 'bench') {
+    if (details.observe) {
+      // Ejemplo de lectura del ángulo libre, sin simular una técnica de referencia.
+      const [a, b, c] = details.joints[goal].landmarks;
+      const angle = (145 - 60 * flex) * radians;
+      world[a] = point(0, -0.3);
+      world[b] = point(0, 0);
+      world[c] = point(0.3 * Math.sin(angle), -0.3 * Math.cos(angle));
+      span = 1;
+    } else if (exercise === 'bench') {
       press(world, flex, alternate);
       span = 1.38;
     } else if (exercise === 'squat') {

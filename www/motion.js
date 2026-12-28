@@ -87,13 +87,14 @@ globalThis.FormaMotion = (() => {
     return { side: chosen, angle: angle(a, b, c) };
   }
 
-  function measure(frame, exercise, kg, side) {
+  function measure(frame, exercise, kg, side, goal = 0) {
     if (!frame?.points || !frame.width || !frame.height) return null;
     const pixels = frame.points.map(p => p && ({ x: p.x * frame.width, y: p.y * frame.height, z: 0 }));
     const details = exercises[exercise];
     if (!details) return null;
-    if (details.range) {
-      const sample = movementMetrics(details, frame.points, pixels, side);
+    if (details.range || details.observe) {
+      const joint = details.observe ? details.joints[goal] : details;
+      const sample = movementMetrics(joint, frame.points, pixels, side);
       return Number.isFinite(sample?.angle) ? sample : null;
     }
     const result = exercise === 'bench' ? benchMetrics(frame, pixels) : squatMetrics(frame, pixels, side);
@@ -146,6 +147,8 @@ globalThis.FormaMotion = (() => {
       this.details = exercises[exercise];
       this.heldMs = 0;
       this.bestHoldMs = 0;
+      this.minAngle = null;
+      this.maxAngle = null;
       this.resetTracking();
     }
 
@@ -165,7 +168,7 @@ globalThis.FormaMotion = (() => {
       if (this.lastTime !== null && (time - this.lastTime > gapLimit || time < this.lastTime)) {
         this.resetTracking();
       }
-      const sample = measure(frame, this.exercise, this.kg, this.side);
+      const sample = measure(frame, this.exercise, this.kg, this.side, this.goal);
       if (!sample) {
         this.currentHoldMs = 0;
         this.holding = false;
@@ -174,7 +177,7 @@ globalThis.FormaMotion = (() => {
 
       if (this.last && sample.side === this.last.side) {
         const alpha = clamp(1 - Math.exp(-(time - this.lastTime) / 80), 0.15, 1);
-        const keys = this.details.range ? ['angle'] : ['angle', 'metric', 'elevation'];
+        const keys = this.details.range || this.details.observe ? ['angle'] : ['angle', 'metric', 'elevation'];
         for (const key of keys) {
           sample[key] = this.last[key] + alpha * (sample[key] - this.last[key]);
         }
@@ -182,6 +185,12 @@ globalThis.FormaMotion = (() => {
       const elapsed = this.lastTime === null ? 0 : time - this.lastTime;
       this.last = sample;
       this.lastTime = time;
+      if (this.details.observe) {
+        this.side = sample.side;
+        this.minAngle = Math.min(this.minAngle ?? sample.angle, sample.angle);
+        this.maxAngle = Math.max(this.maxAngle ?? sample.angle, sample.angle);
+        return { sample, phase: 'Medición libre', hint: 'Ángulo en directo, sin evaluar la técnica.' };
+      }
       if (this.details.hold) return this.updateHold(sample, elapsed);
       if (this.details.range) return this.updateMovement(sample, time);
       const isTop = sample.angle >= 152 && sample.elevation >= (this.exercise === 'bench' ? 0.6 : 0.78);

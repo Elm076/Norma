@@ -7,6 +7,7 @@ globalThis.FormaExercises = (() => {
   const shoulder = { joint: 'Hombro', landmarks: [23, 11, 13], trace: [13, 14] };
   const ankle = { joint: 'Tobillo', landmarks: [25, 27, 31], trace: [27, 28] };
   const wrist = { joint: 'Muñeca', landmarks: [13, 15, 19], trace: [19, 20] };
+  const neck = { joint: 'Cuello', landmarks: [7, 11, 23], trace: [7, 8] };
   const arms = { joint: 'Apertura', span: [15, 16, 11, 12], trace: [15, 16] };
   const legs = { joint: 'Apertura', span: [25, 26, 23, 24], trace: [25, 26] };
 
@@ -91,78 +92,124 @@ globalThis.FormaExercises = (() => {
       start: 'Empieza con el torso elevado y acerca el pecho a las rodillas.' },
   };
 
-  function movement(name, group, pattern, pose = pattern) {
-    return { name, group, pose, ...patterns[pattern], metric: 'Recorrido',
-      goals: ['Recorrido', 'Ritmo'], variants: ['Al menos 90 %', 'Mín. 2,5 s'] };
-  }
-
-  return {
+  Object.assign(patterns, {
     bench: {
-      name: 'Press de banca', group: 'Pecho',
       goals: ['Pectoral', 'Tríceps'], variants: ['Agarre medio', 'Agarre cerrado'],
       icons: ['chest', 'triceps'], view: 'Desde los pies del banco',
       setup: 'Centra el móvil a los pies del banco, ligeramente elevado. Deja visibles ambos hombros, codos y muñecas durante todo el recorrido.',
       start: 'Empieza con las manos arriba.', metric: 'Agarre / hombros', joint: 'Codo',
       moments: ['Hombro', 'Codo'], trace: [15, 16],
     },
-    incline: movement('Press de banca inclinado', 'Pecho', 'incline'),
-    smith: movement('Press de banca en multipower', 'Pecho', 'chest', 'flat'),
-    machinePress: movement('Press plano en máquina de placas', 'Pecho', 'chest'),
-    convergingPress: movement('Press de banca convergente', 'Pecho', 'chest'),
-    isoPress: movement('Press de pecho isolateral', 'Pecho', 'chest'),
-    cableFly: movement('Cruce de poleas superior', 'Pecho', 'fly'),
-    pushup: movement('Flexiones', 'Pecho', 'pushup'),
-    dip: movement('Fondos en paralelas', 'Pecho', 'dip'),
-
-    shoulderPress: movement('Press de hombros', 'Hombros', 'overhead'),
-    lateral: movement('Elevación lateral', 'Hombros', 'lateral'),
-    machineLateral: movement('Elevación lateral en máquina', 'Hombros', 'lateral'),
-    lateralHold: { ...movement('Elevación lateral isométrica', 'Hombros', 'lateral'),
-      hold: true, goals: ['A 90°', 'A 60°'], variants: ['75° a 105°', '45° a 75°'],
-      metric: 'Tiempo', start: 'Eleva los brazos y mantén el ángulo elegido.' },
-    reverseFly: movement('Aperturas inversas en máquina', 'Hombros', 'reverse'),
-
-    pullup: movement('Dominadas', 'Espalda', 'pullup'),
-    neutralPullup: movement('Dominadas con agarre neutro', 'Espalda', 'pullup'),
-    pulldown: movement('Jalón al pecho', 'Espalda', 'pulldown'),
-    supinePulldown: movement('Jalón supino en máquina', 'Espalda', 'pulldown'),
-    row: movement('Remo inclinado', 'Espalda', 'bentRow'),
-    tRow: movement('Remo T', 'Espalda', 'bentRow'),
-    seatedRow: movement('Remo sentado', 'Espalda', 'row'),
-    isoRow: movement('Remo isolateral', 'Espalda', 'row'),
-
-    curl: movement('Curl de bíceps', 'Bíceps y antebrazos', 'curl'),
-    hammer: movement('Curl martillo', 'Bíceps y antebrazos', 'curl'),
-    scott: movement('Curl Scott', 'Bíceps y antebrazos', 'curl', 'scott'),
-    inclineCurl: movement('Curl inclinado sentado', 'Bíceps y antebrazos', 'curl', 'inclineCurl'),
-    cableCurl: movement('Curl en polea tras el cuerpo', 'Bíceps y antebrazos', 'curl', 'cableCurl'),
-    wristExtension: movement('Extensión de muñeca sentado', 'Bíceps y antebrazos', 'wrist'),
-    wristCurl: movement('Curl de muñeca tras la espalda', 'Bíceps y antebrazos', 'wrist', 'wristCurl'),
-
-    pushdown: movement('Extensión de tríceps en polea', 'Tríceps', 'pushdown'),
-    ropePushdown: movement('Tríceps en polea con cuerda', 'Tríceps', 'pushdown'),
-    overheadExtension: movement('Extensión de tríceps sobre la cabeza', 'Tríceps', 'overheadExtension'),
-
     squat: {
-      name: 'Sentadilla', group: 'Piernas y glúteos',
       goals: ['Cuádriceps', 'Glúteos'], variants: ['Énfasis en rodilla', 'Énfasis en cadera'],
       icons: ['quads', 'glutes'], view: 'De perfil, a la altura de la cadera',
       setup: 'Coloca el móvil de perfil y nivelado, a la altura de la cadera. Encuadra el cuerpo entero, desde los hombros hasta los pies.',
       start: 'Empieza de pie, de perfil.', metric: 'Tronco − tibia', joint: 'Rodilla',
       moments: ['Rodilla', 'Cadera'], trace: [23, 24],
     },
-    deadlift: movement('Peso muerto', 'Piernas y glúteos', 'hinge', 'deadlift'),
-    romanian: movement('Peso muerto rumano', 'Piernas y glúteos', 'hinge'),
-    thrust: movement('Hip thrust', 'Piernas y glúteos', 'thrust'),
-    lunge: movement('Zancadas', 'Piernas y glúteos', 'lunge'),
-    splitSquat: movement('Sentadilla búlgara', 'Piernas y glúteos', 'lunge'),
-    press: movement('Prensa de piernas', 'Piernas y glúteos', 'legPress'),
-    pendulum: movement('Prensa pendular', 'Piernas y glúteos', 'pendulum'),
-    extension: movement('Extensión de cuádriceps', 'Piernas y glúteos', 'legExtension'),
-    legCurl: movement('Curl femoral sentado', 'Piernas y glúteos', 'legCurl'),
-    adduction: movement('Aducción de cadera en máquina', 'Piernas y glúteos', 'adduction'),
-    calf: movement('Elevación de gemelos de pie', 'Piernas y glúteos', 'calf'),
-    donkey: movement('Gemelo burra', 'Piernas y glúteos', 'calf', 'donkey'),
-    cableCrunch: movement('Crunch en polea', 'Abdominales', 'crunch'),
+    flat: { ...patterns.chest, view: 'De perfil, junto al banco',
+      setup: 'Encuadra el hombro, el codo y la muñeca del mismo lado durante el press.' },
+    decline: { ...patterns.incline, setup: 'Encuadra el banco declinado y el brazo más cercano durante todo el press.' },
+    seatedOverhead: { ...patterns.overhead, pose: 'overhead', seated: true },
+    seatedLateral: { ...patterns.lateral, pose: 'lateral', seated: true },
+    lateralHold: { ...patterns.lateral, pose: 'lateral', hold: true, goals: ['A 90°', 'A 60°'],
+      variants: ['75° a 105°', '45° a 75°'], metric: 'Tiempo',
+      start: 'Eleva los brazos y mantén el ángulo elegido.' },
+    scott: patterns.curl,
+    inclineCurl: patterns.curl,
+    cableCurl: patterns.curl,
+    wristCurl: patterns.wrist,
+    donkey: patterns.calf,
+    deadlift: patterns.hinge,
+    rack: { ...patterns.hinge, pose: 'deadlift', range: [165, 115] },
+    squatRange: { ...patterns.legPress, pose: 'pendulum', range: [160, 90], trace: [23, 24],
+      view: 'De perfil, a la altura de la cadera',
+      setup: 'Incluye la cadera, la rodilla y el tobillo del lado visible durante toda la sentadilla.',
+      start: 'Empieza de pie. Baja y vuelve a la posición inicial.' },
+    stepUp: { ...knee, range: [90, 160], view: 'De perfil, junto al cajón',
+      setup: 'Encuadra la pierna apoyada en el cajón. Mantén el mismo lado hacia el móvil durante la serie.',
+      start: 'Empieza con el pie en el cajón y la rodilla flexionada.' },
+    proneCurl: { ...patterns.legCurl, view: 'De perfil, junto al banco' },
+    standingCurl: { ...patterns.legCurl, view: 'De perfil, junto a la pierna activa' },
+    abduction: { ...patterns.adduction, pose: 'adduction', range: [0.8, 1.9],
+      start: 'Empieza con las rodillas juntas y sepáralas.' },
+    bridge: { ...patterns.thrust, range: [125, 170], view: 'De perfil, cerca del suelo',
+      setup: 'Mantén visibles hombro, cadera y rodilla desde el suelo hasta la posición alta.' },
+    frontRaise: { ...shoulder, range: [10, 90], view: 'De perfil, a la altura del hombro',
+      setup: 'Encuadra cadera, hombro y codo del brazo más cercano.',
+      start: 'Empieza con los brazos abajo y elévalos por delante.' },
+    straightArm: { ...shoulder, range: [145, 15], view: 'De perfil, junto a la máquina',
+      setup: 'Deja visibles la cadera, el hombro y el codo durante todo el arco.',
+      start: 'Empieza con los brazos elevados y bájalos hacia el cuerpo.' },
+    pullover: { ...shoulder, range: [90, 155], view: 'De perfil, junto al banco',
+      setup: 'Encuadra el hombro, la cadera y el codo al llevar el brazo hacia atrás.',
+      start: 'Empieza con los brazos sobre el pecho.' },
+    skull: { ...elbow, range: [160, 85], view: 'De perfil, junto al banco',
+      setup: 'Encuadra hombro, codo y mano durante la flexión del codo.',
+      start: 'Empieza con los brazos extendidos sobre el pecho.' },
+    kickback: { ...elbow, range: [90, 165], view: 'De perfil, junto al brazo activo',
+      setup: 'Incluye el hombro, el codo y la mano durante la extensión hacia atrás.',
+      start: 'Empieza con el codo flexionado.' },
+    upright: { ...elbow, range: [160, 60], view: 'De frente, con el torso visible',
+      setup: 'Deja espacio para que los codos se vean durante la subida.',
+      start: 'Empieza con las manos abajo y eleva los codos.' },
+    facePull: { ...elbow, range: [160, 80], view: 'De perfil, junto a la polea',
+      setup: 'Mantén el codo visible al acercar el agarre a la cara.',
+      start: 'Empieza con los brazos extendidos hacia la polea.' },
+    pallof: { ...elbow, range: [80, 165], view: 'De perfil, junto al brazo activo',
+      setup: 'Deja visibles el hombro, el codo y la muñeca durante el empuje.',
+      start: 'Empieza con el codo flexionado y extiende el brazo.' },
+    floorCrunch: { ...hip, range: [125, 95], view: 'De perfil, junto al tronco',
+      setup: 'Incluye el hombro, la cadera y la rodilla del mismo lado.',
+      start: 'Empieza con la espalda apoyada y eleva el torso.' },
+    situp: { ...hip, range: [125, 50], view: 'De perfil, cerca del suelo',
+      setup: 'Incluye el hombro, la cadera y la rodilla durante la incorporación.',
+      start: 'Empieza tumbado y eleva el tronco.' },
+    legRaise: { ...hip, range: [165, 90], trace: [25, 26], view: 'De perfil, cerca del suelo',
+      setup: 'Encuadra hombro, cadera y rodilla durante toda la elevación.',
+      start: 'Empieza tumbado con las piernas abajo.' },
+    hangRaise: { ...hip, range: [165, 90], trace: [25, 26], view: 'De perfil, a la altura de la cadera',
+      setup: 'Incluye el torso y los muslos al elevar las piernas.',
+      start: 'Empieza con los muslos en vertical.' },
+  });
+  patterns.highRaise = { ...patterns.frontRaise, pose: 'frontRaise', range: [10, 155] };
+
+  const groups = {
+    chest: 'Pecho', shoulders: 'Hombros', upper_back: 'Espalda', lower_back: 'Espalda',
+    lats: 'Espalda', traps: 'Espalda', biceps: 'Bíceps y antebrazos', forearms: 'Bíceps y antebrazos',
+    triceps: 'Tríceps', abdominals: 'Abdominales', neck: 'Cuello', full_body: 'Cuerpo completo',
+    cardio: 'Cardio', other: 'Otros', quadriceps: 'Piernas y glúteos', hamstrings: 'Piernas y glúteos',
+    calves: 'Piernas y glúteos', glutes: 'Piernas y glúteos', abductors: 'Piernas y glúteos',
+    adductors: 'Piernas y glúteos',
   };
+
+  // Para actividades sin un ciclo de referencia se observa una articulación,
+  // sin inferir repeticiones ni asignar una puntuación al movimiento.
+  function observe(group) {
+    const joints = group === 'Cuello' ? [neck, shoulder] :
+      group === 'Piernas y glúteos' || group === 'Cardio' ? [knee, hip] :
+      group === 'Bíceps y antebrazos' ? [elbow, wrist] :
+      ['Abdominales', 'Cuerpo completo', 'Otros'].includes(group) ? [hip, shoulder] : [shoulder, elbow];
+    return {
+      observe: true, joints, trace: [...new Set(joints.flatMap(j => j.trace))],
+      goals: joints.map(j => j.joint), variants: ['Ángulo libre', 'Ángulo libre'],
+      icons: ['focus', 'focus'], view: 'De perfil, con la articulación visible',
+      setup: group === 'Cuello' ? 'Encuadra de perfil la oreja, el hombro y la cadera. El ángulo de cuello usa esos tres puntos como referencia.' :
+        'Coloca el móvil de lado. Encuadra el cuerpo y deja visible la articulación que quieres observar.',
+      start: 'Elige una articulación para ver el ángulo y sus valores mínimo y máximo.',
+    };
+  }
+
+  return Object.fromEntries(FormaHevy.map(({ key, name, muscle, pattern, templates, aliases }) => {
+    const id = key ?? templates[0][0];
+    const group = groups[muscle];
+    const config = pattern === 'observe' ? observe(group) : patterns[pattern];
+    const details = {
+      name, group, muscle, pose: pattern, metric: 'Recorrido',
+      goals: ['Recorrido', 'Ritmo'], variants: ['Al menos 90 %', 'Mín. 2,5 s'],
+      aliases: [...(aliases ?? []), ...(templates ?? []).flatMap(([, en, es]) => [en, es])],
+      ...config,
+    };
+    return [id, details];
+  }));
 })();

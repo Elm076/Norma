@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../www/hevy.js';
 import '../www/exercises.js';
 import '../www/motion.js';
 import '../www/poses.js';

@@ -23,7 +23,7 @@ globalThis.FormaPoses = (() => {
     body[15] = step(body[13], forearm, 0.28);
   }
 
-  function front(body, pose, value) {
+  function front(body, pose, value, sitting) {
     let upper, lower;
     let y = -0.35;
     if (pose === 'pullup' || pose === 'pulldown') {
@@ -41,6 +41,9 @@ globalThis.FormaPoses = (() => {
     } else if (pose === 'overhead') {
       upper = 90 - value;
       lower = -90;
+    } else if (pose === 'upright') {
+      upper = value / 2 - 12;
+      lower = upper + 180 - value;
     }
     body[0] = point(0, y - 0.17);
     for (const side of [0, 1]) {
@@ -48,7 +51,7 @@ globalThis.FormaPoses = (() => {
       const shoulder = point(sign * 0.2, y);
       body[11 + side] = shoulder;
       body[23 + side] = point(sign * 0.15, y + 0.52);
-      const seated = pose === 'pulldown' || pose === 'adduction';
+      const seated = sitting || pose === 'pulldown' || pose === 'adduction';
       const kneeX = pose === 'adduction' ? 0.15 * value : 0.18;
       body[25 + side] = point(sign * kneeX, y + (seated ? 0.7 : 0.94));
       body[27 + side] = point(sign * kneeX, y + (seated ? 1.09 : 1.35));
@@ -70,15 +73,40 @@ globalThis.FormaPoses = (() => {
     const hip = point(0, 0);
     switch (pose) {
       case 'flat':
+      case 'decline':
       case 'incline':
       case 'chest': {
-        const direction = { flat: -180, incline: -135, chest: -90 }[pose];
+        const direction = { flat: -180, decline: -196, incline: -135, chest: -90 }[pose];
         torso(body, hip, direction);
         leg(body, pose === 'flat' ? 10 : 0, 90);
         const push = pose === 'chest' ? 0 : -90;
         arm(body, push + bend, push);
         break;
       }
+      case 'frontRaise':
+      case 'straightArm':
+        torso(body, hip, -90);
+        leg(body, 90, 90);
+        arm(body, 90 - value, 84 - value);
+        break;
+      case 'pullover':
+      case 'skull':
+        torso(body, hip, 180);
+        leg(body, 0, 90);
+        if (pose === 'skull') arm(body, -104, -104 - bend);
+        else arm(body, -value, -value - 10);
+        break;
+      case 'kickback':
+        torso(body, hip, -30);
+        leg(body, 72, 100);
+        arm(body, 170, 170 - bend);
+        break;
+      case 'facePull':
+      case 'pallof':
+        torso(body, hip, -90);
+        leg(body, 90, 90);
+        arm(body, bend / 2, -bend / 2);
+        break;
       case 'pushup': {
         const wrist = point(0.52, 0.32);
         body[15] = wrist;
@@ -144,12 +172,35 @@ globalThis.FormaPoses = (() => {
         leg(body, thigh, 90);
         break;
       }
+      case 'bridge': {
+        const thigh = -50 + 25 * progress;
+        const support = point(-0.45, 0);
+        torso(body, step(support, thigh - value + 180, 0.52), thigh - value);
+        leg(body, thigh, 105);
+        break;
+      }
+      case 'floorCrunch':
+      case 'situp':
+        torso(body, hip, -55 - value);
+        leg(body, -55, 125);
+        arm(body, -60, -165);
+        break;
+      case 'legRaise':
+        torso(body, hip, 180);
+        leg(body, value - 180, value - 180, value - 260);
+        break;
+      case 'hangRaise':
+        torso(body, hip, -90);
+        leg(body, value - 90, value - 90, value - 175);
+        arm(body, -78, -87);
+        break;
       case 'crunch':
         torso(body, hip, 72 - value);
         leg(body, 72, 180, 180);
         arm(body, 0, -125);
         break;
       case 'lunge':
+      case 'stepUp':
       case 'pendulum': {
         const shin = 90 + 0.27 * bend;
         const knee = step(point(0.22, 0.79), shin - 180, 0.42);
@@ -163,6 +214,14 @@ globalThis.FormaPoses = (() => {
         }
         break;
       }
+      case 'proneCurl':
+        torso(body, hip, 180);
+        leg(body, 0, -bend);
+        break;
+      case 'standingCurl':
+        torso(body, hip, -90);
+        leg(body, 90, 90 + bend);
+        break;
       case 'legPress':
         torso(body, hip, -148);
         leg(body, -35 - bend / 2, -35 + bend / 2);
@@ -184,8 +243,8 @@ globalThis.FormaPoses = (() => {
   function frame(body, details, progress) {
     const [start, end] = details.range;
     const value = start + progress * (end - start);
-    if (['lateral', 'overhead', 'pullup', 'pulldown', 'fly', 'reverse', 'adduction'].includes(details.pose)) {
-      front(body, details.pose, value);
+    if (['lateral', 'overhead', 'upright', 'pullup', 'pulldown', 'fly', 'reverse', 'adduction'].includes(details.pose)) {
+      front(body, details.pose, value, details.seated);
     } else {
       profile(body, details.pose, value, progress);
     }

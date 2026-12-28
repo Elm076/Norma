@@ -19,19 +19,6 @@
     byId('error').textContent = message;
   }
 
-  function populateExercises() {
-    const groups = new Map();
-    for (const [id, entry] of Object.entries(exercises)) {
-      if (!groups.has(entry.group)) {
-        const group = document.createElement('optgroup');
-        group.label = entry.group;
-        groups.set(entry.group, group);
-        byId('exercise').append(group);
-      }
-      groups.get(entry.group).append(new Option(entry.name, id));
-    }
-  }
-
   function jointLabel(details, value) {
     return details.span ? number(value.toFixed(2)) + '×' : Math.round(value) + '°';
   }
@@ -42,9 +29,10 @@
     const goal = Number(document.querySelector('input[name="goal"]:checked').value);
     const canvas = byId('guidePose');
     const photo = document.querySelector('.photo');
-    photo.hidden = !!details.range;
-    canvas.hidden = byId('guideMeasure').hidden = !details.range;
-    if (!details.range) {
+    byId('guideTag').textContent = details.observe ? 'Medición libre' : 'Referencia';
+    photo.hidden = !details.moments;
+    canvas.hidden = byId('guideMeasure').hidden = !!details.moments;
+    if (details.moments) {
       const bench = exercise === 'bench';
       byId('benchPose').style.display = bench ? '' : 'none';
       byId('squatPose').style.display = bench ? 'none' : '';
@@ -55,12 +43,13 @@
     for (let t = 800; t <= 2120; t += 60) {
       preview.draw(FormaDemo.frame(exercise, goal, t), t, false);
     }
-    byId('guideJoint').textContent = details.joint;
-    byId('guideRange').textContent = details.hold ? details.variants[goal] :
+    byId('guideJoint').textContent = details.observe ? details.goals[goal] : details.joint;
+    byId('guideRange').textContent = details.observe ? 'Sin puntuación' : details.hold ? details.variants[goal] :
       details.range.map(value => jointLabel(details, value)).join(' → ');
   }
 
   function criteria(exercise, details) {
+    if (details.observe) return 'El resumen muestra los ángulos mínimo y máximo observados en la imagen. La demo ilustra cómo se mide el ángulo. Este ejercicio no tiene una referencia de técnica ni cuenta repeticiones.';
     if (exercise === 'bench') return 'Comparamos la distancia entre muñecas con la anchura de hombros. Para pectoral usamos de 1,25 a 2 veces esa anchura y para tríceps de 0,78 a 1,24. También observamos el ángulo de los codos y el desnivel de las manos.';
     if (exercise === 'squat') return 'Comparamos la inclinación del tronco y la tibia en la parte baja. Para cuádriceps buscamos una diferencia de hasta 5° y para glúteos de 10° o más. También observamos el ángulo de la rodilla.';
     if (details.hold) return 'Sumamos el tiempo con el brazo dentro del rango de hombro elegido y medimos cuánto dura el tramo continuo más largo.';
@@ -84,7 +73,8 @@
     byId('kg').value = weights.get(exercise) ?? '0';
     byId('weightHint').textContent = details.moments ? 'Carga externa' : 'Opcional · registro';
     byId('view').textContent = details.view;
-    byId('goalTitle').textContent = details.hold ? 'Ángulo de hombro' :
+    byId('demoLabel').textContent = details.observe ? 'Probar medición' : 'Probar demo';
+    byId('goalTitle').textContent = details.observe ? 'Articulación que quieres observar' : details.hold ? 'Ángulo de hombro' :
       details.range ? 'Objetivo · ' + details.group : 'Objetivo muscular';
     const icons = details.icons || (details.hold ? ['focus', 'focus'] : ['focus', 'tempo']);
     for (const i of [0, 1]) {
@@ -92,7 +82,7 @@
       byId('variant' + i).textContent = details.variants[i];
       const icon = byId('muscle' + i);
       icon.setAttribute('href', '#' + icons[i]);
-      icon.parentElement.setAttribute('class', details.icons ? 'anatomy' : 'criterion');
+      icon.parentElement.setAttribute('class', details.moments ? 'anatomy' : 'criterion');
     }
     document.querySelector('input[name="goal"][value="0"]').checked = true;
     guide();
@@ -145,7 +135,10 @@
 
   function displaySample(s, sample) {
     byId('angle').textContent = sample ? jointLabel(s.details, sample.angle) : '—';
-    if (s.details.hold) {
+    if (s.details.observe) {
+      byId('count').textContent = s.running && s.coach.minAngle != null ? jointLabel(s.details, s.coach.minAngle) : '—';
+      byId('metric').textContent = s.running && s.coach.maxAngle != null ? jointLabel(s.details, s.coach.maxAngle) : '—';
+    } else if (s.details.hold) {
       const current = s.running ? s.coach.currentHoldMs : 0;
       const total = s.running ? s.coach.heldMs : 0;
       byId('count').textContent = metricLabel(s.exercise, current / 1000);
@@ -225,9 +218,10 @@
     const recording = !s.demo && s.capture.startRecording();
     byId('status').classList.toggle('recording', recording);
     byId('status').textContent = s.demo ? 'Demo' : recording ? 'Grabando' : 'En directo';
-    byId('liveNote').textContent = s.demo ? (s.details.hold ? 'Simulación de una serie isométrica' : 'Simulación de 3 repeticiones') :
+    byId('liveNote').textContent = s.demo ? (s.details.observe ? 'Ejemplo de medición del ángulo' :
+      s.details.hold ? 'Simulación de una serie isométrica' : 'Simulación de 3 repeticiones') :
       recording ? 'Vídeo sin audio · Máximo 3 min' : 'Grabación no disponible. Análisis en directo sin guardar vídeo.';
-    if (s.details.hold) displaySample(s, null);
+    if (s.details.hold || s.details.observe) displaySample(s, null);
     setHint('Serie iniciada', s.details.start);
   }
 
@@ -284,9 +278,9 @@
     const info = [details.goals[goal], details.variants[goal]];
     if (kg) info.push(number(kg) + ' kg');
     byId('sessionInfo').textContent = info.join(' · ');
-    byId('countName').textContent = details.hold ? 'Tramo actual' : 'Repeticiones';
-    byId('angleName').textContent = details.joint;
-    byId('metricName').textContent = details.metric;
+    byId('countName').textContent = details.observe ? 'Mínimo' : details.hold ? 'Tramo actual' : 'Repeticiones';
+    byId('angleName').textContent = details.observe ? details.goals[goal] : details.joint;
+    byId('metricName').textContent = details.observe ? 'Máximo' : details.metric;
     byId('loadPanel').hidden = !kg || !details.moments;
     for (const [i, joint] of (details.moments ?? []).entries()) {
       byId('joint' + i).textContent = joint;
@@ -332,6 +326,17 @@
     byId('summaryInfo').textContent = s.details.name + ' · ' + byId('sessionInfo').textContent;
     const list = byId('repList');
     list.replaceChildren();
+    if (s.details.observe) {
+      const { minAngle, maxAngle } = s.coach;
+      byId('score').textContent = minAngle == null ? '—' :
+        jointLabel(s.details, minAngle) + ' – ' + jointLabel(s.details, maxAngle);
+      byId('verdict').textContent = minAngle == null ? 'No se pudo medir el ángulo.' :
+        'Ángulo mínimo y máximo de ' + s.details.goals[s.goal].toLowerCase() + '.';
+      byId('repHeading').textContent = 'Medición libre';
+      list.textContent = minAngle == null ? s.details.setup : 'Duración ' + byId('clock').textContent +
+        ' · Sin conteo de repeticiones ni valoración de técnica.';
+      return;
+    }
     byId('repHeading').textContent = s.details.hold ? 'Mejor tramo continuo' : 'Por repetición';
     if (s.details.hold) {
       byId('score').textContent = metricLabel(s.exercise, s.coach.heldMs / 1000);
@@ -394,7 +399,8 @@
     const videoHint = native ? 'La reproducción está disponible hasta iniciar otra serie.' :
       'Descarga el vídeo antes de iniciar otra serie.';
     let demoHint = 'Movimiento simulado con cambio de variante en la segunda repetición.';
-    if (s.details.hold) demoHint = 'Simulación de una elevación lateral sostenida.';
+    if (s.details.observe) demoHint = 'Ángulos simulados para ilustrar la medición.';
+    else if (s.details.hold) demoHint = 'Simulación de una elevación lateral sostenida.';
     else if (s.details.range) demoHint = s.goal === 0 ?
       'La segunda repetición simulada tiene menos recorrido.' : 'La segunda repetición simulada es más rápida.';
     const note = video ? videoHint : s.demo ? demoHint : 'No se generó un vídeo.';
@@ -414,10 +420,9 @@
     show('setup');
   }
 
-  populateExercises();
-  byId('exercise').onchange = selectExercise;
+  FormaPicker(selectExercise);
   document.querySelector('.goals').onchange = () => {
-    if (exercises[selected].hold) guide();
+    if (exercises[selected].hold || exercises[selected].observe) guide();
   };
   byId('helpButton').onclick = byId('guide').onclick = () => byId('instructions').showModal();
   byId('dismiss').onclick = () => byId('instructions').close();

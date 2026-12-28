@@ -4,9 +4,18 @@ PoC para Android e iOS con una interfaz en español y análisis local de pose. S
 
 ## Probar la app
 
-Abre [www/index.html](www/index.html), selecciona un ejercicio y pulsa **Probar demo**. En unos 13 segundos se simulan tres repeticiones o una serie isométrica. Las coordenadas artificiales alimentan el mismo analizador que la cámara. Pulsa la imagen o el esquema para consultar el encuadre y los criterios del movimiento.
+Abre [www/index.html](www/index.html) y pulsa **Buscar ejercicio**. Escribe el nombre en español o inglés, con o sin tildes. Puedes combinar palabras en cualquier orden, buscar por músculo y filtrar por zona. Prueba «jalon», «bench press» o «rumano mancuernas». La lupa abre la lista y la tecla Intro elige el primer resultado. Cerrar el buscador conserva el ejercicio, el objetivo y el peso.
 
-El [catálogo local](www/exercises.js) agrupa los movimientos por zona muscular. Las variantes con barra y mancuernas comparten entrada. La selección de ejercicios de Hevy corresponde a las rutinas consultadas durante el desarrollo. El catálogo funciona sin iniciar sesión y los cambios posteriores en Hevy requieren actualizarlo.
+- **Con análisis** filtra los 271 ejercicios con referencia de movimiento. Pulsa **Probar demo** para simular tres repeticiones o una serie isométrica en unos 13 segundos. Varios ejercicios comparten una referencia de ángulo o de separación entre articulaciones.
+- **Medición libre** permite grabar las otras 160 actividades, elegir una articulación y observar el ángulo actual, el mínimo y el máximo. **Probar medición** muestra un ejemplo del ángulo. En este modo no hay conteo de repeticiones ni valoración de técnica.
+
+Las simulaciones alimentan el mismo analizador que la cámara. Pulsa la imagen o el esquema para consultar el encuadre y los criterios del movimiento.
+
+### Catálogo de ejercicios
+
+El [catálogo local](www/hevy.js) reúne las 451 plantillas activas de la biblioteca de Hevy comprobadas el 28 de diciembre de 2026 y 26 títulos personalizados encontrados en la cuenta. Las variantes con barra y mancuernas y los nombres equivalentes comparten ficha. Hay 431 fichas seleccionables. La búsqueda funciona sin conexión. Los cambios posteriores en Hevy requieren actualizar la copia local.
+
+Cada ficha enlaza los títulos de Hevy con un patrón de [medición](www/exercises.js). Los identificadores públicos permiten comprobar la cobertura. Los ejercicios personalizados conservan sus nombres como alias, sin identificadores de cuenta, rutinas ni credenciales. Para añadir un ejercicio sin referencia específica usa el patrón `observe`. Al cambiar el catálogo, actualiza los recuentos en [las pruebas](tests/catalog.test.mjs) y la versión de caché en [sw.js](www/sw.js).
 
 Para usar la cámara web, ejecuta desde la carpeta que contiene este README y abre [localhost](http://localhost:8000).
 
@@ -67,7 +76,7 @@ El **momento externo por lado** se estima en N·m mediante `(kg × 9,81 / 2) × 
 
 ## Verificación
 
-Ejecuta `node --test tests/*.test.mjs` para comprobar los ciclos, variantes, encuadre, escalado del peso y pérdidas de seguimiento con datos sintéticos. Para validar el PoC en cada móvil, contrasta el conteo con el vídeo, repite el mismo gesto con el otro objetivo y comprueba la respuesta al tapar una articulación durante la bajada.
+Ejecuta `npm test` para comprobar la cobertura del catálogo, el buscador, los filtros, la medición libre, los ciclos, las variantes, el encuadre, el escalado del peso y las pérdidas de seguimiento con datos sintéticos. Para validar el PoC en cada móvil, contrasta el conteo con el vídeo, repite el mismo gesto con el otro objetivo y comprueba la respuesta al tapar una articulación durante la bajada.
 
 <details>
 <summary>Imagen de referencia</summary>

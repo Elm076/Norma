@@ -12,7 +12,10 @@
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <script defer src="hevy.js"></script>
   <script defer src="exercises.js"></script>
+  <script defer src="search.js"></script>
+  <script defer src="picker.js"></script>
   <script defer src="motion.js"></script>
   <script defer src="poses.js"></script>
   <script defer src="demo.js"></script>
@@ -28,7 +31,7 @@
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="focus" viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4"/><circle cx="12" cy="12" r="3.5"/></symbol>
-    <symbol id="weight" viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><path d="M7 12h10M1 12h2m18 0h2"/><rect x="3" y="5" width="4" height="14" rx="1"/><rect x="17" y="5" width="4" height="14" rx="1"/></g></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.8a1 1 0 0 1 1.5-.9l12 7.2a1 1 0 0 1 0 1.8l-12 7.2a1 1 0 0 1-1.5-.9Z"/></symbol>
     <symbol id="switch" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 0-15-6L3 8m0-5v5h5m-5 5a9 9 0 0 0 15 6l3-3m-5 0h5v5"/></symbol>
@@ -85,20 +88,19 @@
           </svg>
         </span>
         <canvas id="guidePose" width="720" height="720" aria-hidden="true" hidden></canvas>
-        <span class="tag"><svg><use href="#focus"/></svg>Referencia</span>
+        <span class="tag"><svg><use href="#focus"/></svg><span id="guideTag">Referencia</span></span>
         <span id="guideMeasure" hidden><small id="guideJoint"></small><strong id="guideRange"></strong></span>
         <span class="caption"><span><small>Coloca la cámara</small><strong id="view">Desde los pies del banco</strong></span>
           <span class="expand"><svg><use href="#arrow"/></svg></span>
         </span>
       </button>
       <div class="config">
-        <label for="exercise">Ejercicio</label>
-        <div class="select">
-          <svg><use href="#weight"/></svg>
-          <span id="exerciseName" aria-hidden="true"></span>
-          <select id="exercise"></select>
+        <label id="exerciseLabel" for="exercise">Buscar ejercicio</label>
+        <button id="exercise" class="select" value="bench" aria-haspopup="dialog" aria-controls="exercisePicker" aria-labelledby="exerciseLabel exerciseName">
+          <svg><use href="#search"/></svg>
+          <span id="exerciseName"></span>
           <svg><use href="#chevron"/></svg>
-        </div>
+        </button>
         <fieldset>
           <legend id="goalTitle">Objetivo muscular</legend>
           <div class="goals">
@@ -127,7 +129,7 @@
         </div>
         <p id="error" role="alert" hidden></p>
         <button id="start" class="primary"><svg><use href="#camera"/></svg>Activar cámara</button>
-        <button id="demo" class="secondary"><svg><use href="#play"/></svg>Probar demo</button>
+        <button id="demo" class="secondary"><svg><use href="#play"/></svg><span id="demoLabel">Probar demo</span></button>
         <p class="privacy"><svg><use href="#lock"/></svg>El vídeo se procesa en tu dispositivo</p>
       </div>
     </section>
@@ -179,6 +181,35 @@
       </div>
     </section>
   </main>
+  <dialog id="exercisePicker" aria-labelledby="pickerTitle">
+    <div class="dialog-heading">
+      <h2 id="pickerTitle">Elegir ejercicio</h2>
+      <button class="round" id="closePicker" aria-label="Cerrar buscador"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="search-field">
+      <svg><use href="#search"/></svg>
+      <input id="exerciseSearch" type="search" autofocus autocomplete="off" autocapitalize="off" spellcheck="false"
+        enterkeyhint="search" placeholder="Nombre o músculo" aria-label="Buscar por nombre o músculo" aria-controls="exerciseResults">
+      <button id="clearSearch" aria-label="Borrar búsqueda" hidden><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="filters">
+      <div>
+        <select id="groupFilter" aria-label="Grupo muscular"><option value="">Todas las zonas</option></select>
+        <svg><use href="#chevron"/></svg>
+      </div>
+      <label><input id="analysisOnly" type="checkbox">Con análisis</label>
+    </div>
+    <div id="resultCount" role="status"></div>
+    <div id="exerciseResults"></div>
+    <div id="noResults" hidden>
+      <strong>Sin coincidencias</strong>
+      <p>Prueba otro nombre o cambia los filtros.</p>
+      <button id="resetFilters">Borrar búsqueda y filtros</button>
+    </div>
+  </dialog>
+  <template id="exerciseOption">
+    <button class="exercise-option"><span><b></b><small></small></span><svg aria-hidden="true"><use href="#tick"/></svg></button>
+  </template>
   <dialog id="instructions">
     <div class="dialog-heading">
       <h2>Cómo funciona</h2>

@@ -103,14 +103,11 @@ h1 { font-size: clamp(35px, 3.35vw, 48px); line-height: 1.07; letter-spacing: -.
 .expand { background: #ffffff19; border-color: #ffffff6b; flex: none; backdrop-filter: blur(10px) }
 .config { min-width: 0; align-self: start }
 label, legend, .load-label { font-size: 15px; font-weight: 640; letter-spacing: -.015em }
-.select { margin: 12px 0 26px; position: relative }
+.select { margin: 12px 0 26px; position: relative; width: 100%; text-align: left; border-radius: var(--radius) }
 .select svg { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); pointer-events: none }
 .select svg:last-child { left: auto; right: 18px; width: 18px }
 #exerciseName, .goals label, .stepper, .secondary, .counters { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface) }
-#exerciseName { display: block; padding: 17px 42px 17px 54px; font-size: 17px; font-weight: 540 }
-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px }
-option, optgroup { background: var(--surface); color: var(--ink) }
-.select:has(:focus-visible) #exerciseName { outline: 3px solid var(--accent); outline-offset: 3px }
+#exerciseName { width: 100%; padding: 17px 42px 17px 54px; font-size: 17px; font-weight: 540 }
 fieldset { min-width: 0 }
 .goals { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 26px }
 .goals label { position: relative; padding: 18px 10px 18px 14px; display: flex; align-items: center; gap: 12px }
@@ -173,7 +170,7 @@ meter::-webkit-meter-optimum-value { background: var(--meter-fill); border-radiu
 #summary { max-width: 890px; margin: auto }
 .results { display: grid; grid-template-columns: 1fr 1fr; gap: 48px }
 .score { background: #164b36; color: white; border-radius: 22px; padding: 28px }
-.score strong { font-size: 53px; letter-spacing: -.06em; color: var(--lime) }
+.score strong { font-size: clamp(32px, 10.4vw, 53px); letter-spacing: -.06em; color: var(--lime) }
 .score p { margin-top: 6px; line-height: 1.5 }
 #replay { max-height: 46vh; width: 100%; background: #101914; border-radius: 18px; margin-top: 14px }
 #videoNote, #repList p { font-size: 14px; color: var(--muted); line-height: 1.5; margin-top: 8px }
@@ -187,7 +184,49 @@ dialog { background: var(--bg); color: var(--ink); border: 0; border-radius: 26p
 dialog::backdrop { background: #07160ea1; backdrop-filter: blur(4px) }
 dialog h3 { margin-top: 20px; font-size: 17px }
 dialog p { color: var(--muted); font-size: 15px; line-height: 1.5; margin-top: 9px }
+html:has(dialog[open]) { overflow: hidden }
+#exercisePicker[open] {
+  display: flex; flex-direction: column; width: min(94vw, 540px); height: min(90dvh, 730px);
+  max-height: 94dvh; padding: 20px 20px 0; overflow: hidden;
+}
+.search-field, .filters, .filters label { display: flex; align-items: center; gap: 10px }
+.search-field { margin: 16px 0 12px; background: var(--surface); padding: 0 8px 0 14px; min-height: 50px; border: 1px solid var(--border); border-radius: var(--radius) }
+.search-field:focus-within { border-color: var(--accent); box-shadow: inset 0 0 0 .7px var(--accent) }
+.search-field input { outline: 0; background: transparent; font-size: 16px; flex: 1; min-width: 0; appearance: none; padding: 0 }
+.search-field input::placeholder { color: var(--muted) }
+.search-field input::-webkit-search-cancel-button { display: none }
+.search-field svg { color: var(--green) }
+#clearSearch { width: 40px; height: 42px }
+.filters { justify-content: space-between }
+.filters div { position: relative; min-width: 0 }
+.filters select, .filters label { min-height: 42px; border-radius: 22px; background: var(--inset); font-size: 14px; font-weight: 600 }
+.filters select { appearance: none; max-width: 100%; padding: 0 34px 0 14px; text-overflow: ellipsis }
+.filters svg { position: absolute; top: 50%; transform: translateY(-50%); right: 12px; width: 16px; pointer-events: none }
+.filters label { gap: 7px; padding: 0 14px; white-space: nowrap; cursor: pointer }
+.filters input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent) }
+.filters label:has(:checked) { background: var(--selected); color: var(--green) }
+#resultCount { padding: 16px 2px 10px; color: var(--muted); font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--border) }
+#exerciseResults { overflow-y: auto; overscroll-behavior: contain; padding-block: 4px max(12px, env(safe-area-inset-bottom)) }
+.exercise-option { width: 100%; min-height: 66px; padding: 12px; text-align: left; justify-content: space-between; border-radius: 12px; outline-offset: -3px }
+.exercise-option b { font-size: 16px; letter-spacing: -.015em; font-weight: 600 }
+.exercise-option small { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); font-weight: 450 }
+.exercise-option[aria-current="true"] { color: var(--green); background: var(--selected) }
+.exercise-option[aria-current="false"] svg { display: none }
+#noResults { padding: 22px 4px; text-align: center; overflow: auto }
+#resetFilters { margin: 8px auto 0; color: var(--green); min-height: 44px }
+@media (max-width: 600px) {
+  #exercisePicker[open] { width: 100%; max-width: none; height: 100dvh; max-height: var(--visible-height, 100dvh); margin-block: 0; border-radius: 0; padding: max(12px,env(safe-area-inset-top)) 16px 0 }
+  .filters select, .filters label { font-size: 13px }
+}
+@media (max-height: 500px) {
+  #exercisePicker[open] { padding-top: 8px }
+  #exercisePicker .dialog-heading { position: absolute; right: 14px; top: 8px }
+  #pickerTitle { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  .search-field { margin: 0 50px 6px 0; min-height: 43px }
+  #resultCount { padding: 6px 2px }
+}
 @media (hover: hover) {
+  .exercise-option[aria-current="false"]:hover { background: var(--hover) }
   .primary:hover { background: var(--action-hover) }
   .secondary:hover, .stepper button:hover { background: var(--hover) }
   .hero:hover .expand { background: #164b36 }

@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../www/hevy.js';
+import '../www/exercises.js';
+import '../www/search.js';
+import '../www/motion.js';
+import '../www/poses.js';
+import '../www/demo.js';
+
+const { find } = FormaSearch;
+const entries = Object.entries(FormaExercises);
+
+test('cada plantilla del catálogo de Hevy tiene una única ficha y se encuentra por sus títulos', () => {
+  const ids = new Set();
+  const names = new Set();
+  let custom = 0;
+  for (const { key, name, templates = [], aliases = [] } of FormaHevy) {
+    const id = key ?? templates[0][0];
+    assert.ok(!names.has(name), name);
+    names.add(name);
+    assert.equal(find(name)[0], id, name);
+    assert.ok(FormaExercises[id].group && FormaExercises[id].setup, name);
+    for (const [template, english, spanish] of templates) {
+      assert.ok(!ids.has(template), template);
+      ids.add(template);
+      for (const title of [english, spanish]) assert.ok(find(title).includes(id), title);
+    }
+    for (const alias of aliases) assert.ok(find(alias).includes(id), alias);
+    custom += aliases.length;
+  }
+  assert.equal(ids.size, 451);
+  assert.equal(custom, 26);
+  assert.equal(names.size, 431);
+  assert.equal(entries.length, names.size);
+  assert.equal(find().length, names.size);
+});
+
+test('barra y mancuernas comparten ficha, mientras que los agarres y las máquinas se conservan', () => {
+  const byTitle = new Map();
+  for (const [id, e] of entries) for (const alias of e.aliases) byTitle.set(alias, id);
+  for (const [title, id] of byTitle) {
+    if (!title.endsWith('(Barbell)')) continue;
+    const pair = title.replace('(Barbell)', '(Dumbbell)');
+    if (byTitle.has(pair)) assert.equal(byTitle.get(pair), id, title);
+  }
+  assert.equal(find('press banca mancuernas')[0], 'bench');
+  assert.equal(find('barbell bench press')[0], 'bench');
+  assert.equal(find('Press de Banca (Máquina Smith)')[0], 'smith');
+  assert.notEqual(find('press banca agarre cerrado')[0], 'bench');
+  assert.equal(find('snatch')[0], find('dumbbell snatch')[0]);
+  assert.equal(find('peso muerto rumano barra')[0], find('peso muerto rumano mancuerna')[0]);
+});
+
+test('el buscador admite acentos, términos desordenados, grupos y filtros combinados', () => {
+  assert.deepEqual(find('  JALÓN   AL pecho  '), find('jalon pecho'));
+  assert.equal(find('  bulgaras   sentadillas ')[0], 'splitSquat');
+  assert.equal(find('press de hombro')[0], 'shoulderPress');
+  assert.equal(find('rdl')[0], 'romanian');
+  assert.equal(find('press banco')[0], 'bench');
+  assert.equal(FormaExercises[find('espalda')[0]].group, 'Espalda');
+  assert.equal(find('pull-ups')[0], 'pullup');
+  assert.equal(find('EMOM fondos')[0], 'dip');
+  assert.equal(find('lateral isometrico')[0], 'lateralHold');
+  assert.ok(find('dorsales').includes('pullup'));
+  assert.ok(find('femorales').includes('romanian'));
+  assert.deepEqual(find('correr', 'Cardio', true), []);
+  assert.equal(find('running', 'Cardio').length, 1);
+  assert.deepEqual(find('sin coincidencia xyz'), []);
+  assert.equal(find('  ', '', true).length, 271);
+  const rows = find('remo', 'Espalda', true);
+  assert.ok(rows.includes('tRow'));
+  assert.ok(rows.every(id => FormaExercises[id].group === 'Espalda' && !FormaExercises[id].observe));
+});
+
+test('la medición libre registra extremos por articulación sin contar ni puntuar ciclos', () => {
+  for (const [id, exercise] of entries) {
+    if (!exercise.observe) continue;
+    for (const goal of [0, 1]) {
+      const coach = new FormaMotion.Analyzer(id, goal, 15);
+      assert.equal(coach.update(null, 0).sample, undefined);
+      assert.equal(coach.minAngle, null);
+      for (let time = 0; time <= 4200; time += 100) {
+        const pose = FormaDemo.frame(id, goal, time);
+        const { sample } = coach.update(pose, time);
+        assert.ok(Number.isFinite(sample?.angle), exercise.name);
+        assert.equal(sample.moments, undefined);
+        assert.equal(sample.metric, undefined);
+      }
+      assert.equal(coach.reps.length, 0);
+      assert.ok(coach.minAngle >= 84 && coach.minAngle <= 86);
+      assert.equal(Math.round(coach.maxAngle), 145);
+      const lost = FormaDemo.frame(id, goal, 0);
+      lost.points[exercise.joints[goal].landmarks[1]].visibility = 0;
+      assert.equal(coach.update(lost, 5000).sample, undefined);
+      assert.equal(Math.round(coach.maxAngle), 145);
+    }
+  }
+});

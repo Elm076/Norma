@@ -63,7 +63,9 @@ globalThis.FormaOverlay = (() => {
       this.demo = demo;
       this.exercise = exercise;
       const details = FormaMotion.exercises[exercise];
-      this.edges = details.landmarks?.includes(19) ? [...edges, [15,19], [16,20]] : edges;
+      this.edges = edges;
+      if (details.trace.includes(19)) this.edges = [...edges, [15,19], [16,20]];
+      if (details.trace.includes(7)) this.edges = [...edges, [7,11], [8,12]];
       this.jointIds = [0, ...new Set(this.edges.flat())];
       this.trails = new Map(details.trace.map(id => [id, []]));
       this.joints = [];
