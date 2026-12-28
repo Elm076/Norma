@@ -200,6 +200,13 @@ globalThis.FormaExercises = (() => {
     };
   }
 
+  // Desde la posición inicial indicada, estos patrones vencen la carga al volver.
+  // El sentido vertical del punto seguido varía según el ejercicio y la cámara.
+  const eccentricFirst = new Set([
+    'bench', 'flat', 'incline', 'decline', 'chest', 'skull', 'pullover', 'pushup', 'dip',
+    'squat', 'pendulum', 'lunge', 'legPress', 'hinge', 'deadlift',
+  ]);
+
   return Object.fromEntries(FormaHevy.map(({ key, name, muscle, pattern, load, templates, aliases }) => {
     const id = key ?? templates[0][0];
     const group = groups[muscle];
@@ -210,6 +217,7 @@ globalThis.FormaExercises = (() => {
       aliases: [...(aliases ?? []), ...(templates ?? []).flatMap(([, en, es]) => [en, es])],
       ...config,
     };
+    if (!details.observe && !details.hold) details.eccentricFirst = eccentricFirst.has(details.pose);
     return [id, details];
   }));
 })();

@@ -61,9 +61,20 @@ Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` 
 
 ## Rendimiento y progresión
 
+La guía de cada ejercicio dinámico indica qué fase va primero. Forma muestra la fase en directo y registra por separado la **concéntrica** y la **excéntrica** de cada repetición completa. En sentadilla y press de banca se empieza arriba y la subida es concéntrica. En curl se empieza con el brazo extendido y la flexión es concéntrica. En jalón al pecho la concéntrica corresponde al tirón hacia abajo.
+
+| Métrica por repetición y por serie | Concéntrica | Excéntrica |
+| --- | --- | --- |
+| Duración, total y media por repetición | Sí | Sí |
+| Rapidez media y máxima (m/s) | Sí | Sí |
+| Aceleración media y máxima (m/s²) | Sí | — |
+| Fuerza media y máxima (N), si la carga permite estimarla | Sí | — |
+
+Las pausas detectadas en el cambio de sentido se contabilizan aparte. Si hay pocas muestras o baja visibilidad, el resumen muestra un guion en el dato afectado. El desglose indica el motivo. El momento por lado en N·m de press y sentadilla sigue indicando el pico del ciclo completo.
+
 Al finalizar una serie dinámica, indica las **repeticiones en reserva (RIR)** de 0 a 10. Cero significa que no podrías completar otra repetición. Si omites el RIR puedes revisar la cinemática y el vídeo. El 1RM y el guardado de series dinámicas requieren que elijas un valor.
 
-Pulsa **Guardar serie** para conservar el resumen en este dispositivo. **Ver series anteriores** muestra hasta 20 registros por ejercicio, objetivo y relación de polea, con una gráfica a partir de dos estimaciones de 1RM. Elige otra serie en **Comparar con** para ver el cambio en kilos y porcentaje. El historial usa `localStorage`, se pierde al borrar los datos de la app y excluye vídeo y coordenadas. Las demos solo se comparan entre sí en memoria hasta recargar la app.
+Pulsa **Guardar serie** para conservar el resumen y las métricas por fase de cada repetición en este dispositivo. **Ver series anteriores** muestra hasta 20 registros por ejercicio, objetivo y relación de polea, con una gráfica a partir de dos estimaciones de 1RM. Usa **Ver por repetición** para desplegar los datos individuales. Elige otra serie en **Comparar con** para ver el cambio en kilos y porcentaje. Las series guardadas antes del desglose conservan el 1RM y se identifican como registros sin fases. El historial usa `localStorage`, se pierde al borrar los datos de la app y excluye vídeo y coordenadas. Las demos solo se comparan entre sí en memoria hasta recargar la app.
 
 El **1RM estimado** usa una adaptación de Epley. Forma aproxima las repeticiones posibles sumando el RIR a las repeticiones detectadas y calcula `masa × (1 + (repeticiones + RIR) / 30)`. Para una única repetición sin reserva conserva la masa levantada. Como ejemplo, 60 kg × 6 con RIR 2 dan 76 kg. Una serie de 70 kg × 4 con RIR 1 da 81,7 kg, una diferencia de +7,5 %. [Fórmula de Epley y concepto de RIR](https://thecsca.ca/selecting-appropriate-training-load/).
 
@@ -71,18 +82,20 @@ La estimación incluye los ciclos marcados para revisar. Comprueba el conteo, el
 
 ### Cálculo de las métricas
 
-En las 270 fichas dinámicas, [performance.js](www/performance.js) sigue un punto corporal durante la parte detectada de cada ciclo. En press de banca usa el centro de las muñecas y en sentadilla el hombro visible. La rapidez en m/s y la magnitud de la aceleración en m/s² se proyectan sobre el plano de la imagen. Se estima una escala fija por repetición con la mediana de las proporciones entre segmentos corporales en metros y píxeles. La posición se toma de la imagen porque las coordenadas métricas de [MediaPipe](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker?tab=Web) tienen el origen en la pelvis.
+En las 270 fichas dinámicas, [motion.js](www/motion.js) conserva hasta 400 ms de la salida de la posición inicial mientras confirma el movimiento. [performance.js](www/performance.js) localiza el extremo del recorrido articular sin el retardo del filtro de conteo. Usa el máximo respaldado por dos muestras consecutivas. Si el recorrido se mantiene a menos de 0,6 puntos porcentuales del extremo durante al menos 300 ms, ese intervalo se considera una pausa. El orden depende de la posición inicial indicada en [exercises.js](www/exercises.js). Si se pierde el giro, se omite el desglose de esa repetición.
 
-Las derivadas usan ajustes cuadráticos locales con marcas de tiempo del vídeo y al menos dos muestras a cada lado. Se descartan trayectorias con menos de siete muestras, menos de medio segundo, saltos, huecos mayores de 210 ms o baja visibilidad y escala inestable. Las medias ponderan por el tiempo observado y los máximos proceden de las muestras suavizadas. Se informa de la cobertura. Los huecos no se cuentan como ceros. El tiempo en movimiento suma los intervalos entre los umbrales de detección y el volumen multiplica la masa por los ciclos detectados.
+La trayectoria sigue un punto corporal, como el centro de las muñecas en press de banca o el hombro visible en sentadilla. La rapidez y la magnitud de la aceleración se proyectan sobre el plano de la imagen. Se estima una escala fija **por fase** con la mediana de las proporciones entre segmentos corporales en metros y píxeles. La posición se toma de la imagen porque las coordenadas métricas de [MediaPipe](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker?tab=Web) tienen el origen en la pelvis.
+
+Cada fase se valida y suaviza por separado. Los ajustes cuadráticos locales utilizan marcas de tiempo del vídeo y al menos dos muestras a cada lado dentro de la misma fase. Solo la concéntrica aporta muestras a la aceleración, la dirección del tirón de la polea y la fuerza. Se descartan trayectorias con menos de siete muestras, menos de medio segundo, saltos, huecos mayores de 210 ms, baja visibilidad o escala inestable. Las medias se ponderan por el tiempo observado en cada fase y los máximos proceden de las muestras suavizadas. Se indica cuántas trayectorias son válidas. Las duraciones se miden entre umbrales de detección y el volumen multiplica la masa por los ciclos detectados.
 
 | Tipo de carga | Fuerza estimada y carga usada para el 1RM |
 | --- | --- |
 | Peso libre | Componente vertical sobre la carga externa, `F = masa × (9,81 + aceleración vertical)`, positiva hacia arriba. Se supone que el punto seguido acompaña al peso. |
 | Dominadas y fondos en suspensión | Fuerza vertical de soporte usando el hombro como aproximación al movimiento del cuerpo. La masa del sistema y su 1RM incluyen peso corporal y lastre. |
 | Polea de tirón recto | Con transmisión conocida, `F = k × masa de placas × (9,81 + k × aceleración en la dirección del tirón)`. Se usa k = 1 para 1:1 y 0,5 para 2:1. Se omite la fuerza si la trayectoria es demasiado curva. El 1RM se expresa en kilos de placas. |
-| Máquina o transmisión desconocida | Se indica el peso nominal de la carga en N. La fuerza en el agarre depende del mecanismo. El 1RM se refiere al ajuste de ese equipo. |
+| Máquina o transmisión desconocida | Se conserva la carga seleccionada en kg y se omite la fuerza en N. El 1RM se refiere al ajuste de ese equipo. |
 | Bandas, asistencia o peso corporal parcialmente apoyado | Se conserva la cinemática, el conteo y el RIR. Falta una masa efectiva para estimar la fuerza y el 1RM. |
-| Elevación isométrica | Se estima el sostén estático de la carga como `masa × 9,81` y se compara tiempo en rango. No hay ciclos ni 1RM. |
+| Elevación isométrica | Se registran la carga y el tiempo en rango. Al carecer de fase concéntrica se omiten la aceleración, la fuerza y el 1RM. |
 
 Estos modelos simplificados aplican la [segunda ley de Newton](https://openstax.org/books/university-physics-volume-1/pages/5-3-newtons-second-law) y la [ventaja mecánica ideal](https://openstax.org/books/physics/pages/9-3-simple-machines). Ignoran rozamiento, holgura, movimiento en profundidad y diferencias entre la trayectoria del cuerpo y la carga. La cámara no es un dinamómetro. Ni los picos ni el 1RM se han validado con instrumentación física. Los newtons y el 1RM se calculan por separado.
 
@@ -103,7 +116,7 @@ El **momento externo por lado** se estima en N·m mediante `(kg × 9,81 / 2) × 
 
 ## Verificación
 
-Ejecuta `npm test` para comprobar el catálogo, la búsqueda, los ciclos, el encuadre y las pérdidas de seguimiento. [Las pruebas de rendimiento](tests/performance.test.mjs) cubren aceleraciones conocidas, distintas frecuencias, transmisión, masa, RIR y agregación temporal. Para validar el PoC en cada móvil, contrasta el conteo con el vídeo y las estimaciones mecánicas con un sensor de referencia.
+Ejecuta `npm test` para comprobar el catálogo, la búsqueda, los ciclos, el encuadre y las pérdidas de seguimiento. [Las pruebas de rendimiento](tests/performance.test.mjs) cubren ambos órdenes de fase, ritmos asimétricos, pausas, pérdidas en el giro, aceleraciones conocidas, distintas frecuencias, transmisión, masa, RIR y agregación temporal. También verifican que variar solo la excéntrica conserve los resultados concéntricos. Para validar el PoC en cada móvil, contrasta el conteo con el vídeo y las estimaciones mecánicas con un sensor de referencia.
 
 <details>
 <summary>Imagen de referencia</summary>

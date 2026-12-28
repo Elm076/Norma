@@ -88,6 +88,11 @@
     byId('setupHeading').textContent = details.name;
     byId('setupHint').textContent = details.setup;
     byId('startHint').textContent = details.start;
+    if (!details.observe && !details.hold) {
+      byId('startHint').textContent += details.eccentricFirst ?
+        ' La primera fase es excéntrica y la vuelta es concéntrica.' :
+        ' La primera fase es concéntrica y la vuelta es excéntrica.';
+    }
     byId('criteria').textContent = criteria(exercise, details);
     FormaSeries.configure(details);
     error('');
@@ -152,7 +157,7 @@
   }
 
   function analyze(s, frame, time) {
-    const { sample, phase, hint, rep, warning } = s.coach.update(frame, time);
+    const { sample, phase, hint, rep, warning, moving } = s.coach.update(frame, time);
     // Evita que el panel parpadee si solo falla una detección.
     if (sample) s.lastSample = time;
     else if (time - s.lastSample < 120) return;
@@ -168,7 +173,7 @@
       s.resultUntil = time + 1600;
       setHint('Rep. ' + rep.number + ' · ' + variantLabel(s, rep),
         rep.notes[0] || 'Coincide con tu objetivo.', !!rep.notes.length);
-    } else if (!sample || time > s.resultUntil) {
+    } else if (!sample || moving || time > s.resultUntil) {
       setHint(phase, hint, !sample || warning);
     }
   }
@@ -378,7 +383,7 @@
       row.append(performance);
       if (rep.peaks) {
         const loads = document.createElement('small');
-        loads.textContent = 'Picos estimados por lado · ' + rep.peaks.map((moment, i) =>
+        loads.textContent = 'Momento máximo del ciclo por lado · ' + rep.peaks.map((moment, i) =>
           s.details.moments[i] + ' ' + Math.round(moment) + ' N·m').join(' · ');
         row.append(loads);
       }

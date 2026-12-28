@@ -205,19 +205,30 @@
                 <p id="rmDetail"></p>
               </div>
               <div id="seriesTotals"></div>
-              <table class="metrics" id="motionStats">
-                <caption id="trackingLabel"></caption>
-                <thead><tr><th scope="col">Estimaciones</th><th scope="col">Media</th><th scope="col">Máxima</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row">Fuerza <small>N</small></th><td id="forceMean"></td><td id="forceMax"></td></tr>
-                  <tr><th scope="row">Aceleración <small>m/s²</small></th><td id="accelerationMean"></td><td id="accelerationMax"></td></tr>
-                  <tr><th scope="row">Rapidez <small>m/s</small></th><td id="speedMean"></td><td id="speedMax"></td></tr>
-                </tbody>
-              </table>
+              <div id="motionStats">
+                <p id="trackingLabel"></p>
+                <table class="metrics">
+                  <caption><strong>Concéntrica</strong><span id="concentricTime"></span></caption>
+                  <thead><tr><th scope="col" id="concentricCount"></th><th scope="col">Media</th><th scope="col">Máxima</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Fuerza <small>N</small></th><td id="forceMean"></td><td id="forceMax"></td></tr>
+                    <tr><th scope="row">Aceleración <small>m/s²</small></th><td id="accelerationMean"></td><td id="accelerationMax"></td></tr>
+                    <tr><th scope="row">Rapidez <small>m/s</small></th><td id="speedMean"></td><td id="speedMax"></td></tr>
+                  </tbody>
+                </table>
+                <table class="metrics">
+                  <caption><strong>Excéntrica</strong><span id="eccentricTime"></span></caption>
+                  <thead><tr><th scope="col" id="eccentricCount"></th><th scope="col">Media</th><th scope="col">Máxima</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Rapidez <small>m/s</small></th><td id="eccentricSpeedMean"></td><td id="eccentricSpeedMax"></td></tr>
+                  </tbody>
+                </table>
+              </div>
               <p id="modelNote"></p>
               <details id="mathInfo">
                 <summary>Cómo se calcula</summary>
-                <p>La cámara estima la rapidez y la magnitud de la aceleración en el plano de la imagen. Las medias ponderan el tiempo observado. Los picos se calculan sobre la trayectoria suavizada.</p>
+                <p>Forma separa las fases cuando cambia el sentido del movimiento. El ejercicio y su posición inicial determinan el orden. Las pausas detectadas en el giro se cuentan aparte.</p>
+                <p>La rapidez se estima en ambas fases. La aceleración y la fuerza se calculan solo en la concéntrica. La cámara estima la magnitud del movimiento en el plano de la imagen. Las medias ponderan el tiempo observado en cada fase. Un guion indica que falta una estimación fiable.</p>
                 <p>La fuerza es una aproximación sobre la carga. Con peso libre se calcula la componente vertical usando masa × (9,81 + aceleración vertical). No mide la fuerza muscular. Mueve la carga con la cámara fija y nivelada.</p>
                 <p>Para el 1RM usamos la fórmula de Epley con las repeticiones detectadas más el RIR. Una repetición sin reserva equivale al propio peso levantado. Compara series con el mismo equipo, técnica y recorrido.</p>
               </details>
@@ -302,7 +313,7 @@
     <h3>Interpreta el resultado</h3>
     <p id="criteria"></p>
     <p id="loadHint"></p>
-    <p id="performanceHint">Fija y nivela el móvil. Indica el RIR al terminar para comparar tu 1RM estimado entre series. La cámara estima el movimiento del cuerpo y no mide directamente la fuerza.</p>
+    <p id="performanceHint">Fija y nivela el móvil. Forma registra el tiempo y la rapidez de cada fase. Estima la aceleración y la fuerza solo en la concéntrica. Indica el RIR al terminar para comparar tu 1RM estimado entre series.</p>
     <p>Los rangos son orientativos. La cámara no mide la activación del músculo ni permite evaluar la seguridad del ejercicio.</p>
   </dialog>
 </body>

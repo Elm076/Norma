@@ -22,9 +22,23 @@ test('cada ejercicio dinámico nuevo mide su propio recorrido y distingue el obj
           assert.equal(sample.moments, undefined);
         }
         assert.deepEqual(coach.reps.map(rep => rep.notes.length), [0, 1, 0], details.name);
-        for (const { performance } of coach.reps) {
-          assert.ok(performance.acceleration?.max > 0 && performance.speed?.mean > 0, details.name);
-          if (coach.model.force) assert.ok(performance.force?.max > 0, details.name);
+        for (const { number, duration, performance } of coach.reps) {
+          const { concentric, eccentric, pause } = performance;
+          assert.ok(concentric.duration > 0 && eccentric.duration > 0, details.name);
+          assert.ok(Math.abs(concentric.duration + eccentric.duration + pause - duration) < 1e-6);
+          assert.equal(eccentric.acceleration, undefined);
+          assert.equal(eccentric.force, undefined);
+          if (fps === 6 && goal === 1 && number === 2) {
+            // El ciclo rápido de la demo deja menos de siete muestras por fase.
+            assert.equal(concentric.reason, 'Pocos fotogramas');
+            assert.equal(eccentric.reason, 'Pocos fotogramas');
+            assert.equal(concentric.acceleration, undefined);
+            assert.equal(concentric.force, undefined);
+            continue;
+          }
+          assert.ok(concentric.acceleration?.max > 0 && concentric.speed?.mean > 0, details.name);
+          assert.ok(eccentric.speed?.mean > 0, details.name);
+          if (coach.model.force) assert.ok(concentric.force?.max > 0, details.name);
         }
         assert.match(coach.reps[1].notes[0], goal ? /2,5 s/ : /Recorrido/, details.name);
       }

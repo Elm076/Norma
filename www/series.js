@@ -1,5 +1,5 @@
 globalThis.FormaSeries = (() => {
-  const { estimateMax, gravity, summarize } = FormaPerformance;
+  const { estimateMax, summarize } = FormaPerformance;
   const el = id => document.getElementById(id);
   const number = (value, digits = 1) => value.toLocaleString('es-ES', { maximumFractionDigits: digits });
   const kg = value => number(value, 2) + ' kg';
@@ -22,7 +22,8 @@ globalThis.FormaSeries = (() => {
     el('weightLabel').textContent = label;
     el('kg').setAttribute('aria-label', label + ' en kilos');
     el('weightHint').textContent = hint;
-    el('loadHint').textContent = help + (details.moments ? ' Con 0 kg se omite el momento de la carga.' : '');
+    el('loadHint').textContent = details.hold ? 'Indica la carga total para comparar el tiempo en rango.' :
+      help + (details.moments ? ' Con 0 kg se omite el momento de la carga.' : '');
     el('performanceHint').hidden = !!details.observe || !!details.hold;
     el('bodyRow').hidden = details.load !== 'system';
     el('pulleyRow').hidden = details.load !== 'pulley';
@@ -39,14 +40,32 @@ globalThis.FormaSeries = (() => {
     return kg(s.kg) + (s.details.load === 'assisted' ? ' de ayuda' : '') + ratio;
   }
 
+  const seconds = value => number(value, 2) + ' s';
+
+  function phaseText(p) {
+    if (p.reason) return p.reason;
+    const pair = (metric, unit, digits) => number(metric.mean, digits) + ' / ' + number(metric.max, digits) + ' ' + unit;
+    function line(label, phase) {
+      const time = phase.tempo === undefined ? seconds(phase.duration) :
+        phase.count ? seconds(phase.tempo) + '/rep.' : 'Sin fases detectadas';
+      return [label, time, phase.reason, phase.force && pair(phase.force, 'N', 0),
+        phase.acceleration && pair(phase.acceleration, 'm/s²', 2), phase.speed && pair(phase.speed, 'm/s', 2),
+      ].filter(Boolean).join(' · ');
+    }
+    return [
+      (p.concentric.speed || p.eccentric.speed) && 'Media / máxima',
+      line('Concéntrica', p.concentric), line('Excéntrica', p.eccentric),
+      p.pause && 'Pausa en el giro · ' + seconds(p.pause),
+    ].filter(Boolean).join('\n');
+  }
+
   function repText(rep, compact = false) {
     const p = rep.performance;
-    if (!p?.acceleration) return p?.reason || 'Sin datos de movimiento';
-    if (compact) return 'Picos · ' + (p.force ? number(p.force.max, 0) + ' N · ' : '') +
-      number(p.acceleration.max, 2) + ' m/s²';
-    const pair = (metric, unit, digits) => number(metric.mean, digits) + ' / ' + number(metric.max, digits) + ' ' + unit;
-    return 'Media / máxima · ' + [p.force && pair(p.force, 'N', 0), pair(p.acceleration, 'm/s²', 2),
-      pair(p.speed, 'm/s', 2)].filter(Boolean).join(' · ');
+    if (!compact || p.reason) return phaseText(p);
+    const c = p.concentric;
+    if (!c.acceleration) return 'Concéntrica · ' + c.reason;
+    return 'Picos conc. · ' + (c.force ? number(c.force.max, 0) + ' N · ' : '') +
+      number(c.acceleration.max, 2) + ' m/s²';
   }
 
   function modelNote(model, stats) {
@@ -54,13 +73,13 @@ globalThis.FormaSeries = (() => {
     if (load === 'band' || load === 'assisted' || load === 'partial') return loads[load][2] + ' Sin estimación de fuerza ni de 1RM.';
     if (!mass) return load === 'system' ? 'Falta el peso corporal para estimar fuerza y 1RM.' : 'Con 0 kg se omiten la fuerza y el 1RM.';
     if (load === 'machine' || (load === 'pulley' && !ratio)) {
-      return 'Peso nominal ' + number(mass * gravity, 0) + ' N. Sin una transmisión conocida no se estima la fuerza aplicada.';
+      return 'Para estimar la fuerza aplicada se necesita conocer la transmisión del equipo.';
     }
     const note = ratio ? 'Fuerza en el agarre de una polea ideal, con tirón recto.' :
       load === 'system' ? 'Fuerza vertical de soporte estimada con peso corporal y lastre, a partir del hombro.' :
         'Fuerza vertical estimada sobre la carga externa.';
-    if (!stats.acceleration) return 'No hay trayectoria fiable. Comprueba el encuadre y mantén el móvil fijo.';
-    const count = stats.force?.count ?? 0;
+    if (!stats.concentric.acceleration) return 'Sin trayectoria concéntrica fiable. Comprueba el encuadre y mantén el móvil fijo.';
+    const count = stats.concentric.force?.count ?? 0;
     return note + (count < stats.count ? ' Trayectoria válida para fuerza en ' + count + ' de ' + stats.count + ' repeticiones.' : '');
   }
 
@@ -85,11 +104,12 @@ globalThis.FormaSeries = (() => {
   }
 
   function previousStats(r) {
-    return [r.rm && '1RM ' + number(r.rm) + ' kg', r.force && 'Fuerza máx. ' + number(r.force.max, 0) + ' N',
-      r.acceleration && 'Acel. máx. ' + number(r.acceleration.max, 2) + ' m/s²',
-      r.speed && 'Rapidez media ' + number(r.speed.mean, 2) + ' m/s',
+    const result = [r.rm && '1RM ' + number(r.rm) + ' kg',
       r.count && r.matches + '/' + r.count + ' en objetivo', r.held && 'Mejor tramo ' + number(r.best) + ' s',
     ].filter(Boolean).join(' · ');
+    if (!r.count) return result;
+    // Los registros anteriores solo tienen métricas del ciclo completo.
+    return result + '\n' + (r.concentric && r.eccentric ? phaseText(r) : 'Registro anterior sin desglose por fases.');
   }
 
   function drawTrend(records) {
@@ -135,6 +155,18 @@ globalThis.FormaSeries = (() => {
         title.textContent = date(record.at) + ' · ' + effortText(record);
         text.textContent = previousStats(record);
         row.append(title, text);
+        if (record.repetitions?.length) {
+          const breakdown = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = 'Ver por repetición';
+          breakdown.append(summary);
+          record.repetitions.forEach((p, index) => {
+            const detail = document.createElement('small');
+            detail.textContent = 'Rep. ' + (index + 1) + ' · ' + phaseText(p);
+            breakdown.append(detail);
+          });
+          row.append(breakdown);
+        }
         list.append(row);
       }
       el('history').showModal();
@@ -166,6 +198,7 @@ globalThis.FormaSeries = (() => {
     const rir = el('rir');
     const record = {
       ...stats, at: Date.now(), kg: s.kg, bodyKg: s.bodyKg, held: s.coach.heldMs / 1000,
+      repetitions: s.coach.reps.map(rep => rep.performance),
       best: s.coach.bestHoldMs / 1000, matches: s.coach.reps.filter(rep => !rep.notes.length).length,
     };
     select.replaceChildren(...history.map((item, index) => new Option(date(item.at) + ' · ' + kg(item.kg), index)));
@@ -217,6 +250,11 @@ globalThis.FormaSeries = (() => {
     };
   }
 
+  function showMetric(id, metric, digits = 2) {
+    el(id + 'Mean').textContent = metric ? number(metric.mean, digits) : '—';
+    el(id + 'Max').textContent = metric ? number(metric.max, digits) : '—';
+  }
+
   function show(s) {
     const stats = summarize(s.coach.reps);
     const model = s.coach.model;
@@ -227,19 +265,26 @@ globalThis.FormaSeries = (() => {
     el('mathInfo').open = false;
     el('motionStats').hidden = el('mathInfo').hidden = hold;
     if (hold) {
-      el('seriesTotals').textContent = s.kg ? 'Fuerza de sostén estática ≈ ' + number(s.kg * gravity, 0) + ' N' : 'Isometría sin carga indicada';
-      el('modelNote').textContent = 'Durante la pausa se supone que el peso está quieto. No se estiman aceleraciones por repetición ni 1RM.';
+      el('seriesTotals').textContent = 'Isometría' + (s.kg ? ' · ' + kg(s.kg) : '');
+      el('modelNote').textContent = 'Se registra el tiempo en rango. La isometría carece de fase concéntrica.';
     } else {
       el('seriesTotals').textContent = [
         model.mass && 'Volumen ' + kg(model.mass * stats.count),
-        number(stats.tempo, 2) + ' s/rep.', number(stats.duration) + ' s en movimiento',
+        seconds(stats.tempo) + '/rep.', seconds(stats.duration) + ' en total',
       ].filter(Boolean).join(' · ');
-      el('trackingLabel').textContent = model.label + ' · ' + (stats.acceleration?.count ?? 0) + ' de ' + stats.count + ' rep. con trayectoria válida';
-      for (const field of ['force', 'acceleration', 'speed']) {
-        const digits = field === 'force' ? 0 : 2;
-        el(field + 'Mean').textContent = stats[field] ? number(stats[field].mean, digits) : '—';
-        el(field + 'Max').textContent = stats[field] ? number(stats[field].max, digits) : '—';
+      el('trackingLabel').textContent = [
+        model.label, stats.pause && 'Pausas en el giro ' + seconds(stats.pause),
+        stats.concentric.count < stats.count && 'Fases identificadas en ' + stats.concentric.count + ' de ' + stats.count + ' rep.',
+      ].filter(Boolean).join(' · ');
+      for (const phase of ['concentric', 'eccentric']) {
+        const part = stats[phase];
+        el(phase + 'Time').textContent = part.count ? seconds(part.duration) + ' · ' + seconds(part.tempo) + '/rep.' : '—';
+        el(phase + 'Count').textContent = (part.speed?.count ?? 0) + '/' + stats.count + ' trayectorias';
       }
+      showMetric('force', stats.concentric.force, 0);
+      showMetric('acceleration', stats.concentric.acceleration);
+      showMetric('speed', stats.concentric.speed);
+      showMetric('eccentricSpeed', stats.eccentric.speed);
       el('modelNote').textContent = modelNote(model, stats);
     }
     setupComparison(s, stats);

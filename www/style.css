@@ -178,7 +178,8 @@ meter::-webkit-meter-optimum-value { background: var(--meter-fill); border-radiu
 .rep { padding: 17px 0; border-bottom: 1px solid var(--border) }
 .rep b { color: var(--green) }
 .rep.warn b { color: var(--review) }
-.rep small { display: block; margin-top: 6px; font-size: 13px; color: var(--muted) }
+.rep small { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.5 }
+.rep small, #previousStats, #historyList p { white-space: pre-line }
 h2 { font-size: 25px; letter-spacing: -.04em }
 dialog { background: var(--bg); color: var(--ink); border: 0; border-radius: 26px; width: min(92vw,510px); padding: 26px; max-height: 85dvh }
 dialog::backdrop { background: #07160ea1; backdrop-filter: blur(4px) }
@@ -327,7 +328,7 @@ html:has(dialog[open]) { overflow: hidden }
 #lastRep { color: var(--green); font-weight: 600; font-size: 14px; line-height: 1.4; margin: -4px 0 14px }
 @media (max-width: 760px) and (orientation: portrait) {
   #live:has(#loadPanel:not([hidden])) #monitor {
-    height: clamp(190px, 100dvh - 516px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 44dvh);
+    height: clamp(170px, 100dvh - 516px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 44dvh);
   }
 }
 @media (max-height: 730px) and (orientation: portrait) {
@@ -349,7 +350,9 @@ html:has(dialog[open]) { overflow: hidden }
 #effort { border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 14px }
 #performance #seriesTotals { color: var(--ink); font-weight: 600; margin-top: 0 }
 .metrics { width: 100%; margin-top: 14px; border-collapse: collapse; text-align: right }
-#performance caption { text-align: left; font-size: 13px; margin: 0 0 6px }
+#performance caption { text-align: left; font-size: 13px; padding-top: 14px; border-top: 1px solid var(--border); margin: 0 }
+.metrics caption strong { display: inline-block; font-size: 16px; color: var(--ink); margin-right: 10px }
+.metrics caption span { display: inline-block }
 .metrics th { font-size: 14px; font-weight: 550 }
 .metrics th:first-child { text-align: left }
 .metrics thead th { font-size: 12px; color: var(--muted); padding-block: 9px; font-weight: 600 }
@@ -357,7 +360,7 @@ html:has(dialog[open]) { overflow: hidden }
 .metrics td { font-weight: 650; color: var(--green); padding-left: 6px }
 .metrics small { font-size: 12px; color: var(--muted) }
 #mathInfo { margin-top: 12px }
-#mathInfo summary { cursor: pointer; color: var(--green); font-size: 14px; font-weight: 600; padding-block: 6px }
+#mathInfo summary, #historyList summary { cursor: pointer; color: var(--green); font-size: 14px; font-weight: 600; padding-block: 6px }
 #comparison { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border) }
 #compareWith { text-overflow: ellipsis; width: 100% }
 #difference { display: block; color: var(--green); font-size: 17px; margin-top: 14px; line-height: 1.35 }

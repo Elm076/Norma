@@ -134,8 +134,10 @@ globalThis.FormaMotion = (() => {
   }
 
   const gapLimit = 450;
-  const phases = { waiting: 'Busca la posición inicial', top: 'Arriba', down: 'Bajada', up: 'Subida' };
-  const movementPhases = { waiting: phases.waiting, ready: 'Preparado', out: 'Ida', back: 'Vuelta' };
+  const leadMs = 400;
+  const topAngle = 152;
+  const readyProgress = 0.15;
+  const phases = { waiting: 'Busca la posición inicial', top: 'Arriba', ready: 'Preparado' };
 
   class Analyzer {
     constructor(exercise, goal, kg, bodyKg = 0, ratio = 0) {
@@ -155,6 +157,7 @@ globalThis.FormaMotion = (() => {
     resetTracking() {
       this.phase = 'waiting';
       this.samples = [];
+      this.lead = [];
       this.trajectory = [];
       this.side = undefined;
       this.last = null;
@@ -165,16 +168,38 @@ globalThis.FormaMotion = (() => {
       this.holding = false;
     }
 
+    startCycle(time) {
+      // Recupera la salida de la posición inicial mientras se confirmaba el
+      // movimiento. Limita la ventana para excluir esperas antes de la serie.
+      this.trajectory = this.lead.filter(f => time - f.time <= leadMs && f.side === this.side);
+      this.lead = [];
+      this.startTime = this.trajectory[0]?.time ?? time;
+    }
+
     update(frame, time) {
       const result = this.analyzePose(frame, time);
       if (this.details.observe || this.details.hold) return result;
-      const moving = ['down', 'up', 'out', 'back'].includes(this.phase);
-      if (moving || result.rep) {
-        this.trajectory.push(result.sample ?
-          FormaPerformance.position(frame, time, result.sample.side, this.model) : null);
+      const outward = this.phase === 'down' || this.phase === 'out';
+      const moving = outward || this.phase === 'up' || this.phase === 'back';
+      if (moving && result.sample) {
+        result.moving = true;
+        result.phase = outward === this.details.eccentricFirst ? 'Fase excéntrica' : 'Fase concéntrica';
+      }
+      const { sample } = result;
+      const ready = !result.rep && (this.phase === 'top' || this.phase === 'ready');
+      if (ready) {
+        if (!sample || sample.inStart) this.lead.length = 0;
+        while (this.lead.length && time - this.lead[0].time > leadMs) this.lead.shift();
+      }
+      if (moving || result.rep || (ready && sample)) {
+        const path = ready ? this.lead : this.trajectory;
+        path.push({
+          time, progress: sample?.progress, side: sample?.side,
+          point: sample ? FormaPerformance.position(frame, time, sample.side, this.model) : null,
+        });
       }
       if (result.rep) {
-        result.rep.performance = FormaPerformance.calculate(this.trajectory, this.model);
+        result.rep.performance = FormaPerformance.analyzeRep(this.trajectory, this.model, this.details.eccentricFirst);
       }
       if (!moving) this.trajectory.length = 0;
       return result;
@@ -191,6 +216,12 @@ globalThis.FormaMotion = (() => {
         return { phase: 'Sin seguimiento', hint: this.details.setup };
       }
 
+      // Guarda el recorrido sin el retardo del filtro y de la confirmación del giro.
+      if (!this.details.observe && !this.details.hold) {
+        const [start, target] = this.details.range ?? [180, 90];
+        sample.progress = (sample.angle - start) / (target - start);
+        sample.inStart = this.details.range ? sample.progress <= readyProgress : sample.angle >= topAngle;
+      }
       if (this.last && sample.side === this.last.side) {
         const alpha = clamp(1 - Math.exp(-(time - this.lastTime) / 80), 0.15, 1);
         const keys = this.details.range || this.details.observe ? ['angle'] : ['angle', 'metric', 'elevation'];
@@ -209,7 +240,7 @@ globalThis.FormaMotion = (() => {
       }
       if (this.details.hold) return this.updateHold(sample, elapsed);
       if (this.details.range) return this.updateMovement(sample, time);
-      const isTop = sample.angle >= 152 && sample.elevation >= (this.exercise === 'bench' ? 0.6 : 0.78);
+      const isTop = sample.angle >= topAngle && sample.elevation >= (this.exercise === 'bench' ? 0.6 : 0.78);
       let rep;
       if (this.phase === 'waiting' && isTop) {
         this.phase = 'top';
@@ -222,7 +253,7 @@ globalThis.FormaMotion = (() => {
         if (sample.angle < 142) {
           this.phase = 'down';
           this.side = sample.side;
-          this.startTime = time;
+          this.startCycle(time);
           this.low = sample;
           this.samples = [];
         }
@@ -290,13 +321,13 @@ globalThis.FormaMotion = (() => {
       const progress = (sample.angle - start) / (target - start);
       sample.metric = Math.max(0, progress * 100);
       let rep;
-      if (this.phase === 'waiting' && progress <= 0.15) {
+      if (this.phase === 'waiting' && progress <= readyProgress) {
         this.phase = 'ready';
         this.side = sample.side;
       }
       if (this.phase === 'ready' && progress >= 0.23) {
         this.phase = 'out';
-        this.startTime = time;
+        this.startCycle(time);
         this.peak = sample;
         this.frames = 0;
       }
@@ -307,7 +338,7 @@ globalThis.FormaMotion = (() => {
         const duration = (time - this.startTime) / 1000;
         if (duration > 20) {
           this.resetTracking();
-        } else if (progress <= 0.15) {
+        } else if (progress <= readyProgress) {
           if (duration >= 0.55 && this.frames >= 5 && this.peak.metric >= 50) {
             const notes = [];
             if (this.peak.metric < 90) notes.push('Recorrido corto para esta referencia.');
@@ -321,7 +352,7 @@ globalThis.FormaMotion = (() => {
       }
       const hint = this.phase === 'waiting' ? this.details.start :
         this.phase === 'back' ? 'Vuelve a la posición inicial.' : 'Seguimiento activo';
-      return { sample, phase: movementPhases[this.phase], hint, rep };
+      return { sample, phase: phases[this.phase], hint, rep };
     }
   }
 
