@@ -1,0 +1,48 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+
+const platform = process.argv[2];
+if (!['android', 'ios'].includes(platform)) throw new Error('Selecciona android o ios.');
+
+function capacitor(command) {
+  execFileSync('cap', [command, platform], { stdio: 'inherit' });
+}
+
+async function bundle() {
+  const vision = 'node_modules/@mediapipe/tasks-vision';
+  const vendor = 'dist/vendor';
+  const modelPath = vendor + '/pose_landmarker_lite.task';
+  await cp('www', 'dist', { recursive: true });
+  await mkdir(vendor, { recursive: true });
+  await cp(vision + '/vision_bundle.mjs', vendor + '/vision.js');
+  await cp(vision + '/wasm', vendor + '/wasm', { recursive: true });
+  if (!existsSync(modelPath)) {
+    const response = await fetch('https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task');
+    if (!response.ok) throw new Error('Descarga del modelo fallida. HTTP ' + response.status);
+    const model = Buffer.from(await response.arrayBuffer());
+    if (model.length < 1000000 || !model.includes('pose_landmarks_detector.tflite')) {
+      throw new Error('El archivo descargado no contiene el modelo de pose esperado.');
+    }
+    await writeFile(modelPath, model);
+  }
+}
+
+async function cameraPermission() {
+  const android = platform === 'android';
+  const file = android ? 'android/app/src/main/AndroidManifest.xml' : 'ios/App/App/Info.plist';
+  const permission = android ? 'android.permission.CAMERA' : 'NSCameraUsageDescription';
+  const xml = await readFile(file, 'utf8');
+  if (xml.includes(permission)) return;
+  const insertion = android ? xml.indexOf('<application') : xml.lastIndexOf('</dict>');
+  if (insertion < 0) throw new Error('Estructura de permisos desconocida en ' + file);
+  const entry = android
+    ? '<uses-permission android:name="android.permission.CAMERA" />\n    '
+    : '    <key>NSCameraUsageDescription</key>\n    <string>Forma usa la cámara para analizar y grabar tu serie en este dispositivo.</string>\n';
+  await writeFile(file, xml.slice(0, insertion) + entry + xml.slice(insertion));
+}
+
+await bundle();
+if (!existsSync(platform)) capacitor('add');
+await cameraPermission();
+capacitor('sync');

@@ -1,0 +1,75 @@
+# Forma
+
+PoC para Android e iOS con una interfaz en español y análisis local de pose. Selecciona el ejercicio y la intención antes de empezar. El modelo estima 33 puntos del cuerpo. Un analizador temporal compara cada repetición con el objetivo elegido. [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker?tab=Web)
+
+## Probar la app
+
+Abre [www/index.html](www/index.html) en un navegador de escritorio y pulsa **Probar demo**. En unos 13 segundos se simulan tres repeticiones. La segunda usa el otro objetivo. Las coordenadas artificiales alimentan el mismo analizador que la cámara. La foto inicial y su ángulo son una guía ilustrativa.
+
+Para usar la cámara web, ejecuta desde la carpeta que contiene este README y abre [localhost](http://localhost:8000).
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory www
+```
+
+- **Android por USB**. Con la depuración USB autorizada y el servidor en marcha, ejecuta `adb reverse tcp:8000 tcp:8000` y abre `http://localhost:8000` en Chrome del teléfono.
+- **PWA en móvil**. Sirve el contenido de `www/` desde un origen HTTPS. Abre esa dirección en Chrome de Android o Safari de iOS y añade Forma a la pantalla de inicio. El navegador requiere un contexto seguro para acceder a la cámara. [Requisitos de getUserMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+- **Conexión**. En web, el primer análisis descarga MediaPipe de jsDelivr y Pose Landmarker Lite de Google. El servicio de caché conserva los recursos cargados si el navegador lo permite. Solo se piden permisos de vídeo. Los fotogramas se procesan en el dispositivo.
+
+## Proyecto móvil con Capacitor
+
+Requiere Node.js 22 o superior con npm, internet para la instalación inicial y las herramientas de la plataforma correspondiente. [Entorno de Capacitor 8](https://capacitorjs.com/docs/v8/getting-started/environment-setup)
+
+```sh
+npm install
+```
+
+En Android, usa Android Studio con el SDK de Android.
+
+```sh
+npm run android
+npx cap open android
+```
+
+En iOS, usa Xcode en macOS. Selecciona tu equipo de firma para instalar en un iPhone.
+
+```sh
+npm run ios
+npx cap open ios
+```
+
+Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` de plataforma prepara `dist/`, incorpora el modelo y WebAssembly locales, genera el proyecto si hace falta, declara la cámara y sincroniza los cambios. Repite el comando después de modificar `www/`. El identificador de ejemplo es `app.formagym.coach`.
+
+## Prueba con cámara
+
+1. Escoge ejercicio y objetivo. Indica el peso total de la barra y los discos, o **0** para desactivar la estimación mecánica. El valor inicial de 20 kg es un ejemplo.
+2. Fija el teléfono nivelado, encuadra solo a una persona y pulsa **Activar cámara**. Para press de banca plano, apunta desde los pies del banco, ligeramente por encima del torso, con ambas muñecas, codos y hombros visibles. Para sentadilla con barra, usa una vista lateral a la altura de la cadera con piernas, tobillos y hombros visibles.
+3. Comprueba el esqueleto en la vista previa. Pulsa **Grabar serie** y empieza en la posición superior. Las líneas turquesa muestran la trayectoria reciente de las muñecas o caderas. Al bajar y volver arriba se evalúa una repetición. Si falta seguimiento más de 450 ms, el intento en curso se descarta.
+4. Pulsa **Finalizar serie**. El resumen muestra las coincidencias, los motivos de revisión, el ángulo mínimo y los picos de momento estimados. La grabación sin audio dura hasta tres minutos. La cámara se libera al pasar a segundo plano. Si el dispositivo carece de MediaRecorder, la app conserva el análisis en directo. [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder)
+5. Revisa el vídeo original en el resumen. La web permite descargarlo. En la app empaquetada se conserva para reproducción hasta iniciar otra serie. El vídeo se mantiene en memoria, separado de la superposición.
+
+## Qué significan los resultados
+
+| Ejercicio e intención | Referencia que usa el prototipo en la zona baja |
+| --- | --- |
+| Press · Pectoral | Distancia entre muñecas de 1,25 a 2 veces la anchura de hombros |
+| Press · Tríceps | Distancia de 0,78 a 1,24 veces la anchura de hombros |
+| Sentadilla · Cuádriceps | Inclinación del tronco menos la de la tibia, hasta 5° |
+| Sentadilla · Glúteos | La misma diferencia, 10° o más |
+
+Los umbrales de [motion.js](www/motion.js) son heurísticas del PoC, pendientes de calibración con vídeos etiquetados. Se revisan también el recorrido y, en press, el desnivel entre muñecas. La adecuación a la referencia no garantiza una técnica segura ni demuestra qué músculo predomina. Los datos sobre agarre y actividad muscular varían según las condiciones del ejercicio. [Estudio de agarres](https://pubmed.ncbi.nlm.nih.gov/34198674/) · [Fuerzas laterales en press](https://pubmed.ncbi.nlm.nih.gov/37624134/) · [Inclinaciones en sentadilla](https://pubmed.ncbi.nlm.nih.gov/37001335/)
+
+El **momento externo por lado** se estima en N·m mediante `(kg × 9,81 / 2) × distancia horizontal en metros`. Se usa la coordenada horizontal de los puntos 3D del modelo. El punto de aplicación aproximado es la muñeca en press y el hombro en sentadilla. En press se promedian ambos brazos. La estimación supone reparto simétrico y cámara nivelada. Omite aceleraciones, peso corporal, fuerzas laterales y componentes fuera del plano. La perspectiva, la postura tumbada y las oclusiones por los discos pueden alterar los resultados. Para estimar fuerzas de músculos individuales hacen falta más datos y un modelo musculoesquelético. [Modelado de fuerzas musculares](https://pubmed.ncbi.nlm.nih.gov/17070969/)
+
+## Verificación
+
+Ejecuta `node --test tests/*.test.mjs` para comprobar los ciclos, variantes, encuadre, escalado del peso y pérdidas de seguimiento con datos sintéticos. Para validar el PoC en cada móvil, contrasta el conteo con el vídeo, repite el mismo gesto con el otro objetivo y comprueba la respuesta al tapar una articulación durante la bajada.
+
+<details>
+<summary>Imagen de referencia</summary>
+
+[ejercicios.png](www/assets/ejercicios.png) se generó con la herramienta integrada ImageGen. Se utilizó el siguiente prompt.
+
+> Photorealistic editorial sports photography diptych. A wide 2:1 asset for a Spanish gym app, exactly 2 separate square photographs side-by-side, equal halves with a hard dividing edge at 50%, no gutter. Both frames feature the same athletic adult man, tan skin, short dark hair, short stubble beard, wearing a pale sage-gray sleeveless athletic top, black shorts and white trainers, in a premium dark industrial gym, soft directional light from high large factory windows, slightly desaturated rich charcoal greens with subtle film grain, crisp highlights and shadow detail. LEFT PHOTO: medium shot of the athlete lying flat on his back on a horizontal flat bench doing a barbell bench press, viewed from the foot end at a slightly elevated frontal three-quarter angle. His two wrists firmly grip a straight steel barbell slightly wider than shoulder width above the middle of his chest, elbows bent at 90 degrees, both arms, hands and shoulders clear in the frame, bar and symmetrical black bumper plates, focused expression. RIGHT PHOTO: a separate pure side-on profile of the athlete facing right, doing a barbell back squat, thighs almost parallel to floor, bar across upper back, round black plates, whole body and entire shoes visible. In each photo center the subject with breathing room top and bottom for mobile cropping. Sports magazine, authentic, incredibly realistic texture, anatomically natural. No text, graphics, line overlays, logos, numerals, watermarks or other people anywhere.
+
+</details>
