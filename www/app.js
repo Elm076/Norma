@@ -85,9 +85,11 @@
     }
   }
 
-  function render(s, frame, time) {
-    s.overlay.draw(frame, time, s.capture?.mirrored);
+  function analyze(s, frame, time) {
     const { sample, phase, hint, rep } = s.coach.update(frame, time);
+    // Evita que el panel parpadee si solo falla una detección.
+    if (sample) s.lastSample = time;
+    else if (time - s.lastSample < 120) return;
     displaySample(s, sample);
     if (!s.running) {
       setHint(sample ? 'Encuadre listo' : 'Ajusta el encuadre', sample ? 'Inicia la serie cuando estés preparado.' : hint, !sample);
@@ -107,7 +109,9 @@
     if (session !== s || s.finishing) return;
     const elapsed = Math.max(0, time - s.started);
     if (s.running) {
-      byId('clock').textContent = timer(elapsed);
+      const clock = byId('clock');
+      const label = timer(elapsed);
+      if (clock.textContent !== label) clock.textContent = label;
       if (elapsed >= (s.demo ? FormaDemo.duration : 180000)) {
         finish();
         return;
@@ -115,11 +119,11 @@
     }
     try {
       const frame = s.demo ? FormaDemo.frame(s.exercise, s.goal, elapsed) : s.capture.read(time);
+      s.overlay.draw(frame, time, s.capture?.mirrored);
       if (frame) {
         s.lastFrame = time;
-        render(s, frame, time);
+        analyze(s, frame, time);
       } else if (time - s.lastFrame > 800) {
-        s.overlay.clear();
         s.coach.resetTracking();
         displaySample(s, null);
         setHint('Esperando vídeo', 'Comprueba la cámara y el encuadre.', true);
@@ -136,7 +140,7 @@
     s.coach = new Analyzer(s.exercise, s.goal, s.kg);
     s.running = true;
     s.started = performance.now();
-    s.overlay.clear();
+    s.overlay.clearTrails();
     byId('cancel').hidden = true;
     byId('record').hidden = true;
     byId('flip').hidden = true;
@@ -156,6 +160,7 @@
     byId('record').hidden = true;
     byId('loading').hidden = false;
     s.coach.resetTracking();
+    s.lastSample = -Infinity;
     s.overlay.clear();
     displaySample(s, null);
     try {
@@ -336,6 +341,18 @@
   });
   window.addEventListener('pagehide', () => interrupt(session, 'Sesión interrumpida.'));
   selectExercise();
+  if (native) {
+    // Android conserva el contraste de las barras del arranque al cambiar de tema.
+    import('./vendor/capacitor.js').then(({ SystemBars, SystemBarsStyle }) => {
+      const dark = window.matchMedia('(prefers-color-scheme: dark)');
+      const syncBars = () => {
+        const style = dark.matches ? SystemBarsStyle.Dark : SystemBarsStyle.Light;
+        SystemBars.setStyle({ style }).catch(console.warn);
+      };
+      dark.addEventListener('change', syncBars);
+      syncBars();
+    }).catch(console.warn);
+  }
   if (!native && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch(() => console.warn('Modo sin conexión no disponible.'));
   }

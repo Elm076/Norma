@@ -1,4 +1,4 @@
-const cacheName = 'forma-v1';
+const cacheName = 'forma-v2';
 const shell = [
   './index.html', './style.css', './app.js', './capture.js', './motion.js',
   './demo.js', './overlay.js', './app.webmanifest', './assets/ejercicios.png',

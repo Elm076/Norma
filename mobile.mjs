@@ -15,6 +15,7 @@ async function bundle() {
   const modelPath = vendor + '/pose_landmarker_lite.task';
   await cp('www', 'dist', { recursive: true });
   await mkdir(vendor, { recursive: true });
+  await cp('node_modules/@capacitor/core/dist/index.js', vendor + '/capacitor.js');
   await cp(vision + '/vision_bundle.mjs', vendor + '/vision.js');
   await cp(vision + '/wasm', vendor + '/wasm', { recursive: true });
   if (!existsSync(modelPath)) {

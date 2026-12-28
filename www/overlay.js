@@ -4,6 +4,59 @@ globalThis.FormaOverlay = (() => {
     [11,23], [12,24], [23,24], [23,25], [25,27], [24,26], [26,28],
     [27,31], [28,32],
   ];
+  const jointIds = [0, ...new Set(edges.flat())];
+  const holdMs = 120;
+  const expireMs = 260;
+  const trailMs = 1250;
+
+  // Estado exclusivo del dibujo. Las medidas del analizador siguen siendo las de la cámara.
+  class Joint {
+    constructor(x, y, time) {
+      this.x = this.targetX = x;
+      this.y = this.targetY = y;
+      this.seen = time;
+      this.opacity = 1;
+      this.pending = null;
+    }
+
+    observe(x, y, time, size) {
+      const dt = time - this.seen;
+      if (dt <= 0) return;
+      const dx = x - this.targetX;
+      const dy = y - this.targetY;
+      const distance = Math.hypot(dx, dy) / size;
+
+      // Exige otra detección cercana antes de aceptar un salto aislado.
+      if (distance > 0.055 + 1.1 * dt / 1000) {
+        const last = this.pending;
+        if (!last || Math.hypot(x - last.x, y - last.y) / size > 0.09) {
+          this.pending = { x, y };
+          return;
+        }
+      }
+      this.pending = null;
+
+      // Aumenta la respuesta al moverse, en unidades del lado corto de la imagen por segundo.
+      const speed = distance * 1000 / dt;
+      const responseMs = 12 + 120 / (1 + (speed / 0.24) ** 2);
+      const gain = 1 - Math.exp(-dt / responseMs);
+      this.targetX += dx * gain;
+      this.targetY += dy * gain;
+      this.remaining = Math.min(dt, 75);
+      this.seen = time;
+    }
+
+    advance(time, elapsed) {
+      // Reparte el desplazamiento entre refrescos de pantalla sin extrapolar la pose.
+      if (this.remaining > 0) {
+        const fraction = Math.min(1, elapsed / this.remaining);
+        this.x += (this.targetX - this.x) * fraction;
+        this.y += (this.targetY - this.y) * fraction;
+        this.remaining -= elapsed;
+      }
+      this.opacity = Math.min(1, (expireMs - (time - this.seen)) / (expireMs - holdMs));
+    }
+  }
 
   class Overlay {
     constructor(canvas, exercise, demo) {
@@ -11,32 +64,53 @@ globalThis.FormaOverlay = (() => {
       this.demo = demo;
       this.exercise = exercise;
       this.trails = new Map(FormaMotion.exercises[exercise].trace.map(id => [id, []]));
+      this.joints = [];
+    }
+
+    clearTrails() {
+      this.trails.forEach(trail => { trail.length = 0; });
     }
 
     clear() {
       const { canvas } = this.ctx;
       this.ctx.clearRect(0, 0, canvas.width, canvas.height);
-      this.trails.forEach(trail => { trail.length = 0; });
+      this.clearTrails();
+      this.joints = [];
+      this.lastDraw = undefined;
     }
 
     draw(frame, time, mirror) {
       const ctx = this.ctx;
       const { canvas } = ctx;
-      const { width, height, points } = frame;
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
+      if (frame && (canvas.width !== frame.width || canvas.height !== frame.height || this.mirror !== mirror)) {
+        canvas.width = frame.width;
+        canvas.height = frame.height;
+        this.mirror = mirror;
         this.clear();
       }
-      if (!points) {
-        this.clear();
-        return;
+      const { width, height } = canvas;
+      const size = Math.min(width, height);
+      const elapsed = time - (this.lastDraw ?? time);
+      this.lastDraw = time;
+      const positions = this.joints;
+      for (const id of jointIds) {
+        const joint = positions[id];
+        if (joint && (time - joint.seen >= expireMs || elapsed < 0)) {
+          positions[id] = undefined;
+          const trail = this.trails.get(id);
+          if (trail) trail.length = 0;
+        }
+        const p = frame?.points?.[id];
+        if (FormaMotion.visible(p)) {
+          const x = (mirror ? 1 - p.x : p.x) * width;
+          const y = p.y * height;
+          if (!positions[id]) positions[id] = new Joint(x, y, time);
+          else positions[id].observe(x, y, time, size);
+        }
+        positions[id]?.advance(time, elapsed);
       }
       ctx.clearRect(0, 0, width, height);
-      const positions = points.map(p => {
-        if (FormaMotion.visible(p)) return { x: (mirror ? 1 - p.x : p.x) * width, y: p.y * height };
-      });
-      const scale = Math.min(width, height) / 720;
+      const scale = size / 720;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const line = (a, b, color, size) => {
@@ -71,26 +145,29 @@ globalThis.FormaOverlay = (() => {
         }
       }
       for (const [index, trail] of this.trails) {
-        if (!positions[index]) {
-          trail.length = 0;
-          continue;
+        const point = positions[index];
+        if (!point) continue;
+        const last = trail[trail.length - 1];
+        if (time - point.seen <= holdMs && (!last || time - last.time >= 30)) {
+          trail.push({ x: point.x, y: point.y, time });
         }
-        trail.push({ ...positions[index], time });
-        while (trail.length && time - trail[0].time > 1250) trail.shift();
+        while (trail.length && time - trail[0].time > trailMs) trail.shift();
         for (let j = 1; j < trail.length; j++) {
-          ctx.globalAlpha = j / trail.length;
+          ctx.globalAlpha = point.opacity * (1 - (time - trail[j].time) / trailMs);
           line(trail[j-1], trail[j], '#53e7fa', 6);
         }
-        ctx.globalAlpha = 1;
       }
       for (const [i, j] of segments) {
+        ctx.globalAlpha = Math.min(positions[i].opacity, positions[j].opacity);
         line(positions[i], positions[j], '#152b1c90', 8);
         line(positions[i], positions[j], '#c1f75d', 4);
       }
       for (const id of new Set(segments.flat())) {
+        ctx.globalAlpha = positions[id].opacity;
         dot(positions[id], '#18291e', 11);
         dot(positions[id], '#c1f75d', 7);
       }
+      ctx.globalAlpha = 1;
     }
   }
 
