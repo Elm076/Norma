@@ -1,10 +1,68 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../www/exercises.js';
 import '../www/motion.js';
+import '../www/poses.js';
 import '../www/demo.js';
 
 const { Analyzer, angle, measure } = globalThis.FormaMotion;
 const { frame, duration } = globalThis.FormaDemo;
+
+test('cada ejercicio dinámico nuevo mide su propio recorrido y distingue el objetivo de ritmo', () => {
+  for (const [id, details] of Object.entries(FormaMotion.exercises)) {
+    if (!details.range || details.hold) continue;
+    for (const goal of [0, 1]) {
+      for (const fps of [6, 15, 30]) {
+        const coach = new Analyzer(id, goal, 30);
+        for (let t = 0; t < duration; t += 1000 / fps) {
+          const { sample } = coach.update(frame(id, goal, t), t);
+          assert.ok(Number.isFinite(sample?.metric), details.name);
+          assert.equal(sample.moments, undefined);
+        }
+        assert.deepEqual(coach.reps.map(rep => rep.notes.length), [0, 1, 0], details.name);
+        assert.match(coach.reps[1].notes[0], goal ? /2,5 s/ : /Recorrido/, details.name);
+      }
+    }
+  }
+});
+
+test('el seguimiento de un brazo se interrumpe si se oculta y descarta el ciclo incompleto', () => {
+  const coach = new Analyzer('pullup', 0, 0);
+  for (let t = 0; t < 8400; t += 80) {
+    const pose = frame('pullup', 0, t);
+    if (t >= 1600 && t <= 2500) pose.points[13].visibility = 0;
+    const result = coach.update(pose, t);
+    if (t >= 1600 && t <= 1950) assert.equal(result.sample, undefined);
+  }
+  assert.equal(coach.reps.length, 1);
+  assert.ok(coach.reps[0].notes.length);
+});
+
+test('una apertura necesita ambos lados, y una muñeca necesita el índice de la mano visible', () => {
+  for (const [id, joint] of [['cableFly', 16], ['adduction', 25], ['wristCurl', 19]]) {
+    const pose = frame(id, 0, 1700);
+    assert.ok(measure(pose, id, 0));
+    pose.points[joint].visibility = 0.1;
+    assert.equal(measure(pose, id, 0), null);
+  }
+});
+
+test('el isométrico suma solo intervalos observados y conserva el mejor tramo al perder señal', () => {
+  for (const goal of [0, 1]) {
+    const coach = new Analyzer('lateralHold', goal, 0);
+    const pose = frame('lateralHold', goal, 1600);
+    for (const time of [0, 200, 400]) coach.update(pose, time);
+    coach.update(null, 500);
+    for (const time of [600, 800, 1600, 1800]) coach.update(pose, time);
+    assert.equal(coach.heldMs, 800);
+    assert.equal(coach.bestHoldMs, 400);
+    assert.equal(coach.currentHoldMs, 200);
+    coach.update(frame('lateralHold', 1 - goal, 1600), 2100);
+    assert.equal(coach.currentHoldMs, 0);
+    assert.equal(coach.heldMs, 800);
+    assert.equal(coach.reps.length, 0);
+  }
+});
 
 for (const exercise of ['bench', 'squat']) {
   for (const goal of [0, 1]) {

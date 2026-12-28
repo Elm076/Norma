@@ -52,10 +52,29 @@ globalThis.FormaDemo = (() => {
     const flex = (1 - Math.cos(progress * Math.PI * 2)) / 2;
     const world = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0 }));
     const alternate = cycle === 1 ? goal === 0 : goal === 1;
-    const bench = exercise === 'bench';
-    if (bench) press(world, flex, alternate);
-    else squat(world, flex, alternate);
-    const span = bench ? 1.38 : 2.2;
+    const details = FormaMotion.exercises[exercise];
+    let span;
+    if (exercise === 'bench') {
+      press(world, flex, alternate);
+      span = 1.38;
+    } else if (exercise === 'squat') {
+      squat(world, flex, alternate);
+      span = 2.2;
+    } else {
+      const localTime = time % period;
+      const fast = goal === 1 && cycle === 1;
+      const duration = fast ? 1900 : 3750;
+      const t = Math.max(0, Math.min(1, (localTime - 200) / duration));
+      let movement = Math.sin(t * Math.PI) ** 2;
+      if (details.hold) {
+        const target = goal === 1 ? 60 : 90;
+        const lift = Math.min(1, localTime / 650, (period - localTime) / 650);
+        movement = lift * ((cycle === 1 ? 32 : target) - 12) / 78;
+      } else if (cycle === 1 && !fast) {
+        movement *= 0.72;
+      }
+      span = FormaPoses.frame(world, details, movement);
+    }
     const points = world.map(p => ({ ...p, x: 0.5 + p.x / span, y: 0.5 + p.y / span }));
     return { points, world, width: 720, height: 720 };
   }

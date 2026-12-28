@@ -4,7 +4,6 @@ globalThis.FormaOverlay = (() => {
     [11,23], [12,24], [23,24], [23,25], [25,27], [24,26], [26,28],
     [27,31], [28,32],
   ];
-  const jointIds = [0, ...new Set(edges.flat())];
   const holdMs = 120;
   const expireMs = 260;
   const trailMs = 1250;
@@ -63,7 +62,10 @@ globalThis.FormaOverlay = (() => {
       this.ctx = canvas.getContext('2d');
       this.demo = demo;
       this.exercise = exercise;
-      this.trails = new Map(FormaMotion.exercises[exercise].trace.map(id => [id, []]));
+      const details = FormaMotion.exercises[exercise];
+      this.edges = details.landmarks?.includes(19) ? [...edges, [15,19], [16,20]] : edges;
+      this.jointIds = [0, ...new Set(this.edges.flat())];
+      this.trails = new Map(details.trace.map(id => [id, []]));
       this.joints = [];
     }
 
@@ -93,7 +95,7 @@ globalThis.FormaOverlay = (() => {
       const elapsed = time - (this.lastDraw ?? time);
       this.lastDraw = time;
       const positions = this.joints;
-      for (const id of jointIds) {
+      for (const id of this.jointIds) {
         const joint = positions[id];
         if (joint && (time - joint.seen >= expireMs || elapsed < 0)) {
           positions[id] = undefined;
@@ -127,21 +129,24 @@ globalThis.FormaOverlay = (() => {
         ctx.arc(p.x, p.y, radius * scale, 0, Math.PI * 2);
         ctx.fill();
       };
-      const segments = edges.filter(([i, j]) => positions[i] && positions[j]);
+      const segments = this.edges.filter(([i, j]) => positions[i] && positions[j]);
       if (this.demo) {
         for (let i = 0; i <= 720; i += 60) {
           line({ x: i, y: 0 }, { x: i, y: 720 }, '#1c2b24', 1);
           line({ x: 0, y: i }, { x: 720, y: i }, '#1c2b24', 1);
         }
-        dot(positions[0], '#536b5f', 31);
+        if (positions[0]) dot(positions[0], '#536b5f', 31);
         for (const [i, j] of segments) line(positions[i], positions[j], '#44574d', 30);
         if (this.exercise === 'bench') {
           const y = positions[15].y;
           line({ x: 48, y }, { x: 672, y }, '#c7d4cb', 10);
           for (const x of [70, 650]) line({ x, y: y - 51 }, { x, y: y + 51 }, '#85988e', 32);
-        } else {
+        } else if (this.exercise === 'squat') {
           dot(positions[11], '#829287', 51);
           dot(positions[11], '#17271c', 42);
+        } else if (FormaMotion.exercises[this.exercise].pose === 'pullup') {
+          const y = positions[15].y;
+          line({ x: 135, y }, { x: 585, y }, '#c7d4cb', 10);
         }
       }
       for (const [index, trail] of this.trails) {

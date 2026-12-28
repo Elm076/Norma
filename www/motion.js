@@ -1,30 +1,7 @@
 // Coordenadas de imagen para el encuadre y métricas proyectadas. Las distancias
 // en metros proceden exclusivamente de los worldLandmarks de MediaPipe.
 globalThis.FormaMotion = (() => {
-  const exercises = {
-    bench: {
-      name: 'Press de banca',
-      goals: ['Pectoral', 'Tríceps'],
-      variants: ['Agarre medio', 'Agarre cerrado'],
-      view: 'Desde los pies del banco',
-      setup: 'Centra el móvil a los pies del banco, ligeramente elevado. Deja visibles ambos hombros, codos y muñecas durante todo el recorrido.',
-      metric: 'Agarre / hombros',
-      joint: 'Codo',
-      moments: ['Hombro', 'Codo'],
-      trace: [15, 16],
-    },
-    squat: {
-      name: 'Sentadilla',
-      goals: ['Cuádriceps', 'Glúteos'],
-      variants: ['Énfasis en rodilla', 'Énfasis en cadera'],
-      view: 'De perfil, a la altura de la cadera',
-      setup: 'Coloca el móvil de perfil y nivelado, a la altura de la cadera. Encuadra el cuerpo entero, desde los hombros hasta los pies.',
-      metric: 'Tronco − tibia',
-      joint: 'Rodilla',
-      moments: ['Rodilla', 'Cadera'],
-      trace: [23, 24],
-    },
-  };
+  const exercises = FormaExercises;
   const degrees = 180 / Math.PI;
   const length = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length;
@@ -90,9 +67,35 @@ globalThis.FormaMotion = (() => {
     };
   }
 
+  function movementMetrics(details, points, pixels, side) {
+    if (details.span) {
+      // Distancias entre manos o rodillas en unidades de anchura de hombros o caderas.
+      const [a, b, left, right] = details.span;
+      if (!details.span.every(i => visible(points[i]))) return null;
+      const base = length(pixels[left], pixels[right]);
+      if (base < 24) return null;
+      return { angle: length(pixels[a], pixels[b]) / base };
+    }
+    const confidence = [0, 1].map(offset => Math.min(...details.landmarks.map(id => {
+      const point = points[id + offset];
+      return visible(point) ? point.visibility : 0;
+    })));
+    const chosen = side ?? (confidence[1] > confidence[0] ? 1 : 0);
+    if (!confidence[chosen]) return null;
+    const [a, b, c] = details.landmarks.map(i => pixels[i + chosen]);
+    if (Math.min(length(a, b), length(b, c)) < 8) return null;
+    return { side: chosen, angle: angle(a, b, c) };
+  }
+
   function measure(frame, exercise, kg, side) {
     if (!frame?.points || !frame.width || !frame.height) return null;
-    const pixels = frame.points.map(p => ({ x: p.x * frame.width, y: p.y * frame.height, z: 0 }));
+    const pixels = frame.points.map(p => p && ({ x: p.x * frame.width, y: p.y * frame.height, z: 0 }));
+    const details = exercises[exercise];
+    if (!details) return null;
+    if (details.range) {
+      const sample = movementMetrics(details, frame.points, pixels, side);
+      return Number.isFinite(sample?.angle) ? sample : null;
+    }
     const result = exercise === 'bench' ? benchMetrics(frame, pixels) : squatMetrics(frame, pixels, side);
     if (!result || ![result.angle, result.metric, result.elevation].every(Number.isFinite)) return null;
     // Momento externo frontal (press) o sagital (sentadilla), con reparto simétrico.
@@ -132,6 +135,7 @@ globalThis.FormaMotion = (() => {
 
   const gapLimit = 450;
   const phases = { waiting: 'Busca la posición inicial', top: 'Arriba', down: 'Bajada', up: 'Subida' };
+  const movementPhases = { waiting: phases.waiting, ready: 'Preparado', out: 'Ida', back: 'Vuelta' };
 
   class Analyzer {
     constructor(exercise, goal, kg) {
@@ -139,6 +143,9 @@ globalThis.FormaMotion = (() => {
       this.goal = goal;
       this.kg = kg;
       this.reps = [];
+      this.details = exercises[exercise];
+      this.heldMs = 0;
+      this.bestHoldMs = 0;
       this.resetTracking();
     }
 
@@ -149,6 +156,9 @@ globalThis.FormaMotion = (() => {
       this.last = null;
       this.lastTime = null;
       this.top = null;
+      this.peak = null;
+      this.currentHoldMs = 0;
+      this.holding = false;
     }
 
     update(frame, time) {
@@ -156,16 +166,24 @@ globalThis.FormaMotion = (() => {
         this.resetTracking();
       }
       const sample = measure(frame, this.exercise, this.kg, this.side);
-      if (!sample) return { phase: 'Sin seguimiento', hint: exercises[this.exercise].setup };
+      if (!sample) {
+        this.currentHoldMs = 0;
+        this.holding = false;
+        return { phase: 'Sin seguimiento', hint: this.details.setup };
+      }
 
       if (this.last && sample.side === this.last.side) {
         const alpha = clamp(1 - Math.exp(-(time - this.lastTime) / 80), 0.15, 1);
-        for (const key of ['angle', 'metric', 'elevation']) {
+        const keys = this.details.range ? ['angle'] : ['angle', 'metric', 'elevation'];
+        for (const key of keys) {
           sample[key] = this.last[key] + alpha * (sample[key] - this.last[key]);
         }
       }
+      const elapsed = this.lastTime === null ? 0 : time - this.lastTime;
       this.last = sample;
       this.lastTime = time;
+      if (this.details.hold) return this.updateHold(sample, elapsed);
+      if (this.details.range) return this.updateMovement(sample, time);
       const isTop = sample.angle >= 152 && sample.elevation >= (this.exercise === 'bench' ? 0.6 : 0.78);
       let rep;
       if (this.phase === 'waiting' && isTop) {
@@ -216,12 +234,69 @@ globalThis.FormaMotion = (() => {
           this.resetTracking();
         }
       }
-      let hint = this.exercise === 'bench' ? 'Empieza con la barra arriba.' : 'Empieza de pie, de perfil.';
+      let hint = this.details.start;
       if (this.phase !== 'waiting') {
         const issues = sample.angle < 125 ? feedback(this.exercise, this.goal, sample) : [];
         hint = issues[0] || 'Seguimiento activo';
       }
-      return { sample, phase: phases[this.phase], hint, rep };
+      return { sample, phase: phases[this.phase], hint, rep, warning: sample.angle < 125 && hint !== 'Seguimiento activo' };
+    }
+
+    updateHold(sample, elapsed) {
+      this.side = sample.side;
+      const target = this.goal === 0 ? 90 : 60;
+      const inRange = Math.abs(sample.angle - target) <= 15;
+      if (inRange && this.holding) {
+        this.heldMs += elapsed;
+        this.currentHoldMs += elapsed;
+        this.bestHoldMs = Math.max(this.bestHoldMs, this.currentHoldMs);
+      } else {
+        this.currentHoldMs = 0;
+      }
+      this.holding = inRange;
+      sample.metric = this.heldMs / 1000;
+      const hint = inRange ? 'Tiempo en el rango elegido.' : 'Referencia de hombro · ' + this.details.variants[this.goal];
+      return { sample, phase: inRange ? 'Mantén la posición' : 'Fuera de rango', hint, warning: !inRange };
+    }
+
+    updateMovement(sample, time) {
+      const [start, target] = this.details.range;
+      // Normaliza tanto los gestos de flexión como los de extensión y apertura.
+      const progress = (sample.angle - start) / (target - start);
+      sample.metric = Math.max(0, progress * 100);
+      let rep;
+      if (this.phase === 'waiting' && progress <= 0.15) {
+        this.phase = 'ready';
+        this.side = sample.side;
+      }
+      if (this.phase === 'ready' && progress >= 0.23) {
+        this.phase = 'out';
+        this.startTime = time;
+        this.peak = sample;
+        this.frames = 0;
+      }
+      if (this.phase === 'out' || this.phase === 'back') {
+        this.frames++;
+        if (sample.metric > this.peak.metric) this.peak = sample;
+        if (sample.metric < this.peak.metric - 10) this.phase = 'back';
+        const duration = (time - this.startTime) / 1000;
+        if (duration > 20) {
+          this.resetTracking();
+        } else if (progress <= 0.15) {
+          if (duration >= 0.55 && this.frames >= 5 && this.peak.metric >= 50) {
+            const notes = [];
+            if (this.peak.metric < 90) notes.push('Recorrido corto para esta referencia.');
+            if (this.goal === 1 && duration < 2.5) notes.push('El ciclo ha durado menos de 2,5 s.');
+            rep = { angle: this.peak.angle, metric: this.peak.metric, number: this.reps.length + 1, duration, notes };
+            this.reps.push(rep);
+          }
+          this.phase = 'ready';
+          this.side = sample.side;
+        }
+      }
+      const hint = this.phase === 'waiting' ? this.details.start :
+        this.phase === 'back' ? 'Vuelve a la posición inicial.' : 'Seguimiento activo';
+      return { sample, phase: movementPhases[this.phase], hint, rep };
     }
   }
 

@@ -4,7 +4,9 @@ PoC para Android e iOS con una interfaz en español y análisis local de pose. S
 
 ## Probar la app
 
-Abre [www/index.html](www/index.html) en un navegador de escritorio y pulsa **Probar demo**. En unos 13 segundos se simulan tres repeticiones. La segunda usa el otro objetivo. Las coordenadas artificiales alimentan el mismo analizador que la cámara. La foto inicial y su ángulo son una guía ilustrativa.
+Abre [www/index.html](www/index.html), selecciona un ejercicio y pulsa **Probar demo**. En unos 13 segundos se simulan tres repeticiones o una serie isométrica. Las coordenadas artificiales alimentan el mismo analizador que la cámara. Pulsa la imagen o el esquema para consultar el encuadre y los criterios del movimiento.
+
+El [catálogo local](www/exercises.js) agrupa los movimientos por zona muscular. Las variantes con barra y mancuernas comparten entrada. La selección de ejercicios de Hevy corresponde a las rutinas consultadas durante el desarrollo. El catálogo funciona sin iniciar sesión y los cambios posteriores en Hevy requieren actualizarlo.
 
 Para usar la cámara web, ejecuta desde la carpeta que contiene este README y abre [localhost](http://localhost:8000).
 
@@ -42,13 +44,15 @@ Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` 
 
 ## Prueba con cámara
 
-1. Escoge ejercicio y objetivo. Indica el peso total de la barra y los discos, o **0** para desactivar la estimación mecánica. El valor inicial de 20 kg es un ejemplo.
+1. Escoge ejercicio y objetivo. Introduce el peso externo total sumando ambos lados o usa **0** para omitirlo. En press de banca y sentadilla se usa para la estimación mecánica y el valor inicial de 20 kg es un ejemplo. En los demás ejercicios aparece como dato opcional de la serie.
 2. Fija el teléfono nivelado, encuadra solo a una persona y pulsa **Activar cámara**. Para press de banca plano, apunta desde los pies del banco, ligeramente por encima del torso, con ambas muñecas, codos y hombros visibles. Para sentadilla con barra, usa una vista lateral a la altura de la cadera con piernas, tobillos y hombros visibles.
-3. Comprueba el esqueleto en la vista previa. Pulsa **Grabar serie** y empieza en la posición superior. Las líneas turquesa muestran la trayectoria reciente de las muñecas o caderas. Al bajar y volver arriba se evalúa una repetición. Si falta seguimiento más de 450 ms, el intento en curso se descarta.
-4. Pulsa **Finalizar serie**. El resumen muestra las coincidencias, los motivos de revisión, el ángulo mínimo y los picos de momento estimados. La grabación sin audio dura hasta tres minutos. La cámara se libera al pasar a segundo plano. Si el dispositivo carece de MediaRecorder, la app conserva el análisis en directo. [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder)
+3. Comprueba el esqueleto en la vista previa. Pulsa **Grabar serie** y sigue la indicación de inicio del ejercicio. Las líneas turquesa muestran la trayectoria reciente. Vuelve a la posición inicial para completar una repetición. Si falta seguimiento más de 450 ms, el intento en curso se descarta.
+4. Pulsa **Finalizar serie** para ver el resumen. La grabación sin audio dura hasta tres minutos. La cámara se libera al pasar a segundo plano. Si el dispositivo carece de MediaRecorder, la app conserva el análisis en directo. [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder)
 5. Revisa el vídeo original en el resumen. La web permite descargarlo. En la app empaquetada se conserva para reproducción hasta iniciar otra serie. El vídeo se mantiene en memoria, separado de la superposición.
 
 ## Qué significan los resultados
+
+En los ejercicios con **Recorrido** y **Ritmo**, se mide el ángulo proyectado del lado visible o la separación de muñecas o rodillas en relación con la anchura de hombros o caderas. Se señala un ciclo por debajo del 90 % del recorrido de referencia. Ritmo añade un mínimo de 2,5 s por ciclo. La elevación lateral isométrica suma el tiempo en el rango elegido y muestra el tramo continuo más largo. Estos umbrales son heurísticas del prototipo y dependen de la perspectiva y visibilidad de las articulaciones.
 
 | Ejercicio e intención | Referencia que usa el prototipo en la zona baja |
 | --- | --- |

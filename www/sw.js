@@ -1,7 +1,7 @@
-const cacheName = 'forma-v2';
+const cacheName = 'forma-v3';
 const shell = [
-  './index.html', './style.css', './app.js', './capture.js', './motion.js',
-  './demo.js', './overlay.js', './app.webmanifest', './assets/ejercicios.png',
+  './index.html', './style.css', './app.js', './capture.js', './exercises.js', './motion.js',
+  './poses.js', './demo.js', './overlay.js', './app.webmanifest', './assets/ejercicios.png',
   './assets/icon-192.png', './assets/icon-512.png',
 ];
 
