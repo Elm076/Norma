@@ -89,7 +89,7 @@ globalThis.FormaCapture = (() => {
       this.lastInference = time;
       const result = this.detector.detectForVideo(video, time);
       return {
-        width: video.videoWidth, height: video.videoHeight,
+        width: video.videoWidth, height: video.videoHeight, timestamp: this.lastVideoTime * 1000,
         points: result.landmarks[0], world: result.worldLandmarks?.[0],
       };
     }

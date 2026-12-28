@@ -16,11 +16,13 @@
   <script defer src="exercises.js"></script>
   <script defer src="search.js"></script>
   <script defer src="picker.js"></script>
+  <script defer src="performance.js"></script>
   <script defer src="motion.js"></script>
   <script defer src="poses.js"></script>
   <script defer src="demo.js"></script>
   <script defer src="overlay.js"></script>
   <script defer src="capture.js"></script>
+  <script defer src="series.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -119,7 +121,7 @@
           </div>
         </fieldset>
         <div class="weight-row">
-          <label for="kg">Peso total <small id="weightHint">Carga externa</small></label>
+          <label for="kg"><span id="weightLabel">Peso total</span> <small id="weightHint">Carga externa</small></label>
           <div class="stepper">
             <button id="less" aria-label="Quitar 2,5 kg">−</button>
             <input id="kg" type="text" inputmode="decimal" maxlength="6" placeholder="0" aria-label="Peso total en kilos" value="20">
@@ -127,6 +129,19 @@
             <button id="more" aria-label="Añadir 2,5 kg">+</button>
           </div>
         </div>
+        <div class="extra-load" id="bodyRow" hidden>
+          <label for="bodyKg">Peso corporal <small>Para estimar la carga total</small></label>
+          <span><input id="bodyKg" inputmode="decimal" maxlength="6" placeholder="Opcional" autocomplete="off"> kg</span>
+        </div>
+        <div class="extra-load" id="pulleyRow" hidden>
+          <label for="pulleyRatio">Relación de polea</label>
+          <select id="pulleyRatio">
+            <option value="0">Desconocida</option>
+            <option value="1">1:1 · Directa</option>
+            <option value="0.5">2:1 · Mitad</option>
+          </select>
+        </div>
+        <button id="openHistory" hidden></button>
         <p id="error" role="alert" hidden></p>
         <button id="start" class="primary"><svg><use href="#camera"/></svg>Activar cámara</button>
         <button id="demo" class="secondary"><svg><use href="#play"/></svg><span id="demoLabel">Probar demo</span></button>
@@ -153,6 +168,7 @@
         <div class="feedback" aria-live="polite">
           <b id="phase"></b><span id="hint"></span>
         </div>
+        <div id="lastRep" hidden></div>
         <div id="loadPanel">
           <div class="load-label">Momento de la carga <small>Estimado por lado</small></div>
           <div class="load-line"><span id="joint0"></span><meter id="meter0" min="0" max="1"></meter><b id="moment0"></b></div>
@@ -169,6 +185,52 @@
       <div class="results">
         <div>
           <div class="score"><strong id="score"></strong><p id="verdict"></p></div>
+          <section id="performance" aria-labelledby="performanceTitle" hidden>
+            <h2 id="performanceTitle">Rendimiento</h2>
+            <div class="panel">
+              <div id="effort">
+                <div class="rm-row">
+                  <div><small id="rmLabel">1RM estimado</small><strong id="rmValue" aria-live="polite">—</strong></div>
+                  <label for="rir">RIR de la serie
+                    <select id="rir" aria-describedby="rirHelp">
+                      <option value="">Elegir</option>
+                      <option value="0">0 · Al fallo</option>
+                      <option>1</option><option>2</option><option>3</option><option>4</option>
+                      <option>5</option><option>6</option><option>7</option><option>8</option>
+                      <option>9</option><option>10</option>
+                    </select>
+                  </label>
+                </div>
+                <p id="rirHelp">¿Cuántas repeticiones más podrías haber hecho?</p>
+                <p id="rmDetail"></p>
+              </div>
+              <div id="seriesTotals"></div>
+              <table class="metrics" id="motionStats">
+                <caption id="trackingLabel"></caption>
+                <thead><tr><th scope="col">Estimaciones</th><th scope="col">Media</th><th scope="col">Máxima</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Fuerza <small>N</small></th><td id="forceMean"></td><td id="forceMax"></td></tr>
+                  <tr><th scope="row">Aceleración <small>m/s²</small></th><td id="accelerationMean"></td><td id="accelerationMax"></td></tr>
+                  <tr><th scope="row">Rapidez <small>m/s</small></th><td id="speedMean"></td><td id="speedMax"></td></tr>
+                </tbody>
+              </table>
+              <p id="modelNote"></p>
+              <details id="mathInfo">
+                <summary>Cómo se calcula</summary>
+                <p>La cámara estima la rapidez y la magnitud de la aceleración en el plano de la imagen. Las medias ponderan el tiempo observado. Los picos se calculan sobre la trayectoria suavizada.</p>
+                <p>La fuerza es una aproximación sobre la carga. Con peso libre se calcula la componente vertical usando masa × (9,81 + aceleración vertical). No mide la fuerza muscular. Mueve la carga con la cámara fija y nivelada.</p>
+                <p>Para el 1RM usamos la fórmula de Epley con las repeticiones detectadas más el RIR. Una repetición sin reserva equivale al propio peso levantado. Compara series con el mismo equipo, técnica y recorrido.</p>
+              </details>
+              <div id="comparison" hidden>
+                <label for="compareWith">Comparar con</label>
+                <select id="compareWith"></select>
+                <strong id="difference" aria-live="polite"></strong>
+                <p id="previousStats"></p>
+              </div>
+              <button id="saveSeries" class="secondary"></button>
+              <p id="saveStatus" role="status"></p>
+            </div>
+          </section>
           <video id="replay" controls playsinline hidden></video>
           <a id="download" class="secondary" hidden>Descargar vídeo</a>
           <p id="videoNote"></p>
@@ -181,6 +243,24 @@
       </div>
     </section>
   </main>
+  <dialog id="history" aria-labelledby="historyTitle">
+    <div class="dialog-heading">
+      <h2 id="historyTitle">Series guardadas</h2>
+      <button class="round" id="closeHistory" aria-label="Cerrar historial"><svg><use href="#close"/></svg></button>
+    </div>
+    <p id="historyContext"></p>
+    <figure id="trend" hidden>
+      <figcaption>Evolución del 1RM estimado</figcaption>
+      <strong id="trendRange"></strong>
+      <svg viewBox="0 0 300 72" aria-hidden="true">
+        <path d="M5 10H295 M5 36H295 M5 62H295" stroke="var(--border)" stroke-dasharray="3 5"/>
+        <polyline id="trendLine" stroke-width="2.5"></polyline>
+        <g id="trendDots"></g>
+      </svg>
+      <small id="trendLegend"></small>
+    </figure>
+    <div id="historyList"></div>
+  </dialog>
   <dialog id="exercisePicker" aria-labelledby="pickerTitle">
     <div class="dialog-heading">
       <h2 id="pickerTitle">Elegir ejercicio</h2>
@@ -222,6 +302,7 @@
     <h3>Interpreta el resultado</h3>
     <p id="criteria"></p>
     <p id="loadHint"></p>
+    <p id="performanceHint">Fija y nivela el móvil. Indica el RIR al terminar para comparar tu 1RM estimado entre series. La cámara estima el movimiento del cuerpo y no mide directamente la fuerza.</p>
     <p>Los rangos son orientativos. La cámara no mide la activación del músculo ni permite evaluar la seguridad del ejercicio.</p>
   </dialog>
 </body>

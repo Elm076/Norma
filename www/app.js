@@ -71,7 +71,6 @@
     selected = exercise;
     byId('exerciseName').textContent = details.name;
     byId('kg').value = weights.get(exercise) ?? '0';
-    byId('weightHint').textContent = details.moments ? 'Carga externa' : 'Opcional · registro';
     byId('view').textContent = details.view;
     byId('demoLabel').textContent = details.observe ? 'Probar medición' : 'Probar demo';
     byId('goalTitle').textContent = details.observe ? 'Articulación que quieres observar' : details.hold ? 'Ángulo de hombro' :
@@ -90,14 +89,12 @@
     byId('setupHint').textContent = details.setup;
     byId('startHint').textContent = details.start;
     byId('criteria').textContent = criteria(exercise, details);
-    byId('loadHint').textContent = details.moments ?
-      'Introduce la carga externa total o usa 0 para omitir el momento estimado por lado en N·m.' :
-      'El peso es opcional y solo aparece en el resumen de la serie y en la vista en directo.';
+    FormaSeries.configure(details);
     error('');
   }
 
-  function weight() {
-    const value = byId('kg').value.trim().replace(',', '.');
+  function weight(field = 'kg') {
+    const value = byId(field).value.trim().replace(',', '.');
     const kg = Number(value);
     return /^\d*(\.\d{0,2})?$/.test(value) && kg >= 0 && kg <= 999 ? kg : NaN;
   }
@@ -166,6 +163,8 @@
     }
     if (rep) {
       byId('count').textContent = rep.number;
+      byId('lastRep').hidden = false;
+      byId('lastRep').textContent = 'Rep. ' + rep.number + ' · ' + FormaSeries.repText(rep, true);
       s.resultUntil = time + 1600;
       setHint('Rep. ' + rep.number + ' · ' + variantLabel(s, rep),
         rep.notes[0] || 'Coincide con tu objetivo.', !!rep.notes.length);
@@ -206,7 +205,7 @@
   }
 
   function beginSeries(s) {
-    s.coach = new Analyzer(s.exercise, s.goal, s.kg);
+    s.coach = new Analyzer(s.exercise, s.goal, s.kg, s.bodyKg, s.ratio);
     s.running = true;
     s.started = performance.now();
     s.overlay.clearTrails();
@@ -266,17 +265,26 @@
     const exercise = byId('exercise').value;
     const goal = Number(document.querySelector('input[name="goal"]:checked').value);
     const details = exercises[exercise];
+    const bodyKg = details.load === 'system' ? weight('bodyKg') : 0;
+    if (!Number.isFinite(bodyKg)) {
+      error('Revisa el peso corporal. Usa kilos con hasta dos decimales o deja el campo vacío.');
+      byId('bodyKg').focus();
+      return;
+    }
+    const ratio = details.load === 'pulley' ? Number(byId('pulleyRatio').value) : 0;
     const s = {
-      exercise, goal, kg, demo, details, facing: 'environment',
+      exercise, goal, kg, bodyKg, ratio, demo, details, facing: 'environment',
       overlay: new FormaOverlay(byId('skeleton'), exercise, demo),
-      coach: new Analyzer(exercise, goal, kg),
+      coach: new Analyzer(exercise, goal, kg, bodyKg, ratio),
       resultUntil: 0, running: false, finishing: false,
     };
     session = s;
     show('live');
     byId('liveTitle').textContent = details.name;
     const info = [details.goals[goal], details.variants[goal]];
-    if (kg) info.push(number(kg) + ' kg');
+    const load = FormaSeries.loadLabel(s);
+    if (load) info.push(load);
+    byId('lastRep').hidden = true;
     byId('sessionInfo').textContent = info.join(' · ');
     byId('countName').textContent = details.observe ? 'Mínimo' : details.hold ? 'Tramo actual' : 'Repeticiones';
     byId('angleName').textContent = details.observe ? details.goals[goal] : details.joint;
@@ -326,6 +334,7 @@
     byId('summaryInfo').textContent = s.details.name + ' · ' + byId('sessionInfo').textContent;
     const list = byId('repList');
     list.replaceChildren();
+    FormaSeries.show(s);
     if (s.details.observe) {
       const { minAngle, maxAngle } = s.coach;
       byId('score').textContent = minAngle == null ? '—' :
@@ -364,6 +373,9 @@
         s.details.joint + ' mín. ' + jointLabel(s.details, rep.angle) + ' · ' + s.details.metric + ' ' + metricLabel(s.exercise, rep.metric);
       detail.textContent = measurement + ' · ' + number(rep.duration.toFixed(1)) + ' s';
       row.append(title, variant, detail);
+      const performance = document.createElement('small');
+      performance.textContent = FormaSeries.repText(rep);
+      row.append(performance);
       if (rep.peaks) {
         const loads = document.createElement('small');
         loads.textContent = 'Picos estimados por lado · ' + rep.peaks.map((moment, i) =>
@@ -423,6 +435,7 @@
   FormaPicker(selectExercise);
   document.querySelector('.goals').onchange = () => {
     if (exercises[selected].hold || exercises[selected].observe) guide();
+    FormaSeries.refreshHistory();
   };
   byId('helpButton').onclick = byId('guide').onclick = () => byId('instructions').showModal();
   byId('dismiss').onclick = () => byId('instructions').close();

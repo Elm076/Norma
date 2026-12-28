@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../www/hevy.js';
 import '../www/exercises.js';
+import '../www/performance.js';
 import '../www/motion.js';
 import '../www/poses.js';
 import '../www/demo.js';
@@ -21,6 +22,10 @@ test('cada ejercicio dinámico nuevo mide su propio recorrido y distingue el obj
           assert.equal(sample.moments, undefined);
         }
         assert.deepEqual(coach.reps.map(rep => rep.notes.length), [0, 1, 0], details.name);
+        for (const { performance } of coach.reps) {
+          assert.ok(performance.acceleration?.max > 0 && performance.speed?.mean > 0, details.name);
+          if (coach.model.force) assert.ok(performance.force?.max > 0, details.name);
+        }
         assert.match(coach.reps[1].notes[0], goal ? /2,5 s/ : /Recorrido/, details.name);
       }
     }

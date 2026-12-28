@@ -315,3 +315,64 @@ html:has(dialog[open]) { overflow: hidden }
   .counters { margin-bottom: 8px; padding: 6px 0 }
   #loadPanel { margin: 10px 0 }
 }
+
+/* Carga, rendimiento y comparaciones */
+.extra-load, .rm-row { display: flex; justify-content: space-between; align-items: center; gap: 12px }
+.extra-load { margin: -10px 0 22px }
+.extra-load small { display: block; font-size: 12px; color: var(--muted); font-weight: 450; margin-top: 4px }
+.extra-load span, .extra-load select, #performance select { color: var(--ink); background: var(--surface); border-radius: 12px; border: 1px solid var(--border); font-size: 16px; padding: 11px 12px; min-height: 46px }
+.extra-load span { white-space: nowrap; color: var(--muted) }
+#bodyKg { width: 82px; padding: 0; color: var(--ink); text-align: right; background: transparent }
+#openHistory { color: var(--green); margin: -14px auto 10px; font-size: 14px; min-height: 42px }
+#lastRep { color: var(--green); font-weight: 600; font-size: 14px; line-height: 1.4; margin: -4px 0 14px }
+@media (max-width: 760px) and (orientation: portrait) {
+  #live:has(#loadPanel:not([hidden])) #monitor {
+    height: clamp(190px, 100dvh - 516px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 44dvh);
+  }
+}
+@media (max-height: 730px) and (orientation: portrait) {
+  body:has(#live:not([hidden])) header { height: 48px }
+  #live #monitor { margin-block: 6px }
+  #live #loadPanel { margin: 8px 0 12px }
+  #live #lastRep { margin-bottom: 6px }
+  #live #sessionInfo { margin-bottom: 7px }
+}
+.results > div { min-width: 0 }
+#performance { margin-top: 22px }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; margin-top: 14px; padding: clamp(14px, 3.8vw, 22px) }
+#performance p, #performance caption, #seriesTotals { font-size: 14px; color: var(--muted); line-height: 1.45; margin-top: 8px; overflow-wrap: anywhere }
+#performance p:empty { display: none }
+.rm-row small, .rm-row label, #comparison label { color: var(--muted); font-size: 13px; font-weight: 600 }
+#rmValue { display: block; font-weight: 720; font-size: clamp(28px, 8vw, 38px); color: var(--green); letter-spacing: -.05em; margin-top: 4px }
+#performance select { margin-top: 6px; background: var(--inset); display: block; font-weight: 550 }
+#rir { width: 124px }
+#effort { border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 14px }
+#performance #seriesTotals { color: var(--ink); font-weight: 600; margin-top: 0 }
+.metrics { width: 100%; margin-top: 14px; border-collapse: collapse; text-align: right }
+#performance caption { text-align: left; font-size: 13px; margin: 0 0 6px }
+.metrics th { font-size: 14px; font-weight: 550 }
+.metrics th:first-child { text-align: left }
+.metrics thead th { font-size: 12px; color: var(--muted); padding-block: 9px; font-weight: 600 }
+.metrics td, .metrics tbody th { border-top: 1px solid var(--border); padding: 11px 0 }
+.metrics td { font-weight: 650; color: var(--green); padding-left: 6px }
+.metrics small { font-size: 12px; color: var(--muted) }
+#mathInfo { margin-top: 12px }
+#mathInfo summary { cursor: pointer; color: var(--green); font-size: 14px; font-weight: 600; padding-block: 6px }
+#comparison { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border) }
+#compareWith { text-overflow: ellipsis; width: 100% }
+#difference { display: block; color: var(--green); font-size: 17px; margin-top: 14px; line-height: 1.35 }
+#saveSeries { color: var(--green); font-size: 16px; height: 48px; margin-top: 14px }
+#saveSeries:enabled { background: var(--selected); border-color: var(--accent) }
+#saveSeries:disabled { cursor: default }
+#performance #saveStatus { font-size: 12px }
+@media (max-width: 380px) {
+  #rir { width: 108px; padding-inline: 8px }
+  .metrics td, .metrics tbody th { font-size: 13px }
+  .extra-load select { max-width: 50% }
+}
+#trend { padding: 16px; margin: 16px 0 0; background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border) }
+#trend figcaption { font-size: 14px; font-weight: 600 }
+#trend strong { display: block; font-size: 24px; color: var(--green); margin-block: 4px; letter-spacing: -.035em }
+#trend svg { display: block; width: 100%; height: auto; margin-block: 10px; color: var(--accent) }
+#trend circle { fill: currentColor }
+#trend small { color: var(--muted); line-height: 1.4 }

@@ -200,12 +200,12 @@ globalThis.FormaExercises = (() => {
     };
   }
 
-  return Object.fromEntries(FormaHevy.map(({ key, name, muscle, pattern, templates, aliases }) => {
+  return Object.fromEntries(FormaHevy.map(({ key, name, muscle, pattern, load, templates, aliases }) => {
     const id = key ?? templates[0][0];
     const group = groups[muscle];
     const config = pattern === 'observe' ? observe(group) : patterns[pattern];
     const details = {
-      name, group, muscle, pose: pattern, metric: 'Recorrido',
+      name, group, muscle, load, pose: pattern, metric: 'Recorrido',
       goals: ['Recorrido', 'Ritmo'], variants: ['Al menos 90 %', 'Mín. 2,5 s'],
       aliases: [...(aliases ?? []), ...(templates ?? []).flatMap(([, en, es]) => [en, es])],
       ...config,

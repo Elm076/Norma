@@ -1,5 +1,4 @@
-// Coordenadas de imagen para el encuadre y métricas proyectadas. Las distancias
-// en metros proceden exclusivamente de los worldLandmarks de MediaPipe.
+// Coordenadas de imagen para el encuadre y métricas proyectadas.
 globalThis.FormaMotion = (() => {
   const exercises = FormaExercises;
   const degrees = 180 / Math.PI;
@@ -139,12 +138,13 @@ globalThis.FormaMotion = (() => {
   const movementPhases = { waiting: phases.waiting, ready: 'Preparado', out: 'Ida', back: 'Vuelta' };
 
   class Analyzer {
-    constructor(exercise, goal, kg) {
+    constructor(exercise, goal, kg, bodyKg = 0, ratio = 0) {
       this.exercise = exercise;
       this.goal = goal;
       this.kg = kg;
       this.reps = [];
       this.details = exercises[exercise];
+      this.model = FormaPerformance.profile(exercise, kg, bodyKg, ratio);
       this.heldMs = 0;
       this.bestHoldMs = 0;
       this.minAngle = null;
@@ -155,6 +155,7 @@ globalThis.FormaMotion = (() => {
     resetTracking() {
       this.phase = 'waiting';
       this.samples = [];
+      this.trajectory = [];
       this.side = undefined;
       this.last = null;
       this.lastTime = null;
@@ -165,6 +166,21 @@ globalThis.FormaMotion = (() => {
     }
 
     update(frame, time) {
+      const result = this.analyzePose(frame, time);
+      if (this.details.observe || this.details.hold) return result;
+      const moving = ['down', 'up', 'out', 'back'].includes(this.phase);
+      if (moving || result.rep) {
+        this.trajectory.push(result.sample ?
+          FormaPerformance.position(frame, time, result.sample.side, this.model) : null);
+      }
+      if (result.rep) {
+        result.rep.performance = FormaPerformance.calculate(this.trajectory, this.model);
+      }
+      if (!moving) this.trajectory.length = 0;
+      return result;
+    }
+
+    analyzePose(frame, time) {
       if (this.lastTime !== null && (time - this.lastTime > gapLimit || time < this.lastTime)) {
         this.resetTracking();
       }
