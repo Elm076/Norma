@@ -2081,10 +2081,9 @@ html:has(dialog[open]) { overflow: hidden }
   text-transform: uppercase;
   color: var(--muted);
 }
-.step-comment-input {
+.step-comment-input, .step-comment-box::after {
   width: 100%;
-  min-height: 52px;
-  padding: 9px 11px;
+  padding: 11px;
   border-radius: 12px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
@@ -2092,7 +2091,6 @@ html:has(dialog[open]) { overflow: hidden }
   font: inherit;
   font-size: 13.5px;
   line-height: 1.45;
-  resize: vertical;
   outline: 0;
   transition: border-color .15s ease, background-color .15s ease;
 }
@@ -2501,7 +2499,7 @@ html:has(dialog[open]) { overflow: hidden }
   font-weight: 600;
   color: var(--muted);
 }
-.draft-field input, .draft-field select, .draft-notes textarea {
+.draft-field input, .draft-field select, .draft-notes textarea, .draft-notes::after {
   width: 100%;
   height: 38px;
   padding: 0 10px;
@@ -2513,14 +2511,30 @@ html:has(dialog[open]) { overflow: hidden }
   color: var(--ink);
   min-width: 0;
 }
-.draft-notes textarea {
+.draft-notes textarea, .draft-notes::after {
   font: inherit;
   font-size: 16px;
   line-height: 1.45;
   height: auto;
-  min-height: 64px;
-  padding: 8px 10px;
-  resize: vertical;
+  padding: 10px;
+}
+label[data-note] textarea {
+  resize: none;
+  overflow: hidden;
+}
+label[data-note] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+label[data-note] textarea, label[data-note]::after {
+  grid-area: 2 / 1;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+label[data-note]::after {
+  content: attr(data-note) "\200b";
+  visibility: hidden;
 }
 #routineError {
   border-radius: 13px;

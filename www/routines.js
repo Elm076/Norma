@@ -546,6 +546,14 @@ globalThis.FormaRoutines = (() => {
       return visual;
     }
 
+    // La copia invisible en la misma celda mide también los saltos por ancho de pantalla.
+    function fitNote(label, input) {
+      input.rows = 1;
+      const sync = () => { label.dataset.note = input.value || input.placeholder; };
+      sync();
+      input.addEventListener('input', sync);
+    }
+
     function buildExercisePanel(active, item, index, details) {
       const slotKey = exerciseSlotKey(active.items, index);
       const panel = document.createElement('div');
@@ -559,8 +567,6 @@ globalThis.FormaRoutines = (() => {
       commentLabel.textContent = 'Comentario del ejercicio';
       const commentInput = document.createElement('textarea');
       commentInput.className = 'step-comment-input';
-      const lineCount = item.notes ? item.notes.split('\n').length : 1;
-      commentInput.rows = Math.min(4, Math.max(2, lineCount));
       commentInput.maxLength = maxNotesLength;
       commentInput.placeholder = 'Sin comentarios. Toca para añadir notas de agarre, postura o sensaciones…';
       commentInput.setAttribute('aria-label', 'Comentario de ' + details.name);
@@ -570,6 +576,7 @@ globalThis.FormaRoutines = (() => {
         store.updateItemNotes(active.id, index, commentInput.value);
       };
       commentBox.append(commentLabel, commentInput);
+      fitNote(commentBox, commentInput);
       panel.append(commentBox);
 
       // 2. Franjas horizontales para cada serie del ejercicio
@@ -1000,13 +1007,13 @@ globalThis.FormaRoutines = (() => {
         const notesSpan = document.createElement('span');
         notesSpan.textContent = 'Notas del ejercicio';
         const notesInput = document.createElement('textarea');
-        notesInput.rows = 2;
         notesInput.maxLength = maxNotesLength;
         notesInput.placeholder = 'Agarre, ajustes de la máquina o recordatorios';
         notesInput.setAttribute('aria-label', 'Notas de ' + details.name + ' (' + (index + 1) + ')');
         notesInput.value = item.notes ?? '';
         notesInput.oninput = () => { item.notes = notesInput.value; };
         notesLabel.append(notesSpan, notesInput);
+        fitNote(notesLabel, notesInput);
         row.append(top, fields, notesLabel);
         draftList.append(row);
       });
