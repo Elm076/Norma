@@ -93,7 +93,20 @@ globalThis.FormaSearch = (() => {
     return matches.sort((a, b) => a.rank - b.rank).map(match => match.id);
   }
 
-  // Cuadrícula 8 × 7 de miniaturas 3D en assets/exercises-3d.png (56 arquetipos).
+  // Orden de las figuras en assets/muscles.svg (6 columnas y 4 filas).
+  const figureKeys = [
+    'all', 'upper_region', 'lower_region', 'chest', 'shoulders', 'biceps',
+    'triceps', 'forearms', 'abdominals', 'traps', 'upper_back', 'lats',
+    'lower_back', 'neck', 'quadriceps', 'hamstrings', 'glutes', 'adductors',
+    'abductors', 'calves', 'full_body', 'cardio', 'other',
+  ];
+
+  function musclePosition(key) {
+    const index = Math.max(0, figureKeys.indexOf(key));
+    return `${(index % 6) * 20}% ${(Math.floor(index / 6) * 100) / 3}%`;
+  }
+
+  // Cuadrícula 8 × 7 de miniaturas en assets/exercises.svg (56 arquetipos).
   const thumbCols = 8;
   const thumbRows = 7;
   const thumbKeys = [
@@ -237,5 +250,5 @@ globalThis.FormaSearch = (() => {
     };
   }
 
-  return { find, muscles, muscleSections, equipment, thumbKeys, exerciseThumb };
+  return { find, muscles, muscleSections, equipment, figureKeys, musclePosition, thumbKeys, exerciseThumb };
 })();

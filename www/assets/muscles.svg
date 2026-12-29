@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 900" width="720" height="900" fill="#fafbfc" stroke="#1b2029" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85">
+  <title>Forma · Grupos musculares</title>
+  <defs>
+    <!-- Se dibuja cada lado una vez. El color de los músculos se hereda de la vista. -->
+    <style>
+      .cut { fill:none; stroke-width:1.1; stroke:#515b6a }
+      .shade { stroke:none; fill:#253247; opacity:.21 }
+      .light { stroke:none; fill:white; opacity:.32 }
+      .detail { stroke-width:1.25 }
+    </style>
+    <g id="face">
+      <path d="M-9 16C-12 5-7 1 0 1S12 5 9 16L7 22 3 26H-3L-7 22Z"/>
+      <path class="shade" d="M5 3Q12 10 5 21L0 25H3L8 21 10 10Q9 5 5 3M-8 12L-7 18-3 21Z"/>
+      <path class="cut" d="M-10 13Q-12 13-9 18M10 13Q12 13 9 18"/>
+    </g>
+    <g id="arm">
+      <path d="M23 39Q27 29 34 39Q39 43 38 53Q42 59 42 69Q48 76 48 85L52 98L45 101L35 84L32 75Q26 69 25 58L21 48Z"/>
+      <path class="shade" d="M37 46L34 64 31 69 36 74 40 65 38 54ZM33 73L38 78 46 99 37 86Z"/>
+      <path class="detail" fill="var(--forearms,#fafbfc)" d="M32 73Q38 77 42 69Q48 76 48 85L52 98L45 101L35 84Z"/>
+      <path class="shade" d="M33 74L39 79 46 90 49 99 45 100 35 84Z"/>
+      <path class="cut" d="M41 74L45 86M36 74L41 82"/>
+      <path d="M45 100L51 97 55 102 55 109 52 112 47 112 45 109 43 108Z"/>
+      <path class="shade" d="M44 107L51 105 54 102V109L51 112H47Z"/>
+      <path class="cut" d="M46 109L47 106 50 105M51 111L52 108"/>
+    </g>
+    <g id="front-arm">
+      <use href="#arm"/>
+      <path class="detail" fill="var(--biceps,#fff)" d="M25 51Q29 46 35 49C41 58 38 66 34 72Q24 68 25 51Z"/>
+      <path class="shade" d="M35 51Q40 61 34 71L29 67Q35 65 35 51"/>
+      <path fill="var(--shoulders,#fff)" d="M14 35Q26 26 35 38Q39 42 38 54L32 51Q22 50 19 43Z"/>
+      <path class="shade" d="M30 35Q38 40 37 53L32 50 24 48Q34 46 30 35"/>
+      <path class="cut" d="M26 37Q32 41 32 47"/>
+    </g>
+    <g id="back-arm">
+      <use href="#arm"/>
+      <path fill="var(--triceps,#fff)" class="detail" d="M25 50Q28 45 37 46Q42 55 42 67L38 71 34 65 32 72Q25 66 25 50Z"/>
+      <path class="shade" d="M25 51L30 53 33 65 31 69 27 64M37 50L41 65 38 70 35 65Z"/>
+      <path class="cut" d="M33 57L34 65"/>
+      <path fill="var(--shoulders,#fff)" d="M16 34Q29 28 35 39Q39 44 38 52L32 49Q19 50 16 34Z"/>
+      <path class="shade" d="M35 41L37 51 31 48 23 45 32 45Z"/>
+    </g>
+    <g id="lower-leg" transform="translate(-13 0) skewX(5)">
+      <path fill="var(--shins,#fafbfc)" d="M10 146L23 145 22 156Q30 172 25 186L26 202 18 204 15 186Q8 173 12 158Z"/>
+      <path class="shade" d="M20 157Q29 166 24 183L23 198 20 202 19 181Z"/>
+      <path d="M18 201L25 200 30 207 35 210Q37 213 34 215L23 215 16 212Z"/>
+      <path class="shade" d="M17 207L23 211 35 212 34 215H23L16 212Z"/>
+      <path class="cut" d="M23 205L26 204M24 208L29 207"/>
+    </g>
+    <g id="front-leg">
+      <use href="#lower-leg"/>
+      <path class="cut" d="M11 157L15 161 19 160 22 155M16 165L22 190"/>
+      <path fill="var(--adductors,#f4f6fa)" d="M0 104L18 97 19 129 9 147Q4 138 2 123L0 114Z"/>
+      <path class="shade" d="M1 111L9 115 8 138 4 131Z"/>
+      <path fill="var(--abductors,#fafbfc)" d="M15 90Q28 100 26 132L22 140 14 114Z"/>
+      <path fill="var(--quadriceps,#fff)" d="M16 103Q28 122 24 141Q22 150 19 152L16 149Q12 156 9 151Q6 144 11 133L8 114Z"/>
+      <path class="shade" d="M20 106Q24 122 22 132L16 147 20 151Q30 131 20 106M10 136L13 144 15 147 11 152 9 148Z"/>
+      <path class="cut" d="M11 113Q11 125 15 137M19 119Q22 131 16 145M14 141Q12 140 11 135"/>
+      <path class="light" d="M14 114L17 111 19 130 16 136Z"/>
+    </g>
+    <g id="back-leg">
+      <use href="#lower-leg"/>
+      <g transform="translate(-13 0) skewX(5)">
+        <path fill="var(--calves,#fff)" d="M12 158L17 162 22 157Q31 176 24 183L20 180Q13 188 11 174Q10 166 12 158Z"/>
+        <path class="shade" d="M23 162L26 171 24 182 20 178 16 182 12 177 18 175Z"/>
+        <path class="cut" d="M18 168L20 178M18 187L20 196"/>
+      </g>
+      <path fill="var(--abductors,#fafbfc)" d="M18 94Q29 112 24 139L19 153 10 143 5 106Z"/>
+      <path fill="var(--hamstrings,#fff)" d="M1 114L21 108C24 125 23 140 21 153L16 147 11 155Q5 143 4 134Z"/>
+      <path class="shade" d="M3 117L17 122 21 114 21 151 16 143 18 125 4 122Z"/>
+      <path class="cut" d="M10 125Q16 135 16 146M9 138L12 145"/>
+    </g>
+    <g id="trunks">
+      <path fill="#292e39" d="M-17 91Q0 96 17 91L22 111 7 116 0 111 -7 116 -22 111Z"/>
+      <path fill="#535c6b" stroke="none" d="M-17 95L-20 110 -16 111 -12 97M17 95L20 110 16 111 12 97Z"/>
+      <path stroke="#f8fafc" fill="none" stroke-width="1.45" d="M11 108L16 106M12 110L15 109"/>
+    </g>
+    <g id="torso">
+      <path d="M0 18L7 18 8 26 20 32Q24 35 24 48L24 62Q15 79 17 86 17 94Q9 97 0 97"/>
+    </g>
+    <g id="front-half">
+      <use href="#front-leg"/>
+      <use href="#front-arm" x="1.8"/>
+      <use href="#torso"/>
+      <path class="detail" fill="var(--neck,#f9fafc)" d="M0 39L10 30 7 19H0"/>
+      <path class="shade" d="M1 26L7 22 7 30 1 37ZM17 36L9 30 6 34Z"/>
+      <path class="detail" fill="var(--lats,#eff2f7)" d="M25 49L24 61 17 78 12 64Z"/>
+      <path class="shade" d="M24 52L23 62 18 70 18 81 10 91 12 58Z"/>
+      <path class="cut" d="M13 68L19 63M14 73L18 70M16 82L10 87"/>
+      <path class="detail" fill="var(--abdominals,#fff)" d="M.8 57Q6 56 11 59Q13 64 10 67Q12 71 10 76Q11 81 8 85L6 94 .8 95Z"/>
+      <path class="shade" d="M9 61L11 62 9 82 6 93 1 95 4 87ZM1 66L9 63 10 67 1 68ZM1 75L9 73 9 77 1 77Z"/>
+      <path class="cut" d="M1 67Q4 65 10 67M1 76Q4 74 10 76M1 85L7 84"/>
+      <path fill="var(--chest,#fff)" d="M1 41Q7 37 17 37Q22 38 25 50C19 54 20 61 5 59Q1 58 1 55Z"/>
+      <path class="shade" d="M22 43L25 51Q17 61 4 58L2 54 14 54 21 50Z"/>
+      <path class="light" d="M3 43Q9 38 17 39L5 46Z"/>
+      <path class="cut" d="M4 35L14 33"/>
+    </g>
+    <g id="back-half">
+      <use href="#back-leg"/>
+      <use href="#back-arm" x="1.8"/>
+      <use href="#torso"/>
+      <path class="detail" fill="var(--lower_back,#fff)" d="M1 60L15 73 12 88 17 92 1 98Z"/>
+      <path class="shade" d="M4 66L10 79 3 92Z"/>
+      <path fill="var(--lats,#fff)" d="M24 45Q28 57 20 70L15 81 4 68 1 57Z"/>
+      <path class="shade" d="M25 49L20 64 14 71 5 67 15 80 23 62Z"/>
+      <path fill="var(--upper_back,#fafbfc)" d="M7 44L19 37 27 49Q16 63 5 59Z"/>
+      <path class="shade" d="M24 47L26 49 16 57 8 58 9 53Z"/>
+      <path fill="var(--traps,#fff)" d="M0 25L8 26 21 33 10 43Q10 58 0 65"/>
+      <path class="shade" d="M15 33L9 42 6 54 1 62 4 42Z"/>
+      <path class="cut" d="M4 32L2 40M1 46L1 56M14 48L21 46"/>
+      <path fill="var(--glutes,#333947)" d="M0 100Q8 93 17 94C23 101 26 112 19 117Q5 121 0 113Z"/>
+      <path class="shade" d="M1 108L9 115 16 114 21 109 20 116 11 118 3 115Z"/>
+      <path d="M17 100L20 110 17 111 14 100Z" fill="#fff" opacity=".14" stroke="none"/>
+    </g>
+    <g id="front">
+      <use href="#front-half"/><use href="#front-half" transform="scale(-1 1)"/>
+      <use href="#trunks"/><use href="#face"/>
+    </g>
+    <g id="outside">
+      <path fill="#ff263f" stroke-width="1.25" d="M16 95Q25 97 26 123C24 113 15 110 16 95Z"/>
+    </g>
+    <g id="inside">
+      <path fill="#ff263f" stroke-width="1.25" d="M.8 112L9 115 10 131 7 141Q2 134 .8 112Z"/>
+    </g>
+    <g id="back">
+      <use href="#back-half"/><use href="#back-half" transform="scale(-1 1)"/>
+      <path fill="#292e39" d="M-17 91Q0 95 17 91L19 98Q0 96-19 98Z"/>
+      <path d="M-9 16Q-13 1 0 1T9 16L7 21 0 24-7 21Z"/>
+      <path class="shade" d="M7 5L4 18 -6 20 0 24 7 21 9 10Z"/>
+    </g>
+  </defs>
+  <g id="all" transform="translate(60 5)">
+    <use href="#front"/>
+  </g>
+  <g id="upper_region" transform="translate(180 5)">
+    <use href="#front" style="--chest:#ff263f;--shoulders:#ff263f;--biceps:#ff263f;--forearms:#ff263f;--abdominals:#ff263f;--lats:#ff263f;--neck:#ff263f"/>
+  </g>
+  <g id="lower_region" transform="translate(300 5)">
+    <use href="#front" style="--quadriceps:#ff263f;--adductors:#ff263f;--abductors:#ff263f;--shins:#ff263f"/>
+  </g>
+  <g id="chest" transform="translate(420 5)">
+    <use href="#front" style="--chest:#ff263f"/>
+  </g>
+  <g id="shoulders" transform="translate(540 5)">
+    <use href="#front" style="--shoulders:#ff263f"/>
+  </g>
+  <g id="biceps" transform="translate(660 5)">
+    <use href="#front" style="--biceps:#ff263f"/>
+  </g>
+  <g id="triceps" transform="translate(60 230)">
+    <use href="#back" style="--triceps:#ff263f"/>
+  </g>
+  <g id="forearms" transform="translate(180 230)">
+    <use href="#front" style="--forearms:#ff263f"/>
+  </g>
+  <g id="abdominals" transform="translate(300 230)">
+    <use href="#front" style="--abdominals:#ff263f"/>
+  </g>
+  <g id="traps" transform="translate(420 230)">
+    <use href="#back" style="--traps:#ff263f"/>
+  </g>
+  <g id="upper_back" transform="translate(540 230)">
+    <use href="#back" style="--upper_back:#ff263f"/>
+  </g>
+  <g id="lats" transform="translate(660 230)">
+    <use href="#back" style="--lats:#ff263f"/>
+  </g>
+  <g id="lower_back" transform="translate(60 455)">
+    <use href="#back" style="--lower_back:#ff263f"/>
+  </g>
+  <g id="neck" transform="translate(180 455)">
+    <use href="#front" style="--neck:#ff263f"/>
+  </g>
+  <g id="quadriceps" transform="translate(300 455)">
+    <use href="#front" style="--quadriceps:#ff263f"/>
+  </g>
+  <g id="hamstrings" transform="translate(420 455)">
+    <use href="#back" style="--hamstrings:#ff263f"/>
+  </g>
+  <g id="glutes" transform="translate(540 455)">
+    <use href="#back" style="--glutes:#ff263f"/>
+  </g>
+  <g id="adductors" transform="translate(660 455)">
+    <use href="#front"/>
+    <use href="#inside"/><use href="#inside" transform="scale(-1 1)"/>
+  </g>
+  <g id="abductors" transform="translate(60 680)">
+    <use href="#front"/>
+    <use href="#outside"/><use href="#outside" transform="scale(-1 1)"/>
+  </g>
+  <g id="calves" transform="translate(180 680)">
+    <use href="#back" style="--calves:#ff263f"/>
+  </g>
+  <g id="full_body" transform="translate(300 680)">
+    <use href="#front" style="--chest:#ff263f;--shoulders:#ff263f;--biceps:#ff263f;--forearms:#ff263f;--abdominals:#ff263f;--lats:#ff263f;--neck:#ff263f;--quadriceps:#ff263f;--adductors:#ff263f;--abductors:#ff263f;--shins:#ff263f"/>
+  </g>
+  <g id="cardio" transform="translate(420 680)">
+    <use href="#front"/><path fill="#f52640" stroke="#fff" d="M0 64L-11 53C-22 40-6 34 0 42C6 34 22 40 11 53Z"/><path fill="none" stroke="#fff" d="M-11 50H-5L-2 45 2 55 5 50H11"/>
+  </g>
+  <g id="other" transform="translate(540 680)">
+    <use href="#front"/><rect x="-16" y="40" width="32" height="19" rx="9" fill="#222734" stroke="#fff"/><path stroke-width="4" stroke="#fff" d="M-8 49.5h.1M0 49.5h.1M8 49.5h.1"/>
+  </g>
+</svg>

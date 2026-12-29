@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import '../www/hevy.js';
 import '../www/exercises.js';
 import '../www/search.js';
@@ -105,7 +106,33 @@ test('los filtros de Hevy cubren el catálogo y conservan los materiales de cada
   assert.equal(find('running', 'cardio', false, 'none').length, 1);
 });
 
-test('cada ejercicio del catálogo tiene una miniatura 3D válida y coherente con el movimiento', () => {
+test('las celdas SVG coinciden con todos los grupos y las posturas del catálogo', () => {
+  const { muscles, muscleSections, figureKeys, musclePosition, thumbKeys } = FormaSearch;
+  const figures = new Set(['all', ...muscleSections.map(section => section.figure), ...Object.keys(muscles)]);
+  assert.deepEqual(new Set(figureKeys), figures);
+  assert.equal(figureKeys.length, figures.size);
+  assert.equal(musclePosition(''), musclePosition('all'));
+  assert.equal(new Set(figureKeys.map(musclePosition)).size, figures.size);
+
+  for (const [file, keys, columns, width, height] of [
+    ['muscles.svg', figureKeys, 6, 120, 225],
+    ['exercises.svg', thumbKeys, 8, 240, 240],
+  ]) {
+    const svg = readFileSync(new URL('../www/assets/' + file, import.meta.url), 'utf8');
+    const cells = [...svg.split('</defs>')[1].matchAll(/<g id="([^"]+)" transform="translate\((\d+) (\d+)\)/g)];
+    assert.equal(cells.length, keys.length, file);
+    for (const [, id, x, y] of cells) {
+      const index = Math.floor(y / height) * columns + Math.floor(x / width);
+      assert.equal(keys[index], id, file + ' · ' + id);
+    }
+    const names = [...svg.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+    const ids = new Set(names);
+    assert.equal(ids.size, names.length, file + ' contiene identificadores repetidos');
+    for (const [, reference] of svg.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.has(reference), reference);
+  }
+});
+
+test('cada ejercicio del catálogo tiene una miniatura vectorial válida y coherente con el movimiento', () => {
   const { thumbKeys, exerciseThumb } = FormaSearch;
   assert.equal(thumbKeys.length, 56);
   const used = new Set();
@@ -117,7 +144,7 @@ test('cada ejercicio del catálogo tiene una miniatura 3D válida y coherente co
     assert.match(thumb.position, /^[\d.]+% [\d.]+%$/);
     used.add(thumb.key);
   }
-  assert.ok(used.size >= 48, 'se usan la mayoría de arquetipos 3D: ' + used.size);
+  assert.ok(used.size >= 48, 'se usan la mayoría de arquetipos: ' + used.size);
   assert.equal(exerciseThumb('bench').key, 'bench_barbell');
   assert.equal(exerciseThumb('bench', 'dumbbell').key, 'bench_dumbbell');
   assert.equal(exerciseThumb('incline').key, 'incline_press');

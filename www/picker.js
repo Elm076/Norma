@@ -11,13 +11,6 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
   const analysis = byId('analysisOnly');
   const list = byId('exerciseResults');
   const { muscles, muscleSections, equipment } = FormaSearch;
-  // Coordenadas (columna, fila) en assets/muscles-3d.png (cuadrícula 6 × 4).
-  const spriteCoords = {
-    all: [0, 0], upper_region: [1, 0], lower_region: [2, 0], chest: [3, 0], shoulders: [4, 0], biceps: [5, 0],
-    triceps: [0, 1], forearms: [1, 1], abdominals: [2, 1], traps: [3, 1], upper_back: [4, 1], lats: [5, 1],
-    lower_back: [0, 2], neck: [1, 2], quadriceps: [2, 2], hamstrings: [3, 2], glutes: [4, 2], adductors: [5, 2],
-    abductors: [0, 3], calves: [1, 3], full_body: [2, 3], cardio: [3, 3], other: [4, 3],
-  };
   const buttons = new Map();
   let expanded = null;
   let openSection = null;
@@ -25,8 +18,7 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
   let currentId = trigger.value;
 
   function applyFigure(el, figureKey) {
-    const [col, row] = spriteCoords[figureKey] || spriteCoords.all;
-    el.style.backgroundPosition = `${col * 20}% ${(row * 100) / 3}%`;
+    el.style.backgroundPosition = FormaSearch.musclePosition(figureKey);
   }
 
   function setFilter(button, key) {
@@ -38,6 +30,8 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     button.classList.toggle('filtered', !!key);
     if (button === material) {
       button.querySelector('use').setAttribute('href', '#material-' + (key || 'dumbbell'));
+    } else {
+      applyFigure(button.querySelector('.muscle-figure'), key);
     }
   }
 
@@ -64,9 +58,9 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
   function muscleOption(key, name) {
     const button = byId('muscleOption').content.firstElementChild.cloneNode(true);
     button.value = key;
-    button.querySelector('span:not(.muscle-3d)').textContent = name;
+    button.querySelector('span:not(.muscle-figure)').textContent = name;
     button.setAttribute('aria-pressed', String(group.value === key));
-    applyFigure(button.querySelector('.muscle-3d'), key || 'all');
+    applyFigure(button.querySelector('.muscle-figure'), key || 'all');
     return button;
   }
 
@@ -81,7 +75,7 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     allBtn.value = '';
     allBtn.setAttribute('aria-pressed', String(!selectedKey));
     const allFig = document.createElement('span');
-    allFig.className = 'muscle-3d muscle-3d-mini';
+    allFig.className = 'muscle-figure muscle-figure-mini';
     allFig.setAttribute('aria-hidden', 'true');
     applyFigure(allFig, 'all');
     const allLabel = document.createElement('span');
@@ -109,7 +103,7 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
       head.setAttribute('aria-controls', 'muscle-sec-' + section.id);
 
       const fig = document.createElement('span');
-      fig.className = 'muscle-3d muscle-3d-section';
+      fig.className = 'muscle-figure muscle-figure-section';
       fig.setAttribute('aria-hidden', 'true');
       applyFigure(fig, section.figure);
 

@@ -1,0 +1,1730 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1680" viewBox="0 0 1920 1680" fill="#fafbfc" stroke="#1b2029" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round">
+  <title>Forma · Ejercicios</title>
+  <defs>
+    <!-- Perfil y vistas frontal y posterior. Los músculos activos se indican en cada postura. -->
+    <style>
+      .shade { stroke:none; fill:#253247; opacity:.24 }
+      .line { fill:none; stroke:#414957; stroke-width:1.75 }
+      .far { fill:#c1c9d4 }
+      .target { fill:var(--inside,var(--outside)); stroke-width:2 }
+      .gear { fill:#2b303b }
+      .steel { stroke:#596271; fill:none; stroke-width:6 }
+      .cable { stroke:#343d4a; fill:none; stroke-width:3 }
+      .pad { stroke:#222734; fill:none; stroke-width:12 }
+    </style>
+    <g id="profile">
+      <path d="M-9-2L-5-21 7-20 10-7Q25-1 20 17L15 34 13 54 16 63-14 64-12 45Q-25 16-18 4Z"/>
+      <path fill="var(--neck,#fff)" d="M-15-1L-5-21 7-17 13-6 7 3Z"/>
+      <path fill="var(--core,#fff)" d="M19 16L20 26 18 42 13 55 5 54 3 21Z"/>
+      <path fill="var(--back,#f5f7fa)" d="M-18 2L2 17-11 38Q-23 23-18 2Z"/>
+      <path fill="var(--lumbar,#fafbfc)" d="M-16 29L2 36 2 58-15 58-12 46Z"/>
+      <path fill="var(--pec,#fff)" d="M-6 2Q3-8 12-5Q25 1 24 16Q17 23 5 16Z"/>
+      <path class="line" d="M10 28L18 29M10 37L17 39M-1 26L4 31M-3 33L2 38"/>
+      <path class="shade" d="M-8 7L-1 22-12 41-17 19M0 4Q13 17 23 10L23 16 14 19 6 16ZM-3 39L3 45 4 54 -4 54Z"/>
+      <path d="M-7-22Q-12-39 4-40Q17-40 16-27L19-21 16-20 15-15Q14-11 7-12L0-14Z"/>
+      <path class="shade" d="M-6-33L2-22 12-14 3-14-6-22Z"/>
+    </g>
+    <g id="facing">
+      <path d="M-8-20H8L10-10 26-4 24 14 16 39 18 64H-18L-16 39-24 14-26-4-10-10Z"/>
+      <path class="shade" d="M-24 12L-11 21-14 49ZM24 12L11 21 14 49ZM-8-18L0-2 9-17Z"/>
+      <path d="M-11-24Q-15-40 0-40T11-24L8-17 3-13H-3L-8-17Z"/>
+      <path class="shade" d="M8-36L5-22 0-14 6-16 12-28Z"/>
+    </g>
+    <g id="frontal">
+      <use href="#facing"/>
+      <path fill="var(--core,#fafbfc)" d="M-12 15H12L10 43 7 55H-7L-10 43Z"/>
+      <path class="line" d="M0 23V49M-10 30Q0 28 10 30M-9 40Q0 38 9 40"/>
+      <path fill="var(--pec,#fff)" d="M0 3Q19-9 27 9L18 18Q6 23 0 18Q-6 23-18 18L-27 9Q-19-9 0 3Z"/>
+      <path class="line" d="M0 3V18"/>
+      <path class="shade" d="M-22 9L-4 15 0 12 4 15 22 9 16 18 5 20 0 17-5 20-16 18Z"/>
+    </g>
+    <g id="posterior">
+      <use href="#facing"/>
+      <path fill="var(--back,#fff)" d="M-25 4Q-31 16-15 40L0 23 15 40Q31 16 25 4Z"/>
+      <path fill="var(--scapula,#fff)" d="M-21-3L-29 9Q-20 21-6 19L0 10 6 19Q20 21 29 9L21-3Z"/>
+      <path fill="var(--traps,#fff)" d="M-8-13H8L24-4 10 5 0 26-10 5-24-4Z"/>
+      <path fill="var(--lumbar,#fff)" d="M0 27L-12 40-6 55H6L12 40Z"/>
+      <path class="line" d="M0-4V16M0 32V48"/>
+      <path class="shade" d="M-23 15L-13 22-8 19-16 37ZM23 15L13 22 8 19 16 37Z"/>
+    </g>
+    <g id="dorsal">
+      <path fill="#ff263f" stroke-width="2.1" d="M-19-3Q-5-7 3 4L3 20-12 40Q-26 13-19-3Z"/>
+      <path class="shade" d="M-19 2L-10 14-9 31-13 37Z"/>
+    </g>
+    <g id="hip">
+      <path fill="var(--glute,#282e39)" d="M-15-11L15-9Q22 2 14 12L-1 16Q-23 14-15-11Z"/>
+      <path class="shade" d="M-16-5Q-10 8 1 12L-12 13Z"/>
+    </g>
+    <g id="belt">
+      <path fill="#292e39" d="M-19-10Q0-7 19-10L22 7 0 14-22 7Z"/>
+    </g>
+    <g id="thigh">
+      <path fill="var(--ham,inherit)" d="M-12 6Q-16 31-7 49L6 47 10 13Z"/>
+      <path fill="var(--quad,inherit)" d="M8 3Q19 22 9 45L5 52Q-3 53-2 43L0 9Z"/>
+      <path class="shade" d="M7 10Q13 34 3 42L6 49Q17 23 7 10M-11 18L-6 25-6 43Z"/>
+      <path class="line" d="M4 19L4 34"/>
+      <path fill="var(--shorts,#292e39)" d="M-12-5Q1-11 11-2L13 13-13 17Z"/>
+      <path stroke="#e9ebf0" stroke-width="1.8" d="M-8 12L-2 11"/>
+    </g>
+    <g id="shin">
+      <path d="M-7-1Q1-6 8 0L6 14 5 45H-4L-6 31Q-15 16-7-1Z"/>
+      <path fill="var(--calf,inherit)" d="M-7 4Q-15 19-6 31Q4 27 1 10Z"/>
+      <path class="shade" d="M-8 8L-5 20 0 24-5 29Z"/>
+      <path class="line" d="M-6 35L5 34"/>
+    </g>
+    <g id="shoe">
+      <path d="M-5-3L5-3 13 3Q23 3 22 11H-7Z"/>
+      <path d="M-6 10H22M6 4L9 2" class="line"/>
+      <path fill="#424a58" stroke="none" d="M-4 0L1 7H-5Z"/>
+    </g>
+    <g id="upper">
+      <path fill="var(--tri,inherit)" d="M-8 1Q-16 20-6 34Q0 40 6 33Q13 20 7 1Z"/>
+      <path fill="var(--bi,inherit)" stroke-width="1.7" d="M1 5Q-4 23 5 31Q15 23 8 7Z"/>
+      <path stroke="none" fill="var(--bi,none)" d="M-5 7Q-8 20 2 28L7 16 6 9Z"/>
+      <path stroke="none" fill="var(--tri,none)" d="M-4 8Q-4 21 3 31Q6 21 4 12Z"/>
+      <path class="shade" d="M-10 7L-1 11 8 12 7 18 0 16-6 26Z"/>
+    </g>
+    <g id="delt">
+      <path fill="var(--delt,inherit)" d="M-12 9C-17-12 5-16 11-4L12 11 4 8Q0 12-12 9Z"/>
+      <path class="shade" d="M-10-2L-6 5 9 2 10 9 4 7-11 8Z"/>
+    </g>
+    <g id="fore">
+      <path fill="var(--forearm,inherit)" d="M-6-1Q0-5 6-1Q11 7 5 21L4 30H-4L-8 13Z"/>
+      <path class="shade" d="M-6 3L1 16-2 28-7 12Z"/>
+    </g>
+    <path id="fist" d="M-7-3L-3-7 5-5 7 1 4 7-5 6-7 3Z"/>
+    <g id="db" class="gear">
+      <path stroke-width="5" d="M-15 0H15"/>
+      <rect x="-18" y="-10" width="8" height="20" rx="2"/><rect x="10" y="-10" width="8" height="20" rx="2"/>
+      <path stroke-width="3" stroke="#666e7b" d="M-14-6V5M14-6V5"/>
+    </g>
+    <g id="plate" class="gear">
+      <circle r="23"/><circle r="16" stroke="#5b6475" fill="none"/><circle r="5" fill="#fff"/>
+    </g>
+    <g id="plates" class="gear">
+      <rect x="-10" y="-22" width="12" height="44" rx="3"/><rect x="3" y="-17" width="8" height="34" rx="3"/>
+      <path stroke="#656d7b" d="M-6-16V14"/>
+    </g>
+    <g id="roller" class="gear">
+      <circle r="10"/><circle r="3" fill="#d2d7e0"/>
+    </g>
+  </defs>
+  <g id="bench_barbell" transform="translate(120 116)" style="--pec:#ff263f">
+    <ellipse cy="90.99" rx="91.03" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.15) translate(-52.05 2.51)">
+      <path class="steel" d="M-25 20v51m-12 0h24m87 0h-24m12 0v-51"/>
+      <path class="pad" d="M-35 18h119"/>
+      <g class="far">
+        <use href="#upper" transform="translate(1 -9) rotate(-109.09) scale(1 0.83)"/>
+        <use href="#delt" transform="translate(1 -9) rotate(-109.09)"/>
+        <use href="#fore" transform="translate(27 -18) rotate(-178.45) scale(1 1.23)"/>
+        <use href="#fist" transform="translate(28 -55) rotate(-178.45)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(62 -7) rotate(-90)"/>
+        <use href="#shin" transform="translate(110 -7) rotate(-11.89) scale(1 1.29)"/>
+        <use href="#shoe" transform="translate(122 50)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-90)"/>
+      <use href="#hip" transform="translate(62 0) rotate(-90)"/>
+      <use href="#thigh" transform="translate(62 5) rotate(-78.69) scale(1 0.96)"/>
+      <use href="#shin" transform="translate(107 14) rotate(10.41) scale(1 1.11)"/>
+      <use href="#shoe" transform="translate(98 63)"/>
+      <use href="#upper" transform="translate(0 7) rotate(149.42) scale(1 0.77)"/>
+      <use href="#delt" transform="translate(0 7) rotate(149.42)"/>
+      <use href="#fore" transform="translate(-13 -15) rotate(-149.04) scale(1 1.17)"/>
+      <use href="#fist" transform="translate(5 -45) rotate(-149.04)"/>
+      <path class="steel" d="M-16 -41L54 -64"/>
+      <use href="#plate" transform="translate(48 -62) scale(0.74 0.74)"/>
+      <use href="#plate" transform="translate(-10 -43) scale(0.92 0.92)"/>
+    </g>
+  </g>
+  <g id="bench_dumbbell" transform="translate(360 116)" style="--pec:#ff263f">
+    <ellipse cy="89" rx="91.03" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.15) translate(-52.05 0.78)">
+      <path class="steel" d="M-25 20v51m-12 0h24m87 0h-24m12 0v-51"/>
+      <path class="pad" d="M-35 18h119"/>
+      <g class="far">
+        <use href="#upper" transform="translate(1 -9) rotate(-105.42) scale(1 0.91)"/>
+        <use href="#delt" transform="translate(1 -9) rotate(-105.42)"/>
+        <use href="#fore" transform="translate(30 -17) rotate(178.45) scale(1 1.23)"/>
+        <use href="#fist" transform="translate(29 -54) rotate(178.45)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(62 -7) rotate(-90)"/>
+        <use href="#shin" transform="translate(110 -7) rotate(-11.89) scale(1 1.29)"/>
+        <use href="#shoe" transform="translate(122 50)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-90)"/>
+      <use href="#hip" transform="translate(62 0) rotate(-90)"/>
+      <use href="#thigh" transform="translate(62 5) rotate(-78.69) scale(1 0.96)"/>
+      <use href="#shin" transform="translate(107 14) rotate(10.41) scale(1 1.11)"/>
+      <use href="#shoe" transform="translate(98 63)"/>
+      <use href="#upper" transform="translate(0 7) rotate(138.18) scale(1 0.77)"/>
+      <use href="#delt" transform="translate(0 7) rotate(138.18)"/>
+      <use href="#fore" transform="translate(-17 -12) rotate(-171.63) scale(1 1.15)"/>
+      <use href="#fist" transform="translate(-12 -46) rotate(-171.63)"/>
+      <use href="#db" transform="translate(-12 -47) rotate(64)"/>
+      <use href="#db" transform="translate(29 -55) rotate(64)"/>
+    </g>
+  </g>
+  <g id="incline_press" transform="translate(600 116)" style="--pec:#ff263f">
+    <ellipse cy="108.11" rx="84.55" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.18) translate(-37.78 -42.92)">
+      <path class="steel" d="M40 67v65m-12 0h24m8 0h-24m12 0v-65"/>
+      <path class="pad" d="M30 65h40"/>
+      <path class="pad" d="M-27-4L34 60"/>
+      <path class="steel" d="M-12 12L27 129H10"/>
+      <g class="far">
+        <use href="#upper" transform="translate(7.07 -5.66) rotate(-42.83) scale(1 0.98)"/>
+        <use href="#delt" transform="translate(7.07 -5.66) rotate(-42.83)"/>
+        <use href="#fore" transform="translate(29 18) rotate(-168.37) scale(1 1.16)"/>
+        <use href="#fist" transform="translate(36 -16) rotate(-168.37)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(49.95 40.05) rotate(-57.42) scale(1 0.97)"/>
+        <use href="#shin" transform="translate(89 65) rotate(-12.53) scale(1 1.02)"/>
+        <use href="#shoe" transform="translate(99 110)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-45) scale(1 1.03)"/>
+      <use href="#hip" transform="translate(45 45) rotate(-45)"/>
+      <use href="#thigh" transform="translate(41.46 48.54) rotate(-53.55) scale(1 1)"/>
+      <use href="#shin" transform="translate(80 77) rotate(5.19) scale(1 0.98)"/>
+      <use href="#shoe" transform="translate(76 121)"/>
+      <use href="#upper" transform="translate(-4.95 4.95) rotate(89.86) scale(1 0.61)"/>
+      <use href="#delt" transform="translate(-4.95 4.95) rotate(89.86)"/>
+      <use href="#fore" transform="translate(-25 5) rotate(180) scale(1 1.1)"/>
+      <use href="#fist" transform="translate(-25 -28) rotate(180)"/>
+      <use href="#db" transform="translate(-25 -28) rotate(-25)"/>
+      <use href="#db" transform="translate(36 -16) rotate(-25)"/>
+    </g>
+  </g>
+  <g id="decline_press" transform="translate(840 116)" style="--pec:#ff263f">
+    <ellipse cy="82.55" rx="90.54" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.14) translate(-46.74 9.78)">
+      <path class="pad" d="M-34 25L91-12"/>
+      <path class="steel" d="M-19 20V60H-31M80-9V60H68M78 4L110-5"/>
+      <use href="#roller" transform="translate(109 -4)"/>
+      <g class="far">
+        <use href="#upper" transform="translate(-1.63 -8.91) rotate(-112.9) scale(1 0.94)"/>
+        <use href="#delt" transform="translate(-1.63 -8.91) rotate(-112.9)"/>
+        <use href="#fore" transform="translate(27 -21) rotate(-173.48) scale(1 1.17)"/>
+        <use href="#fist" transform="translate(31 -56) rotate(-173.48)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(57.99 -24.7) rotate(-106.55) scale(1 0.83)"/>
+        <use href="#shin" transform="translate(96 -36) rotate(-26.57) scale(1 1.04)"/>
+        <use href="#shoe" transform="translate(117 6)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-106.7) scale(1 1.01)"/>
+      <use href="#hip" transform="translate(60 -18) rotate(-106.7)"/>
+      <use href="#thigh" transform="translate(61.44 -13.21) rotate(-99.5) scale(1 0.86)"/>
+      <use href="#shin" transform="translate(102 -20) rotate(-13.45) scale(1 1.05)"/>
+      <use href="#shoe" transform="translate(113 26)"/>
+      <use href="#upper" transform="translate(2.01 6.7) rotate(134.62) scale(1 0.98)"/>
+      <use href="#delt" transform="translate(2.01 6.7) rotate(134.62)"/>
+      <use href="#fore" transform="translate(-21 -16) rotate(-157.89) scale(1 1.15)"/>
+      <use href="#fist" transform="translate(-8 -48) rotate(-157.89)"/>
+      <path class="steel" d="M-24-43L57-64"/>
+      <use href="#plate" transform="translate(51 -63) scale(0.72 0.72)"/>
+      <use href="#plate" transform="translate(-18 -45) scale(0.92 0.92)"/>
+    </g>
+  </g>
+  <g id="chest_machine" transform="translate(1080 116)" style="--pec:#ff263f">
+    <ellipse cy="108.09" rx="62.73" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.13) translate(-11.55 -37)">
+      <path class="steel" d="M-15 80v50m-12 0h24m34 0h-24m12 0v-50"/>
+      <path class="pad" d="M-25 78h66"/>
+      <path class="pad" d="M-24-22V63"/>
+      <path class="steel" d="M-44 126V-49H57L60 8M-53 126H-25"/>
+      <use href="#roller" transform="translate(-13 -46)"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-48.99) scale(1 0.92)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-48.99)"/>
+        <use href="#fore" transform="translate(32 21) rotate(-116.57) scale(1 0.97)"/>
+        <use href="#fist" transform="translate(58 8) rotate(-116.57)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-90) scale(1 0.9)"/>
+        <use href="#shin" transform="translate(50 62) rotate(-5.08) scale(1 1)"/>
+        <use href="#shoe" transform="translate(54 107)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-77.01) scale(1 0.83)"/>
+      <use href="#shin" transform="translate(34 71) rotate(-1.25) scale(1 1.02)"/>
+      <use href="#shoe" transform="translate(35 117)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(-23.2) scale(1 0.92)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(-23.2)"/>
+      <use href="#fore" transform="translate(5 28) rotate(-124.59) scale(1 1.17)"/>
+      <use href="#fist" transform="translate(34 8) rotate(-124.59)"/>
+      <path class="steel" d="M-43-47H34V8"/>
+      <path class="cable" d="M34-3V16M58-3V16"/>
+    </g>
+  </g>
+  <g id="chest_fly" transform="translate(1320 116)" style="--pec:#ff263f">
+    <ellipse cy="103.98" rx="90.26" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.97) translate(0 -60.9)">
+      <path class="steel" d="M-100-38V153h18"/>
+      <path class="cable" d="M-100-35L-83-7"/>
+      <use href="#roller" transform="translate(-100 -35) scale(0.82 0.82)"/>
+      <path class="cable" d="M-90-9L-77-4"/>
+      <g transform="scale(-1 1)"><path class="steel" d="M-100-38V153h18"/>
+        <path class="cable" d="M-100-35L-83-7"/>
+        <use href="#roller" transform="translate(-100 -35) scale(0.82 0.82)"/>
+        <path class="cable" d="M-90-9L-77-4"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(70.46) scale(-1 1)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(70.46) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-56 11) rotate(123.69) scale(-1 1.08)"/>
+      <use href="#fist" transform="translate(-83 -7) rotate(123.69)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(70.46) scale(-1 1)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(70.46) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-56 11) rotate(123.69) scale(-1 1.08)"/>
+        <use href="#fist" transform="translate(-83 -7) rotate(123.69)"/>
+      </g>
+      <use href="#frontal" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+      <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+      <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+        <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+        <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      </g>
+    </g>
+  </g>
+  <g id="pushup" transform="translate(1560 116)" style="--pec:#ff263f">
+    <ellipse cy="33.47" rx="90.49" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.03) translate(61.84 -6.6)">
+      <g class="far">
+        <use href="#upper" transform="translate(-0.4 9.05) rotate(136.87) scale(1 0.29)"/>
+        <use href="#delt" transform="translate(-0.4 9.05) rotate(136.87)"/>
+        <use href="#fore" transform="translate(-7 2) rotate(-61.11) scale(1 1.1)"/>
+        <use href="#fist" transform="translate(22 18) rotate(-61.11)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-59.53 10.98) rotate(103.86) scale(1 0.87)"/>
+        <use href="#shin" transform="translate(-100 1) rotate(81.16) scale(1 1.01)"/>
+        <use href="#shoe" transform="translate(-145 8) rotate(7)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(86.19) scale(1 0.97)"/>
+      <use href="#hip" transform="translate(-60 4) rotate(86.19)"/>
+      <use href="#thigh" transform="translate(-60.33 -0.99) rotate(78.21) scale(1 1.12)"/>
+      <use href="#shin" transform="translate(-113 10) rotate(81.87) scale(1 0.94)"/>
+      <use href="#shoe" transform="translate(-155 16) rotate(5)"/>
+      <use href="#upper" transform="translate(-0.47 -6.98) rotate(88.41) scale(1 1.08)"/>
+      <use href="#delt" transform="translate(-0.47 -6.98) rotate(88.41)"/>
+      <use href="#fore" transform="translate(-36 -6) rotate(-22.99) scale(1 1.19)"/>
+      <use href="#fist" transform="translate(-22 27) rotate(-22.99)"/>
+      <path class="cable" d="M-35 33H-5M-164 28H-132"/>
+    </g>
+  </g>
+  <g id="dip_chest" transform="translate(1800 116)" style="--pec:#ff263f">
+    <ellipse cy="108.76" rx="50.47" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.06) translate(5.36 -54.62)">
+      <path class="steel" d="M50 129V39H-9"/>
+      <g class="far">
+        <use href="#upper" transform="translate(7.93 4.37) rotate(52.82) scale(1 0.83)"/>
+        <use href="#delt" transform="translate(7.93 4.37) rotate(52.82)"/>
+        <use href="#fore" transform="translate(-14 21) rotate(-58.5) scale(1 1.21)"/>
+        <use href="#fist" transform="translate(17 40) rotate(-58.5)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-17.53 60.68) rotate(-35.55) scale(1 0.88)"/>
+        <use href="#shin" transform="translate(7 95) rotate(57.62) scale(1 1.08)"/>
+        <use href="#shoe" transform="translate(-34 121) rotate(45)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(22.48) scale(1 1.01)"/>
+      <use href="#hip" transform="translate(-24 58) rotate(22.48)"/>
+      <use href="#thigh" transform="translate(-28.62 56.09) rotate(-24.29) scale(1 1.1)"/>
+      <use href="#shin" transform="translate(-7 104) rotate(56.63) scale(1 1.09)"/>
+      <use href="#shoe" transform="translate(-48 131) rotate(45)"/>
+      <use href="#upper" transform="translate(-6.47 -2.68) rotate(68.71) scale(1 1.06)"/>
+      <use href="#delt" transform="translate(-6.47 -2.68) rotate(68.71)"/>
+      <use href="#fore" transform="translate(-39 10) rotate(-38.42) scale(1 1.23)"/>
+      <use href="#fist" transform="translate(-16 39) rotate(-38.42)"/>
+      <path class="steel" d="M-55 129V39H11"/>
+      <use href="#roller" transform="translate(-16 39) scale(0.68 0.68)"/>
+    </g>
+  </g>
+  <g id="pullup" transform="translate(120 356)" style="--back:#ff263f">
+    <ellipse cy="108.04" rx="71.23" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.01) translate(0 -44.63)">
+      <path class="steel" d="M-82-52H82"/>
+      <path class="steel" d="M-78-52V147H-65"/>
+      <g transform="scale(-1 1)"><path class="steel" d="M-78-52V147H-65"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(115.82) scale(-1 1.04)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(115.82) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-56 -15) rotate(-176.91) scale(-1 1.24)"/>
+      <use href="#fist" transform="translate(-54 -52) rotate(-176.91)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(115.82) scale(-1 1.04)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(115.82) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-56 -15) rotate(-176.91) scale(-1 1.24)"/>
+        <use href="#fist" transform="translate(-54 -52) rotate(-176.91)"/>
+      </g>
+      <use href="#posterior" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(1.3) scale(-1 0.92)"/>
+      <use href="#shin" transform="translate(-12 106) rotate(-34.99) scale(-1 0.81)"/>
+      <use href="#shoe" transform="translate(9 136) rotate(18) scale(-1 1)"/>
+      <use href="#thigh" transform="translate(11 62) rotate(-4.18) scale(1 0.86)"/>
+      <use href="#shin" transform="translate(14 103) rotate(35.91) scale(1 0.8)"/>
+      <use href="#shoe" transform="translate(-7 132) rotate(-20)"/>
+    </g>
+  </g>
+  <g id="pulldown" transform="translate(360 356)" style="--back:#ff263f">
+    <ellipse cy="107.84" rx="50.88" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.87) translate(0 -38.5)">
+      <path class="steel" d="M-22 81v78m-12 0h24m32 0h-24m12 0v-78"/>
+      <path class="pad" d="M-32 79h64"/>
+      <path class="cable" d="M0-82V-37"/>
+      <path class="steel" d="M-68-26L-39-37H39L68-26"/>
+      <use href="#upper" transform="translate(-25 0) rotate(86.63) scale(-1 1.03)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(86.63) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-59 2) rotate(-170.84) scale(-1 1.05)"/>
+      <use href="#fist" transform="translate(-54 -29) rotate(-170.84)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(86.63) scale(-1 1.03)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(86.63) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-59 2) rotate(-170.84) scale(-1 1.05)"/>
+        <use href="#fist" transform="translate(-54 -29) rotate(-170.84)"/>
+      </g>
+      <use href="#posterior" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(35.13) scale(-1 0.69)"/>
+      <use href="#shin" transform="translate(-30 89) rotate(-2.34) scale(-1 1.09)"/>
+      <use href="#shoe" transform="translate(-28 138) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 62) rotate(35.13) scale(-1 0.69)"/>
+        <use href="#shin" transform="translate(-30 89) rotate(-2.34) scale(-1 1.09)"/>
+        <use href="#shoe" transform="translate(-28 138) scale(-1 1)"/>
+      </g>
+      <path class="pad" d="M-27 79H27"/>
+    </g>
+  </g>
+  <g id="seated_row" transform="translate(600 356)" style="--back:#ff263f;--scapula:#ff263f">
+    <ellipse cy="87.07" rx="90.81" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.13) translate(-44.56 -32.6)">
+      <path class="steel" d="M-24 81v26m-12 0h24m27 0h-24m12 0v-26"/>
+      <path class="pad" d="M-34 79h59"/>
+      <path class="steel" d="M79 104L121 23"/>
+      <path class="pad" d="M88 85L110 42"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9.05 0.27) rotate(-17.41) scale(1 1.01)"/>
+        <use href="#delt" transform="translate(9.05 0.27) rotate(-17.41)"/>
+        <use href="#fore" transform="translate(19 32) rotate(-107.1) scale(1 0.45)"/>
+        <use href="#fist" transform="translate(32 28) rotate(-107.1)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(11.98 61.44) rotate(-121.8) scale(1 1.01)"/>
+        <use href="#shin" transform="translate(53 36) rotate(-67.56) scale(1 1.11)"/>
+        <use href="#shoe" transform="translate(99 55) rotate(26)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-4.61) scale(1 1)"/>
+      <use href="#dorsal" transform="translate(0 0) rotate(-4.61) scale(1 1)"/>
+      <use href="#hip" transform="translate(5 62) rotate(-4.61)"/>
+      <use href="#thigh" transform="translate(0.02 62.4) rotate(-111.59) scale(1 0.99)"/>
+      <use href="#shin" transform="translate(44 45) rotate(-63.43) scale(1 1.19)"/>
+      <use href="#shoe" transform="translate(92 69) rotate(29)"/>
+      <use href="#upper" transform="translate(-14.95 1.21) rotate(73.34) scale(1 0.82)"/>
+      <use href="#delt" transform="translate(-14.95 1.21) rotate(73.34)"/>
+      <use href="#fore" transform="translate(-41 9) rotate(-49.57) scale(1 1.18)"/>
+      <use href="#fist" transform="translate(-14 32) rotate(-49.57)"/>
+      <path class="cable" d="M-14 32L138 16M-16 25L-12 40"/>
+    </g>
+  </g>
+  <g id="bent_row" transform="translate(840 356)" style="--back:#ff263f;--scapula:#ff263f">
+    <ellipse cy="108.99" rx="62.57" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.16) translate(4.7 -48.63)">
+      <g class="far">
+        <use href="#upper" transform="translate(5.66 7.07) rotate(4.32) scale(1 0.67)"/>
+        <use href="#delt" transform="translate(5.66 7.07) rotate(4.32)"/>
+        <use href="#fore" transform="translate(4 29) rotate(-70.71) scale(1 0.71)"/>
+        <use href="#fist" transform="translate(24 36) rotate(-70.71)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-39.05 48.95) rotate(-52.87) scale(1 0.97)"/>
+        <use href="#shin" transform="translate(-2 77) rotate(17.2) scale(1 0.98)"/>
+        <use href="#shoe" transform="translate(-15 119)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(45) scale(1 1)"/>
+      <use href="#dorsal" transform="translate(0 0) rotate(45) scale(1 1)"/>
+      <use href="#hip" transform="translate(-44 44) rotate(45)"/>
+      <use href="#thigh" transform="translate(-47.54 40.46) rotate(-37.37) scale(1 1.22)"/>
+      <use href="#shin" transform="translate(-12 87) rotate(28.71) scale(1 1.06)"/>
+      <use href="#shoe" transform="translate(-35 129)"/>
+      <use href="#upper" transform="translate(-9.19 -9.19) rotate(86.5) scale(1 1.09)"/>
+      <use href="#delt" transform="translate(-9.19 -9.19) rotate(86.5)"/>
+      <use href="#fore" transform="translate(-45 -7) rotate(-19.54) scale(1 1.1)"/>
+      <use href="#fist" transform="translate(-34 24) rotate(-19.54)"/>
+      <path class="steel" d="M-54 21L52 28"/>
+      <use href="#plate" transform="translate(41 31) scale(0.74 0.74)"/>
+      <use href="#plate" transform="translate(-48 22) scale(0.75 0.75)"/>
+    </g>
+  </g>
+  <g id="straight_arm" transform="translate(1080 356)" style="--back:#ff263f">
+    <ellipse cy="108.73" rx="64.82" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.97) translate(-36.29 -52)">
+      <path class="steel" d="M104-50V153H85"/>
+      <use href="#roller" transform="translate(104 -47)"/>
+      <g class="far">
+        <use href="#upper" transform="translate(8.18 3.88) rotate(-64.66) scale(1 1)"/>
+        <use href="#delt" transform="translate(8.18 3.88) rotate(-64.66)"/>
+        <use href="#fore" transform="translate(38 18) rotate(-40.24) scale(1 1.14)"/>
+        <use href="#fist" transform="translate(60 44) rotate(-40.24)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-13.38 60.28) rotate(-25.4) scale(1 0.89)"/>
+        <use href="#shin" transform="translate(5 99) rotate(11.31) scale(1 1.02)"/>
+        <use href="#shoe" transform="translate(-4 144)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(19.03) scale(1 0.99)"/>
+      <use href="#hip" transform="translate(-20 58) rotate(19.03)"/>
+      <use href="#thigh" transform="translate(-24.73 56.37) rotate(-11.52) scale(1 1.12)"/>
+      <use href="#shin" transform="translate(-14 109) rotate(20.1) scale(1 0.97)"/>
+      <use href="#shoe" transform="translate(-29 150)"/>
+      <use href="#upper" transform="translate(-6.62 -2.28) rotate(-47.44) scale(1 1.18)"/>
+      <use href="#delt" transform="translate(-6.62 -2.28) rotate(-47.44)"/>
+      <use href="#fore" transform="translate(22 24) rotate(-42.61) scale(1 1.13)"/>
+      <use href="#fist" transform="translate(45 49) rotate(-42.61)"/>
+      <path class="cable" d="M104-47L50 49M36 52L68 42"/>
+    </g>
+  </g>
+  <g id="pullover" transform="translate(1320 356)" style="--back:#ff263f">
+    <ellipse cy="69.65" rx="90.48" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.94) translate(-32.17 -3.1)">
+      <path class="steel" d="M-25 20v51m-12 0h24m87 0h-24m12 0v-51"/>
+      <path class="pad" d="M-35 18h119"/>
+      <g class="far">
+        <use href="#upper" transform="translate(1 -9) rotate(115.11) scale(1 1.07)"/>
+        <use href="#delt" transform="translate(1 -9) rotate(115.11)"/>
+        <use href="#fore" transform="translate(-31 -24) rotate(122.35) scale(1 1.18)"/>
+        <use href="#fist" transform="translate(-61 -43) rotate(122.35)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(62 -7) rotate(-90)"/>
+        <use href="#shin" transform="translate(110 -7) rotate(-11.89) scale(1 1.29)"/>
+        <use href="#shoe" transform="translate(122 50)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-90)"/>
+      <use href="#hip" transform="translate(62 0) rotate(-90)"/>
+      <use href="#thigh" transform="translate(62 5) rotate(-78.69) scale(1 0.96)"/>
+      <use href="#shin" transform="translate(107 14) rotate(10.41) scale(1 1.11)"/>
+      <use href="#shoe" transform="translate(98 63)"/>
+      <use href="#upper" transform="translate(0 7) rotate(120.47) scale(1 1.2)"/>
+      <use href="#delt" transform="translate(0 7) rotate(120.47)"/>
+      <use href="#fore" transform="translate(-34 -13) rotate(133.96) scale(1 1.3)"/>
+      <use href="#fist" transform="translate(-62 -40) rotate(133.96)"/>
+      <use href="#db" transform="translate(-64 -43) rotate(83) scale(1.3 1.3)"/>
+    </g>
+  </g>
+  <g id="face_pull" transform="translate(1560 356)" style="--scapula:#ff263f;--delt:#ff263f">
+    <ellipse cy="108.27" rx="50.28" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.87) translate(0 -44)">
+      <path class="cable" d="M0-67L-37-27M0-67L37-27"/>
+      <use href="#roller" transform="translate(0 -67)"/>
+      <use href="#upper" transform="translate(-25 0) rotate(93.37) scale(-1 1.03)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(93.37) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-59 -2) rotate(-138.65) scale(-1 1.11)"/>
+      <use href="#fist" transform="translate(-37 -27) rotate(-138.65)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(93.37) scale(-1 1.03)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(93.37) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-59 -2) rotate(-138.65) scale(-1 1.11)"/>
+        <use href="#fist" transform="translate(-37 -27) rotate(-138.65)"/>
+      </g>
+      <use href="#posterior" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+      <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+      <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+        <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+        <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      </g>
+    </g>
+  </g>
+  <g id="shrug" transform="translate(1800 356)" style="--traps:#ff263f">
+    <ellipse cy="108.7" rx="47.32" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1) translate(0 -59.3)">
+      <use href="#posterior" transform="translate(0 -4) scale(1 1.06)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+      <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+      <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+        <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+        <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      </g>
+      <use href="#upper" transform="translate(-25 -4) rotate(21.8) scale(-1 1.14)"/>
+      <use href="#delt" transform="translate(-25 -4) rotate(21.8) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-39 31) rotate(6.71) scale(-1 1.14)"/>
+      <use href="#fist" transform="translate(-43 65) rotate(6.71)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 -4) rotate(21.8) scale(-1 1.14)"/>
+        <use href="#delt" transform="translate(-25 -4) rotate(21.8) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-39 31) rotate(6.71) scale(-1 1.14)"/>
+        <use href="#fist" transform="translate(-43 65) rotate(6.71)"/>
+      </g>
+      <use href="#db" transform="translate(-43 65) rotate(87) scale(1.1 1.1)"/>
+      <g transform="scale(-1 1)">
+        <use href="#db" transform="translate(-43 65) rotate(87) scale(1.1 1.1)"/>
+      </g>
+    </g>
+  </g>
+  <g id="overhead_press" transform="translate(120 596)" style="--delt:#ff263f">
+    <ellipse cy="108.57" rx="51.33" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.93) translate(0 -51.49)">
+      <use href="#frontal" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+      <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+      <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+        <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+        <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(115.77) scale(-1 0.98)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(115.77) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-54 -14) rotate(-164.05) scale(-1 1.21)"/>
+      <use href="#fist" transform="translate(-44 -49) rotate(-164.05)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(115.77) scale(-1 0.98)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(115.77) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-54 -14) rotate(-164.05) scale(-1 1.21)"/>
+        <use href="#fist" transform="translate(-44 -49) rotate(-164.05)"/>
+      </g>
+      <use href="#db" transform="translate(-44 -49) rotate(-8) scale(1.05 1.05)"/>
+      <g transform="scale(-1 1)">
+        <use href="#db" transform="translate(-44 -49) rotate(-8) scale(1.05 1.05)"/>
+      </g>
+    </g>
+  </g>
+  <g id="lateral_raise" transform="translate(360 596)" style="--delt:#ff263f">
+    <ellipse cy="104.48" rx="90.74" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.99) translate(0 -62.5)">
+      <use href="#frontal" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+      <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+      <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+        <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+        <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(81.87) scale(-1 1.07)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(81.87) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-60 5) rotate(95.36) scale(-1 1.07)"/>
+      <use href="#fist" transform="translate(-92 2) rotate(95.36)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(81.87) scale(-1 1.07)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(81.87) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-60 5) rotate(95.36) scale(-1 1.07)"/>
+        <use href="#fist" transform="translate(-92 2) rotate(95.36)"/>
+      </g>
+      <use href="#db" transform="translate(-92 2) rotate(74)"/>
+      <g transform="scale(-1 1)">
+        <use href="#db" transform="translate(-92 2) rotate(74)"/>
+      </g>
+    </g>
+  </g>
+  <g id="front_raise" transform="translate(600 596)" style="--delt:#ff263f">
+    <ellipse cy="108.58" rx="44.19" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.03) translate(-29.43 -62.5)">
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-58.39) scale(1 0.93)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-58.39)"/>
+        <use href="#fore" transform="translate(35 17) rotate(-97.59) scale(1 1.01)"/>
+        <use href="#fist" transform="translate(65 13) rotate(-97.59)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-11.07) scale(1 0.98)"/>
+        <use href="#shin" transform="translate(16 108) rotate(2.86) scale(1 0.89)"/>
+        <use href="#shoe" transform="translate(14 148)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-5.95) scale(1 1.01)"/>
+      <use href="#shin" transform="translate(0 110) rotate(7.77) scale(1 0.99)"/>
+      <use href="#shoe" transform="translate(-6 154)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(-79.7) scale(1 1.02)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(-79.7)"/>
+      <use href="#fore" transform="translate(26 6) rotate(-106.7) scale(1 1.04)"/>
+      <use href="#fist" transform="translate(56 -3) rotate(-106.7)"/>
+      <use href="#db" transform="translate(56 -3) rotate(75)"/>
+      <use href="#db" transform="translate(65 13) rotate(75)"/>
+    </g>
+  </g>
+  <g id="reverse_fly" transform="translate(840 596)" style="--delt:#ff263f;--scapula:#ff263f">
+    <ellipse cy="85.2" rx="90.5" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1) translate(0 -55.8)">
+      <use href="#posterior" transform="translate(0 0) scale(1 0.66)"/>
+      <use href="#belt" transform="translate(0 41)"/>
+      <use href="#thigh" transform="translate(-11 41) rotate(12.8) scale(-1 0.94)"/>
+      <use href="#shin" transform="translate(-21 85) rotate(-4.09) scale(-1 0.94)"/>
+      <use href="#shoe" transform="translate(-18 127) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 41) rotate(12.8) scale(-1 0.94)"/>
+        <use href="#shin" transform="translate(-21 85) rotate(-4.09) scale(-1 0.94)"/>
+        <use href="#shoe" transform="translate(-18 127) scale(-1 1)"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(103.24) scale(-1 1.06)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(103.24) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-59 -8) rotate(64.29) scale(-1 1)"/>
+      <use href="#fist" transform="translate(-86 5) rotate(64.29)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(103.24) scale(-1 1.06)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(103.24) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-59 -8) rotate(64.29) scale(-1 1)"/>
+        <use href="#fist" transform="translate(-86 5) rotate(64.29)"/>
+      </g>
+      <use href="#db" transform="translate(-86 5) rotate(50)"/>
+      <g transform="scale(-1 1)">
+        <use href="#db" transform="translate(-86 5) rotate(50)"/>
+      </g>
+    </g>
+  </g>
+  <g id="upright_row" transform="translate(1080 596)" style="--delt:#ff263f;--traps:#ff263f">
+    <ellipse cy="108.58" rx="73.52" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.03) translate(0 -62.5)">
+      <use href="#frontal" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+      <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+      <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+        <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+        <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(73.3) scale(-1 0.95)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(73.3) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-55 9) rotate(-64.18) scale(-1 1.15)"/>
+      <use href="#fist" transform="translate(-24 24) rotate(-64.18)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(73.3) scale(-1 0.95)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(73.3) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-55 9) rotate(-64.18) scale(-1 1.15)"/>
+        <use href="#fist" transform="translate(-24 24) rotate(-64.18)"/>
+      </g>
+      <g transform="translate(0 24)"><path class="steel" d="M0 0H83"/>
+        <use href="#plates" transform="translate(65 0)"/>
+        <g transform="scale(-1 1)"><path class="steel" d="M0 0H83"/>
+          <use href="#plates" transform="translate(65 0)"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="bicep_curl" transform="translate(1320 596)" style="--bi:#ff263f">
+    <ellipse cy="108.58" rx="63.94" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.03) translate(9.1 -62.5)">
+      <use href="#frontal" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+      <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+      <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 62) rotate(6.07) scale(-1 0.98)"/>
+        <use href="#shin" transform="translate(-16 109) rotate(8.84) scale(-1 1.01)"/>
+        <use href="#shoe" transform="translate(-23 154) scale(-1 1)"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(14.42) scale(-1 1.1)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(14.42) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-34 35) rotate(125.13) scale(-1 1.1)"/>
+      <use href="#fist" transform="translate(-61 16) rotate(125.13)"/>
+      <use href="#upper" transform="translate(25 0) rotate(-20.92) scale(1 1.1)"/>
+      <use href="#delt" transform="translate(25 0) rotate(-20.92)"/>
+      <use href="#fore" transform="translate(38 34) rotate(-16.5) scale(1 0.94)"/>
+      <use href="#fist" transform="translate(46 61) rotate(-16.5)"/>
+      <use href="#db" transform="translate(-61 16) rotate(-39)"/>
+      <use href="#db" transform="translate(46 61) rotate(63)"/>
+    </g>
+  </g>
+  <g id="scott_curl" transform="translate(1560 596)" style="--bi:#ff263f">
+    <ellipse cy="108.34" rx="54.92" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.21) translate(-17.32 -42.94)">
+      <path class="steel" d="M-15 80v50m-12 0h24m34 0h-24m12 0v-50"/>
+      <path class="pad" d="M-25 78h66"/>
+      <g class="far">
+        <use href="#upper" transform="translate(8.5 3.12) rotate(-64.08) scale(1 0.89)"/>
+        <use href="#delt" transform="translate(8.5 3.12) rotate(-64.08)"/>
+        <use href="#fore" transform="translate(35 16) rotate(-147.53) scale(1 0.87)"/>
+        <use href="#fist" transform="translate(49 -6) rotate(-147.53)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-8.2 62.67) rotate(-92.17) scale(1 0.92)"/>
+        <use href="#shin" transform="translate(36 61) rotate(-15.26) scale(1 1.01)"/>
+        <use href="#shoe" transform="translate(48 105)"/>
+      </g>
+      <path class="steel" d="M18 45V126H43"/>
+      <path class="pad" d="M-3 15L33 52"/>
+      <use href="#profile" transform="translate(0 0) rotate(13.82) scale(1 1.01)"/>
+      <use href="#hip" transform="translate(-15 61) rotate(13.82)"/>
+      <use href="#thigh" transform="translate(-19.86 59.81) rotate(-69.8) scale(1 0.8)"/>
+      <use href="#shin" transform="translate(16 73) rotate(-14.62) scale(1 1.06)"/>
+      <use href="#shoe" transform="translate(28 119)"/>
+      <use href="#upper" transform="translate(-6.8 -1.67) rotate(-40.7) scale(1 1.11)"/>
+      <use href="#delt" transform="translate(-6.8 -1.67) rotate(-40.7)"/>
+      <use href="#fore" transform="translate(17 26) rotate(-151.93) scale(1 1.13)"/>
+      <use href="#fist" transform="translate(33 -4) rotate(-151.93)"/>
+      <use href="#db" transform="translate(33 -4) rotate(23)"/>
+    </g>
+  </g>
+  <g id="incline_curl" transform="translate(1800 596)" style="--bi:#ff263f">
+    <ellipse cy="108.73" rx="64.67" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.13) translate(-33.55 -47.43)">
+      <path class="steel" d="M19 76v64m-12 0h24m3 0h-24m12 0v-64"/>
+      <path class="pad" d="M9 74h35"/>
+      <path class="pad" d="M-33-33L5 73"/>
+      <path class="steel" d="M-21 7L5 136H-12"/>
+      <g class="far">
+        <use href="#upper" transform="translate(8.81 -2.08) rotate(-26.78) scale(1 1.09)"/>
+        <use href="#delt" transform="translate(8.81 -2.08) rotate(-26.78)"/>
+        <use href="#fore" transform="translate(25 30) rotate(-113.43) scale(1 1.09)"/>
+        <use href="#fist" transform="translate(55 17) rotate(-113.43)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(27.59 56.65) rotate(-67.27) scale(1 0.94)"/>
+        <use href="#shin" transform="translate(69 74) rotate(-11.31) scale(1 1.02)"/>
+        <use href="#shoe" transform="translate(78 119)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-19.59) scale(1 1.01)"/>
+      <use href="#hip" transform="translate(21 59) rotate(-19.59)"/>
+      <use href="#thigh" transform="translate(16.29 60.68) rotate(-57.86) scale(1 0.95)"/>
+      <use href="#shin" transform="translate(55 85) rotate(1.27) scale(1 1)"/>
+      <use href="#shoe" transform="translate(54 130)"/>
+      <use href="#upper" transform="translate(-6.59 2.35) rotate(11.73) scale(1 1.1)"/>
+      <use href="#delt" transform="translate(-6.59 2.35) rotate(11.73)"/>
+      <use href="#fore" transform="translate(-14 38) rotate(-104.93) scale(1 1.03)"/>
+      <use href="#fist" transform="translate(16 30) rotate(-104.93)"/>
+      <use href="#db" transform="translate(16 30) rotate(70)"/>
+      <use href="#db" transform="translate(55 17) rotate(70)"/>
+    </g>
+  </g>
+  <g id="tricep_pushdown" transform="translate(120 836)" style="--tri:#ff263f">
+    <ellipse cy="108.47" rx="38" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.89) translate(-28.77 -46.5)">
+      <path class="cable" d="M32 49L62-62"/>
+      <use href="#roller" transform="translate(62 -62)"/>
+      <path class="steel" d="M62-62H78V164H55"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-15.71) scale(1 1.01)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-15.71)"/>
+        <use href="#fore" transform="translate(18 33) rotate(-53.97) scale(1 0.91)"/>
+        <use href="#fist" transform="translate(40 49) rotate(-53.97)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-11.07) scale(1 0.98)"/>
+        <use href="#shin" transform="translate(16 108) rotate(2.86) scale(1 0.89)"/>
+        <use href="#shoe" transform="translate(14 148)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-5.95) scale(1 1.01)"/>
+      <use href="#shin" transform="translate(0 110) rotate(7.77) scale(1 0.99)"/>
+      <use href="#shoe" transform="translate(-6 154)"/>
+      <use href="#upper" transform="translate(-7 0) scale(1 1.09)"/>
+      <use href="#delt" transform="translate(-7 0)"/>
+      <use href="#fore" transform="translate(-7 36) rotate(-60.46) scale(1 1.15)"/>
+      <use href="#fist" transform="translate(23 53) rotate(-60.46)"/>
+      <path class="steel" d="M15 56L48 46"/>
+    </g>
+  </g>
+  <g id="tricep_overhead" transform="translate(360 836)" style="--tri:#ff263f">
+    <ellipse cy="108.41" rx="41.87" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.01) translate(12.11 -60.63)">
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(160.14) scale(1 1.16)"/>
+        <use href="#delt" transform="translate(9 1) rotate(160.14)"/>
+        <use href="#fore" transform="translate(-4 -35) rotate(53.43) scale(1 1.29)"/>
+        <use href="#fist" transform="translate(-35 -12) rotate(53.43)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-11.07) scale(1 0.98)"/>
+        <use href="#shin" transform="translate(16 108) rotate(2.86) scale(1 0.89)"/>
+        <use href="#shoe" transform="translate(14 148)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-5.95) scale(1 1.01)"/>
+      <use href="#shin" transform="translate(0 110) rotate(7.77) scale(1 0.99)"/>
+      <use href="#shoe" transform="translate(-6 154)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(149.62) scale(1 1.02)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(149.62)"/>
+      <use href="#fore" transform="translate(-24 -29) rotate(42.4) scale(1 1.04)"/>
+      <use href="#fist" transform="translate(-45 -6) rotate(42.4)"/>
+      <use href="#db" transform="translate(-45 -8) rotate(80) scale(1.18 1.18)"/>
+    </g>
+  </g>
+  <g id="skullcrusher" transform="translate(600 836)" style="--tri:#ff263f">
+    <ellipse cy="72.1" rx="90.56" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.05) translate(-43.81 -8.19)">
+      <path class="steel" d="M-25 20v51m-12 0h24m87 0h-24m12 0v-51"/>
+      <path class="pad" d="M-35 18h119"/>
+      <g class="far">
+        <use href="#upper" transform="translate(1 -9) rotate(178.21) scale(1 0.97)"/>
+        <use href="#delt" transform="translate(1 -9) rotate(178.21)"/>
+        <use href="#fore" transform="translate(0 -41) rotate(95.71) scale(1 1)"/>
+        <use href="#fist" transform="translate(-30 -44) rotate(95.71)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(62 -7) rotate(-90)"/>
+        <use href="#shin" transform="translate(110 -7) rotate(-11.89) scale(1 1.29)"/>
+        <use href="#shoe" transform="translate(122 50)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-90)"/>
+      <use href="#hip" transform="translate(62 0) rotate(-90)"/>
+      <use href="#thigh" transform="translate(62 5) rotate(-78.69) scale(1 0.96)"/>
+      <use href="#shin" transform="translate(107 14) rotate(10.41) scale(1 1.11)"/>
+      <use href="#shoe" transform="translate(98 63)"/>
+      <use href="#upper" transform="translate(0 7) rotate(165.96) scale(1 1.12)"/>
+      <use href="#delt" transform="translate(0 7) rotate(165.96)"/>
+      <use href="#fore" transform="translate(-9 -29) rotate(99.78) scale(1 0.98)"/>
+      <use href="#fist" transform="translate(-38 -34) rotate(99.78)"/>
+      <use href="#db" transform="translate(-34 -40) rotate(-22) scale(1.1 1.1)"/>
+    </g>
+  </g>
+  <g id="tricep_kickback" transform="translate(840 836)" style="--tri:#ff263f">
+    <ellipse cy="108.4" rx="83.88" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.24) translate(1.66 -45)">
+      <path class="steel" d="M-25 60v59m-12 0h24m80 0h-24m12 0v-59"/>
+      <path class="pad" d="M-35 58h112"/>
+      <g class="far">
+        <use href="#upper" transform="translate(4.37 7.93) rotate(-35.78) scale(1 0.86)"/>
+        <use href="#delt" transform="translate(4.37 7.93) rotate(-35.78)"/>
+        <use href="#fore" transform="translate(21 31) rotate(-37.57) scale(1 1.09)"/>
+        <use href="#fist" transform="translate(41 57) rotate(-37.57)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-46.96 41.72) rotate(-64.21) scale(1 0.97)"/>
+        <use href="#shin" transform="translate(-5 62) rotate(-1.19) scale(1 1.07)"/>
+        <use href="#shoe" transform="translate(-4 110)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(54.78) scale(1 1.01)"/>
+      <use href="#hip" transform="translate(-51 36) rotate(54.78)"/>
+      <use href="#thigh" transform="translate(-53.88 31.92) rotate(-26.41) scale(1 1.07)"/>
+      <use href="#shin" transform="translate(-31 78) rotate(27.12) scale(1 1.02)"/>
+      <use href="#shoe" transform="translate(-52 119)"/>
+      <use href="#upper" transform="translate(-4.04 -5.72) rotate(65.4) scale(1 1)"/>
+      <use href="#delt" transform="translate(-4.04 -5.72) rotate(65.4)"/>
+      <use href="#fore" transform="translate(-34 8) rotate(86.42) scale(1 1.07)"/>
+      <use href="#fist" transform="translate(-66 10) rotate(86.42)"/>
+      <use href="#db" transform="translate(-66 10) rotate(75)"/>
+    </g>
+  </g>
+  <g id="dip_triceps" transform="translate(1080 836)" style="--tri:#ff263f">
+    <ellipse cy="108.28" rx="50.61" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.07) translate(-2 -58.39)">
+      <path class="steel" d="M57 147V49H-10"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(13.24) scale(1 1.06)"/>
+        <use href="#delt" transform="translate(9 1) rotate(13.24)"/>
+        <use href="#fore" transform="translate(1 35) rotate(-56.31) scale(1 0.84)"/>
+        <use href="#fist" transform="translate(22 49) rotate(-56.31)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-34.78) scale(1 0.91)"/>
+        <use href="#shin" transform="translate(32 98) rotate(48.58) scale(1 1.01)"/>
+        <use href="#shoe" transform="translate(-2 128) rotate(45)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-27.1) scale(1 1.01)"/>
+      <use href="#shin" transform="translate(17 105) rotate(55.67) scale(1 1.1)"/>
+      <use href="#shoe" transform="translate(-24 133) rotate(48)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(33.69) scale(1 1.09)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(33.69)"/>
+      <use href="#fore" transform="translate(-27 30) rotate(-48.24) scale(1 1.25)"/>
+      <use href="#fist" transform="translate(1 55) rotate(-48.24)"/>
+      <path class="steel" d="M-53 147V55H25"/>
+      <use href="#roller" transform="translate(1 55) scale(0.7 0.7)"/>
+    </g>
+  </g>
+  <g id="wrist_curl" transform="translate(1320 836)" style="--forearm:#ff263f">
+    <ellipse cy="108.88" rx="61.45" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.22) translate(-21.85 -43.21)">
+      <path class="steel" d="M-15 80v50m-12 0h24m34 0h-24m12 0v-50"/>
+      <path class="pad" d="M-25 78h66"/>
+      <g class="far">
+        <use href="#upper" transform="translate(8.42 3.32) rotate(-37.94) scale(1 1.06)"/>
+        <use href="#delt" transform="translate(8.42 3.32) rotate(-37.94)"/>
+        <use href="#fore" transform="translate(30 31) rotate(-100.12) scale(1 0.95)"/>
+        <use href="#fist" transform="translate(58 26) rotate(-100.12)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-9.24 60.83) rotate(-88.87) scale(1 1.23)"/>
+        <use href="#shin" transform="translate(50 62) rotate(-5.08) scale(1 1)"/>
+        <use href="#shoe" transform="translate(54 107)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(15.17) scale(1 0.99)"/>
+      <use href="#hip" transform="translate(-16 59) rotate(15.17)"/>
+      <use href="#thigh" transform="translate(-20.83 57.69) rotate(-76.36) scale(1 1.18)"/>
+      <use href="#shin" transform="translate(34 71) rotate(-1.25) scale(1 1.02)"/>
+      <use href="#shoe" transform="translate(35 117)"/>
+      <use href="#upper" transform="translate(-6.76 -1.83) rotate(-21.31) scale(1 1.23)"/>
+      <use href="#delt" transform="translate(-6.76 -1.83) rotate(-21.31)"/>
+      <use href="#fore" transform="translate(8 36) rotate(-86.42) scale(1 1.07)"/>
+      <use href="#fist" transform="translate(40 38) rotate(-86.42)"/>
+      <path class="steel" d="M29 43L68 22"/>
+      <use href="#plate" transform="translate(30 43) scale(0.54 0.54)"/>
+      <use href="#plate" transform="translate(68 22) scale(0.54 0.54)"/>
+    </g>
+  </g>
+  <g id="lower_back_ext" transform="translate(1560 836)" style="--lumbar:#ff263f">
+    <ellipse cy="90.02" rx="91.11" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1) translate(51.06 -44.98)">
+      <path class="steel" d="M-48 59L-96 132H-23M-157 132H-96L-132 88"/>
+      <path class="pad" d="M-72 74L-32 41"/>
+      <g class="far">
+        <use href="#upper" transform="translate(5.08 7.49) rotate(-84.02) scale(1 0.73)"/>
+        <use href="#delt" transform="translate(5.08 7.49) rotate(-84.02)"/>
+        <use href="#fore" transform="translate(29 10) rotate(-138.37) scale(1 0.8)"/>
+        <use href="#fist" transform="translate(45 -8) rotate(-138.37)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-43.45 46.32) rotate(44.86) scale(1 0.81)"/>
+        <use href="#shin" transform="translate(-71 74) rotate(48.81) scale(1 0.94)"/>
+        <use href="#shoe" transform="translate(-103 102) rotate(57)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(49.5) scale(1 1.02)"/>
+      <use href="#hip" transform="translate(-48 41) rotate(49.5)"/>
+      <use href="#thigh" transform="translate(-51.25 37.2) rotate(45.82) scale(1 0.98)"/>
+      <use href="#shin" transform="translate(-85 70) rotate(57.03) scale(1 0.98)"/>
+      <use href="#shoe" transform="translate(-122 94) rotate(50)"/>
+      <use href="#upper" transform="translate(-4.55 -5.32) rotate(-20.45) scale(1 1.17)"/>
+      <use href="#delt" transform="translate(-4.55 -5.32) rotate(-20.45)"/>
+      <use href="#fore" transform="translate(9 31) rotate(-138.81) scale(1 1.06)"/>
+      <use href="#fist" transform="translate(30 7) rotate(-138.81)"/>
+      <use href="#roller" transform="translate(-120 95)"/>
+    </g>
+  </g>
+  <g id="neck_curl" transform="translate(1800 836)" style="--neck:#ff263f">
+    <ellipse cy="108.4" rx="57.65" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.24) translate(-22.03 -45)">
+      <path class="steel" d="M-15 80v50m-12 0h24m34 0h-24m12 0v-50"/>
+      <path class="pad" d="M-25 78h66"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-16.7) scale(1 0.95)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-16.7)"/>
+        <use href="#fore" transform="translate(18 31) rotate(-35.31) scale(1 0.98)"/>
+        <use href="#fist" transform="translate(35 55) rotate(-35.31)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-90) scale(1 0.9)"/>
+        <use href="#shin" transform="translate(50 62) rotate(-5.08) scale(1 1)"/>
+        <use href="#shoe" transform="translate(54 107)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-77.01) scale(1 0.83)"/>
+      <use href="#shin" transform="translate(34 71) rotate(-1.25) scale(1 1.02)"/>
+      <use href="#shoe" transform="translate(35 117)"/>
+      <use href="#upper" transform="translate(-12 0) rotate(15.42) scale(1 0.91)"/>
+      <use href="#delt" transform="translate(-12 0) rotate(15.42)"/>
+      <use href="#fore" transform="translate(-20 29) rotate(-57.26) scale(1 1.11)"/>
+      <use href="#fist" transform="translate(8 47) rotate(-57.26)"/>
+    </g>
+  </g>
+  <g id="squat" transform="translate(120 1076)" style="--quad:#ff263f">
+    <ellipse cy="108.74" rx="78.37" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.36) translate(0.61 -33.25)">
+      <use href="#plate" transform="translate(48 -6) scale(0.8 0.8)"/>
+      <path class="steel" d="M-46-8L48-6"/>
+      <g class="far">
+        <use href="#upper" transform="translate(7.26 5.41) rotate(-34.31) scale(1 0.79)"/>
+        <use href="#delt" transform="translate(7.26 5.41) rotate(-34.31)"/>
+        <use href="#fore" transform="translate(22 27) rotate(-146.31) scale(1 1.2)"/>
+        <use href="#fist" transform="translate(42 -3) rotate(-146.31)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-24.96 56.53) rotate(-107.2) scale(1 1.02)"/>
+        <use href="#shin" transform="translate(22 42) rotate(3.3) scale(1 1.16)"/>
+        <use href="#shoe" transform="translate(19 94)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(30.32) scale(1 0.99)"/>
+      <use href="#hip" transform="translate(-31 53) rotate(30.32)"/>
+      <use href="#thigh" transform="translate(-35.32 50.48) rotate(-83.02) scale(1 1.12)"/>
+      <use href="#shin" transform="translate(18 57) rotate(20.41) scale(1 1.02)"/>
+      <use href="#shoe" transform="translate(2 100)"/>
+      <use href="#upper" transform="translate(-6.04 -3.53) rotate(50.9) scale(1 1.13)"/>
+      <use href="#delt" transform="translate(-6.04 -3.53) rotate(50.9)"/>
+      <use href="#fore" transform="translate(-35 20) rotate(-153.43) scale(1 1.04)"/>
+      <use href="#fist" transform="translate(-21 -8) rotate(-153.43)"/>
+      <path class="steel" d="M-48-8L-19-8"/>
+      <use href="#plate" transform="translate(-46 -8) scale(0.94 0.94)"/>
+    </g>
+  </g>
+  <g id="lunge" transform="translate(360 1076)" style="--quad:#ff263f">
+    <ellipse cy="108.34" rx="68.18" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.2) translate(0.97 -47.78)">
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-7.13) scale(1 0.98)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-7.13)"/>
+        <use href="#fore" transform="translate(13 33) rotate(-8.88) scale(1 1.08)"/>
+        <use href="#fist" transform="translate(18 65) rotate(-8.88)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(27.12) scale(1 0.96)"/>
+        <use href="#shin" transform="translate(-14 103) rotate(78.69) scale(1 0.91)"/>
+        <use href="#shoe" transform="translate(-54 111) rotate(58)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-77.59) scale(1 1.07)"/>
+      <use href="#shin" transform="translate(45 73) rotate(2.39) scale(1 1.07)"/>
+      <use href="#shoe" transform="translate(43 121)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(15.71) scale(1 1.01)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(15.71)"/>
+      <use href="#fore" transform="translate(-16 32) rotate(-3.37) scale(1 1.14)"/>
+      <use href="#fist" transform="translate(-14 66) rotate(-3.37)"/>
+      <use href="#db" transform="translate(-14 66) rotate(2)"/>
+      <use href="#db" transform="translate(18 65) rotate(6)"/>
+    </g>
+  </g>
+  <g id="step_up" transform="translate(600 1076)" style="--quad:#ff263f">
+    <ellipse cy="108.53" rx="54.28" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.05) translate(-24.89 -60.5)">
+      <path class="steel" d="M25 158V121H81V158Z"/>
+      <path class="pad" d="M21 123H85"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-9.78) scale(1 0.89)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-9.78)"/>
+        <use href="#fore" transform="translate(14 30) rotate(-10.3) scale(1 1.12)"/>
+        <use href="#fist" transform="translate(20 63) rotate(-10.3)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(12.8) scale(1 0.94)"/>
+        <use href="#shin" transform="translate(-3 106) rotate(14.04) scale(1 1.01)"/>
+        <use href="#shoe" transform="translate(-14 150)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-87.51) scale(1 0.96)"/>
+      <use href="#shin" transform="translate(41 64) rotate(-1.19) scale(1 1.07)"/>
+      <use href="#shoe" transform="translate(42 112)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(14.04) scale(1 1)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(14.04)"/>
+      <use href="#fore" transform="translate(-15 32) rotate(1.68) scale(1 1.13)"/>
+      <use href="#fist" transform="translate(-16 66) rotate(1.68)"/>
+      <use href="#db" transform="translate(-16 66) rotate(8)"/>
+      <use href="#db" transform="translate(20 63) rotate(8)"/>
+    </g>
+  </g>
+  <g id="leg_press" transform="translate(840 1076)" style="--quad:#ff263f">
+    <ellipse cy="88.12" rx="90.37" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.12) translate(-56.17 -20)">
+      <path class="steel" d="M-23 23L24 96H125M35 86L150-27M129-9L129 93"/>
+      <path class="pad" d="M-24-9L19 72H51M76-56L131-3"/>
+      <g class="far">
+        <use href="#upper" transform="translate(8.3 -3.61) rotate(-42.47) scale(1 0.93)"/>
+        <use href="#delt" transform="translate(8.3 -3.61) rotate(-42.47)"/>
+        <use href="#fore" transform="translate(29 19) rotate(-28.89) scale(1 1.1)"/>
+        <use href="#fist" transform="translate(45 48) rotate(-28.89)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(37.07 50.51) rotate(-140.83) scale(1 0.95)"/>
+        <use href="#shin" transform="translate(66 15) rotate(-120.96) scale(1 1.04)"/>
+        <use href="#shoe" transform="translate(106 -9) rotate(51)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-29.86) scale(1 1)"/>
+      <use href="#hip" transform="translate(31 54) rotate(-29.86)"/>
+      <use href="#thigh" transform="translate(26.66 56.49) rotate(-152.41) scale(1 1.14)"/>
+      <use href="#shin" transform="translate(52 8) rotate(-125.39) scale(1 1.04)"/>
+      <use href="#shoe" transform="translate(90 -19) rotate(52)"/>
+      <use href="#upper" transform="translate(-6.07 3.49) rotate(-0.14) scale(1 0.86)"/>
+      <use href="#delt" transform="translate(-6.07 3.49) rotate(-0.14)"/>
+      <use href="#fore" transform="translate(-6 32) rotate(-24.44) scale(1 1.21)"/>
+      <use href="#fist" transform="translate(9 65) rotate(-24.44)"/>
+      <use href="#plate" transform="translate(124 -12) scale(0.87 0.87)"/>
+    </g>
+  </g>
+  <g id="leg_extension" transform="translate(1080 1076)" style="--quad:#ff263f">
+    <ellipse cy="108.4" rx="75.81" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.24) translate(-44.09 -45)">
+      <path class="steel" d="M-15 80v50m-12 0h24m34 0h-24m12 0v-50"/>
+      <path class="pad" d="M-25 78h66"/>
+      <path class="pad" d="M-22-17V58"/>
+      <path class="steel" d="M39 78L79 62"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-3.69) scale(1 0.94)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-3.69)"/>
+        <use href="#fore" transform="translate(11 32) rotate(-5.53) scale(1 1.04)"/>
+        <use href="#fist" transform="translate(14 63) rotate(-5.53)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-88.7) scale(1 0.92)"/>
+        <use href="#shin" transform="translate(51 63) rotate(-113.03) scale(1 0.97)"/>
+        <use href="#shoe" transform="translate(91 46) rotate(-38)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-77.2) scale(1 0.94)"/>
+      <use href="#shin" transform="translate(39 72) rotate(-112.04) scale(1 1.01)"/>
+      <use href="#shoe" transform="translate(81 55) rotate(-38)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(6.71) scale(1 1.04)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(6.71)"/>
+      <use href="#fore" transform="translate(-11 34) rotate(-13.63) scale(1 1.13)"/>
+      <use href="#fist" transform="translate(-3 67) rotate(-13.63)"/>
+      <use href="#roller" transform="translate(78 61)"/>
+    </g>
+  </g>
+  <g id="leg_curl" transform="translate(1320 1076)" style="--ham:#ff263f">
+    <ellipse cy="108.65" rx="47.97" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.19) translate(-10.74 -48.79)">
+      <path class="steel" d="M-15 80v50m-12 0h24m34 0h-24m12 0v-50"/>
+      <path class="pad" d="M-25 78h66"/>
+      <path class="pad" d="M-22-17V58"/>
+      <path class="steel" d="M38 81L15 104"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-3.69) scale(1 0.94)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-3.69)"/>
+        <use href="#fore" transform="translate(11 32) rotate(-5.53) scale(1 1.04)"/>
+        <use href="#fist" transform="translate(14 63) rotate(-5.53)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-92.73) scale(1 0.88)"/>
+        <use href="#shin" transform="translate(49 60) rotate(18.03) scale(1 1)"/>
+        <use href="#shoe" transform="translate(35 103) rotate(26)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-75.43) scale(1 1.08)"/>
+      <use href="#shin" transform="translate(45 75) rotate(24.94) scale(1 1.05)"/>
+      <use href="#shoe" transform="translate(25 118) rotate(26)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(27.26) scale(1 1.12)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(27.26)"/>
+      <use href="#fore" transform="translate(-24 33) rotate(-46.22) scale(1 1.11)"/>
+      <use href="#fist" transform="translate(0 56) rotate(-46.22)"/>
+      <use href="#roller" transform="translate(15 104)"/>
+      <path class="pad" d="M29 56H55"/>
+    </g>
+  </g>
+  <g id="prone_curl" transform="translate(1560 1076)" style="--ham:#ff263f">
+    <ellipse cy="73.91" rx="91.05" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.02) translate(47.8 -0.48)">
+      <path class="steel" d="M-102 19v51m-12 0h24m93 0h-24m12 0v-51"/>
+      <path class="pad" d="M-112 17h125"/>
+      <path class="pad" d="M-110 15L-62 6 3 19"/>
+      <path class="steel" d="M-103 10L-124-36"/>
+      <g class="far">
+        <use href="#upper" transform="translate(-2.61 8.67) rotate(-65.94) scale(1 0.92)"/>
+        <use href="#delt" transform="translate(-2.61 8.67) rotate(-65.94)"/>
+        <use href="#fore" transform="translate(25 21) rotate(-90) scale(1 0.8)"/>
+        <use href="#fist" transform="translate(49 21) rotate(-90)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-61.26 -4.11) rotate(98.42) scale(1 0.84)"/>
+        <use href="#shin" transform="translate(-101 -10) rotate(166.55) scale(1 1.05)"/>
+        <use href="#shoe" transform="translate(-112 -56) rotate(149)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(100.39) scale(1 0.98)"/>
+      <use href="#hip" transform="translate(-60 -11) rotate(100.39)"/>
+      <use href="#thigh" transform="translate(-59.1 -15.92) rotate(70.16) scale(1 1.04)"/>
+      <use href="#shin" transform="translate(-106 1) rotate(152.3) scale(1 1)"/>
+      <use href="#shoe" transform="translate(-127 -39) rotate(149)"/>
+      <use href="#upper" transform="translate(1.26 -6.89) rotate(-7.13) scale(1 1.16)"/>
+      <use href="#delt" transform="translate(1.26 -6.89) rotate(-7.13)"/>
+      <use href="#fore" transform="translate(6 31) rotate(-93.69) scale(1 1.04)"/>
+      <use href="#fist" transform="translate(37 29) rotate(-93.69)"/>
+      <use href="#roller" transform="translate(-123 -36)"/>
+    </g>
+  </g>
+  <g id="calf_raise" transform="translate(1800 1076)" style="--calf:#ff263f">
+    <ellipse cy="108.24" rx="38" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.97) translate(-13.5 -68.5)">
+      <use href="#db" transform="translate(22 64)"/>
+      <path class="pad" d="M15 172H56"/>
+      <path class="steel" d="M14 177H54"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-11.69) scale(1 0.9)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-11.69)"/>
+        <use href="#fore" transform="translate(15 30) rotate(-11.63) scale(1 1.16)"/>
+        <use href="#fist" transform="translate(22 64) rotate(-11.63)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-20.56) scale(1 0.89)"/>
+        <use href="#shin" transform="translate(22 102) rotate(1.3) scale(1 0.98)"/>
+        <use href="#shoe" transform="translate(21 146) rotate(29)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-6.34) scale(1 0.94)"/>
+      <use href="#shin" transform="translate(0 107) scale(1 0.98)"/>
+      <use href="#shoe" transform="translate(0 151) rotate(29)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(11.63) scale(1 1.05)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(11.63)"/>
+      <use href="#fore" transform="translate(-14 34) rotate(-5.04) scale(1 1.14)"/>
+      <use href="#fist" transform="translate(-11 68) rotate(-5.04)"/>
+      <use href="#db" transform="translate(-11 68)"/>
+    </g>
+  </g>
+  <g id="deadlift" transform="translate(120 1316)" style="--glute:#ff263f;--shorts:#ff263f;--ham:#ff263f;--lumbar:#ff263f">
+    <ellipse cy="108.21" rx="67.17" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.23) translate(5.87 -43.46)">
+      <g class="far">
+        <use href="#upper" transform="translate(5.33 7.32) rotate(-18.69) scale(1 0.73)"/>
+        <use href="#delt" transform="translate(5.33 7.32) rotate(-18.69)"/>
+        <use href="#fore" transform="translate(13 30) rotate(-11.69) scale(1 0.99)"/>
+        <use href="#fist" transform="translate(19 59) rotate(-11.69)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-41.28 47.17) rotate(-68.51) scale(1 1.01)"/>
+        <use href="#shin" transform="translate(4 65) rotate(17.65) scale(1 1.03)"/>
+        <use href="#shoe" transform="translate(-10 109)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(47.6) scale(1 1)"/>
+      <use href="#hip" transform="translate(-46 42) rotate(47.6)"/>
+      <use href="#thigh" transform="translate(-49.37 38.31) rotate(-50.02) scale(1 1.12)"/>
+      <use href="#shin" transform="translate(-8 73) rotate(20.7) scale(1 1.07)"/>
+      <use href="#shoe" transform="translate(-25 118)"/>
+      <use href="#upper" transform="translate(-4.72 -5.17) rotate(8.09) scale(1 1.14)"/>
+      <use href="#delt" transform="translate(-4.72 -5.17) rotate(8.09)"/>
+      <use href="#fore" transform="translate(-10 32) scale(1 1.17)"/>
+      <use href="#fist" transform="translate(-10 67)"/>
+      <path class="steel" d="M-14 69L43 52"/>
+      <use href="#plate" transform="translate(39 53) scale(0.81 0.81)"/>
+      <use href="#plate" transform="translate(-12 68) scale(0.93 0.93)"/>
+    </g>
+  </g>
+  <g id="rdl" transform="translate(360 1316)" style="--ham:#ff263f">
+    <ellipse cy="108.66" rx="70.98" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.27) translate(12.74 -47.8)">
+      <g class="far">
+        <use href="#upper" transform="translate(2.88 8.58) rotate(-15.26) scale(1 0.7)"/>
+        <use href="#delt" transform="translate(2.88 8.58) rotate(-15.26)"/>
+        <use href="#fore" transform="translate(9 31) rotate(-10.3) scale(1 1.12)"/>
+        <use href="#fist" transform="translate(15 64) rotate(-10.3)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-53.05 32.35) rotate(-38.99) scale(1 0.93)"/>
+        <use href="#shin" transform="translate(-25 67) rotate(9.25) scale(1 0.97)"/>
+        <use href="#shoe" transform="translate(-32 110)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(65.1) scale(1 1)"/>
+      <use href="#hip" transform="translate(-56 26) rotate(65.1)"/>
+      <use href="#thigh" transform="translate(-58.11 21.46) rotate(-16.04) scale(1 1.14)"/>
+      <use href="#shin" transform="translate(-43 74) rotate(12.26) scale(1 1.05)"/>
+      <use href="#shoe" transform="translate(-53 120)"/>
+      <use href="#upper" transform="translate(-2.95 -6.35) rotate(7.95) scale(1 1.33)"/>
+      <use href="#delt" transform="translate(-2.95 -6.35) rotate(7.95)"/>
+      <use href="#fore" transform="translate(-9 37) rotate(5.04) scale(1 1.14)"/>
+      <use href="#fist" transform="translate(-12 71) rotate(5.04)"/>
+      <path class="steel" d="M-23 74L37 60"/>
+      <use href="#plate" transform="translate(35 60) scale(0.75 0.75)"/>
+      <use href="#plate" transform="translate(-16 72) scale(0.83 0.83)"/>
+    </g>
+  </g>
+  <g id="hip_thrust" transform="translate(600 1316)" style="--glute:#ff263f;--shorts:#ff263f">
+    <ellipse cy="54.62" rx="90.97" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.09) translate(-54.05 -9.64)">
+      <path class="steel" d="M-31 17v40m-12 0h24m33 0h-24m12 0v-40"/>
+      <path class="pad" d="M-41 15h65"/>
+      <g class="far">
+        <use href="#upper" transform="translate(0.13 -9.05) rotate(-67.08) scale(1 1.02)"/>
+        <use href="#delt" transform="translate(0.13 -9.05) rotate(-67.08)"/>
+        <use href="#fore" transform="translate(31 4) rotate(-107.1) scale(1 0.91)"/>
+        <use href="#fist" transform="translate(57 -4) rotate(-107.1)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(61.33 -12.97) rotate(-93.29) scale(1 1.1)"/>
+        <use href="#shin" transform="translate(114 -16) rotate(-16.09) scale(1 1.2)"/>
+        <use href="#shoe" transform="translate(129 36)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-95.53) scale(1 1)"/>
+      <use href="#hip" transform="translate(62 -6) rotate(-95.53)"/>
+      <use href="#thigh" transform="translate(62.48 -1.02) rotate(-91.23) scale(1 0.95)"/>
+      <use href="#shin" transform="translate(108 -2) rotate(-3.58) scale(1 1.07)"/>
+      <use href="#shoe" transform="translate(111 46)"/>
+      <use href="#upper" transform="translate(0.67 6.97) rotate(-59.38) scale(1 0.72)"/>
+      <use href="#delt" transform="translate(0.67 6.97) rotate(-59.38)"/>
+      <use href="#fore" transform="translate(21 19) rotate(-106.19) scale(1 1.08)"/>
+      <use href="#fist" transform="translate(52 10) rotate(-106.19)"/>
+      <path class="steel" d="M37 9L86-22"/>
+      <use href="#plate" transform="translate(87 -23) scale(0.64 0.64)"/>
+      <use href="#plate" transform="translate(37 9) scale(0.65 0.65)"/>
+    </g>
+  </g>
+  <g id="glute_bridge" transform="translate(840 1316)" style="--glute:#ff263f;--shorts:#ff263f">
+    <ellipse cy="55.4" rx="90.84" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.1) translate(-51.06 9.45)">
+      <g class="far">
+        <use href="#upper" transform="translate(-4.2 -8.02) rotate(-61.17) scale(1 1.32)"/>
+        <use href="#delt" transform="translate(-4.2 -8.02) rotate(-61.17)"/>
+        <use href="#fore" transform="translate(34 13) rotate(-88.21) scale(1 1.07)"/>
+        <use href="#fist" transform="translate(66 14) rotate(-88.21)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(45.09 -38.81) rotate(-90.22) scale(1 1.04)"/>
+        <use href="#shin" transform="translate(95 -39) rotate(-33.69) scale(1 1.2)"/>
+        <use href="#shoe" transform="translate(125 6)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-123.96) scale(1 0.95)"/>
+      <use href="#hip" transform="translate(49 -33) rotate(-123.96)"/>
+      <use href="#thigh" transform="translate(51.79 -28.85) rotate(-78.42) scale(1 0.92)"/>
+      <use href="#shin" transform="translate(95 -20) rotate(-20.41) scale(1 1.02)"/>
+      <use href="#shoe" transform="translate(111 23)"/>
+      <use href="#upper" transform="translate(3.91 5.81) rotate(-59.49) scale(1 0.85)"/>
+      <use href="#delt" transform="translate(3.91 5.81) rotate(-59.49)"/>
+      <use href="#fore" transform="translate(28 20) rotate(-90) scale(1 1.13)"/>
+      <use href="#fist" transform="translate(62 20) rotate(-90)"/>
+      <path class="cable" d="M-43 33H140"/>
+    </g>
+  </g>
+  <g id="hip_abduction" transform="translate(1080 1316)" style="--outside:#ff263f">
+    <ellipse cy="108.05" rx="70.28" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.06) translate(0 -59.9)">
+      <path class="steel" d="M-22 81v78m-12 0h24m32 0h-24m12 0v-78"/>
+      <path class="pad" d="M-32 79h64"/>
+      <path class="pad" d="M-55 67H55"/>
+      <use href="#frontal" transform="translate(0 0) scale(1 0.98)"/>
+      <use href="#belt" transform="translate(0 61)"/>
+      <use href="#thigh" transform="translate(-11 61) rotate(50.96) scale(-1 0.99)"/>
+      <use href="#shin" transform="translate(-48 91) rotate(8.65) scale(-1 1.03)"/>
+      <use href="#shoe" transform="translate(-55 137) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 61) rotate(50.96) scale(-1 0.99)"/>
+        <use href="#shin" transform="translate(-48 91) rotate(8.65) scale(-1 1.03)"/>
+        <use href="#shoe" transform="translate(-55 137) scale(-1 1)"/>
+      </g>
+      <path class="target" d="M-19 58Q-37 62-55 82L-45 87Q-34 75-20 72Z"/>
+      <path class="pad" d="M-66 70L-64 92"/>
+      <g transform="scale(-1 1)"><path class="target" d="M-19 58Q-37 62-55 82L-45 87Q-34 75-20 72Z"/>
+        <path class="pad" d="M-66 70L-64 92"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(19.98) scale(-1 1.06)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(19.98) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-37 33) rotate(5.19) scale(-1 1.1)"/>
+      <use href="#fist" transform="translate(-40 66) rotate(5.19)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(19.98) scale(-1 1.06)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(19.98) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-37 33) rotate(5.19) scale(-1 1.1)"/>
+        <use href="#fist" transform="translate(-40 66) rotate(5.19)"/>
+      </g>
+      <path class="steel" d="M-40 68V54"/>
+      <g transform="scale(-1 1)"><path class="steel" d="M-40 68V54"/>
+      </g>
+    </g>
+  </g>
+  <g id="hip_adduction" transform="translate(1320 1316)" style="--inside:#ff263f">
+    <ellipse cy="108.05" rx="54.78" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.06) translate(0 -59.9)">
+      <path class="steel" d="M-22 81v78m-12 0h24m32 0h-24m12 0v-78"/>
+      <path class="pad" d="M-32 79h64"/>
+      <path class="pad" d="M-55 67H55"/>
+      <use href="#frontal" transform="translate(0 0) scale(1 0.98)"/>
+      <use href="#belt" transform="translate(0 61)"/>
+      <use href="#thigh" transform="translate(-11 61) rotate(34.44) scale(-1 0.88)"/>
+      <use href="#shin" transform="translate(-35 96) rotate(3.99) scale(-1 0.96)"/>
+      <use href="#shoe" transform="translate(-38 139) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 61) rotate(34.44) scale(-1 0.88)"/>
+        <use href="#shin" transform="translate(-35 96) rotate(3.99) scale(-1 0.96)"/>
+        <use href="#shoe" transform="translate(-38 139) scale(-1 1)"/>
+      </g>
+      <path class="target" d="M-10 70L-28 78-36 98Q-14 97-10 70Z"/>
+      <path class="pad" d="M-9 83L-9 101"/>
+      <g transform="scale(-1 1)"><path class="target" d="M-10 70L-28 78-36 98Q-14 97-10 70Z"/>
+        <path class="pad" d="M-9 83L-9 101"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(19.98) scale(-1 1.06)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(19.98) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-37 33) rotate(5.19) scale(-1 1.1)"/>
+      <use href="#fist" transform="translate(-40 66) rotate(5.19)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(19.98) scale(-1 1.06)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(19.98) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-37 33) rotate(5.19) scale(-1 1.1)"/>
+        <use href="#fist" transform="translate(-40 66) rotate(5.19)"/>
+      </g>
+      <path class="steel" d="M-40 68V54"/>
+      <g transform="scale(-1 1)"><path class="steel" d="M-40 68V54"/>
+      </g>
+    </g>
+  </g>
+  <g id="crunch" transform="translate(1560 1316)" style="--core:#ff263f">
+    <ellipse cy="69.77" rx="90.63" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.13) translate(-50.74 -12.23)">
+      <g class="far">
+        <use href="#upper" transform="translate(7.43 -5.17) rotate(-46.54) scale(1 1.11)"/>
+        <use href="#delt" transform="translate(7.43 -5.17) rotate(-46.54)"/>
+        <use href="#fore" transform="translate(34 20) rotate(-119.25) scale(1 0.96)"/>
+        <use href="#fist" transform="translate(59 6) rotate(-119.25)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(47.27 43.39) rotate(-129.34) scale(1 1.1)"/>
+        <use href="#shin" transform="translate(88 10) rotate(-41.31) scale(1 0.98)"/>
+        <use href="#shoe" transform="translate(117 43)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-41.19) scale(1 1.03)"/>
+      <use href="#hip" transform="translate(42 48) rotate(-41.19)"/>
+      <use href="#thigh" transform="translate(38.24 51.29) rotate(-143.09) scale(1 1.1)"/>
+      <use href="#shin" transform="translate(70 9) rotate(-40.86) scale(1 1.09)"/>
+      <use href="#shoe" transform="translate(102 46)"/>
+      <use href="#upper" transform="translate(-5.27 4.61) rotate(23.49) scale(1 0.74)"/>
+      <use href="#delt" transform="translate(-5.27 4.61) rotate(23.49)"/>
+      <use href="#fore" transform="translate(-15 27) rotate(-86.42) scale(1 1.07)"/>
+      <use href="#fist" transform="translate(17 29) rotate(-86.42)"/>
+      <path class="cable" d="M5 61H144"/>
+    </g>
+  </g>
+  <g id="hang_raise" transform="translate(1800 1316)" style="--core:#ff263f">
+    <ellipse cy="105.67" rx="90.9" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.24) translate(-35.24 -7.2)">
+      <path class="steel" d="M-50-62L55-70M-43-62V90H-13"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-155.56) scale(1 1.1)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-155.56)"/>
+        <use href="#fore" transform="translate(24 -32) rotate(-174.81) scale(1 1.1)"/>
+        <use href="#fist" transform="translate(27 -65) rotate(-174.81)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-92.54) scale(1 0.94)"/>
+        <use href="#shin" transform="translate(52 60) rotate(-100.84) scale(1 1.06)"/>
+        <use href="#shoe" transform="translate(99 51) rotate(-56)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-80.91) scale(1 1.05)"/>
+      <use href="#shin" transform="translate(45 70) rotate(-101.56) scale(1 1)"/>
+      <use href="#shoe" transform="translate(89 61) rotate(-56)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(167.12) scale(1 1.09)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(167.12)"/>
+      <use href="#fore" transform="translate(-15 -35) rotate(-174.81) scale(1 1.1)"/>
+      <use href="#fist" transform="translate(-12 -68) rotate(-174.81)"/>
+    </g>
+  </g>
+  <g id="plank" transform="translate(120 1556)" style="--core:#ff263f">
+    <ellipse cy="34.09" rx="91.1" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.95) translate(52.5 -12.28)">
+      <g class="far">
+        <use href="#upper" transform="translate(-1 9) rotate(-43.36) scale(1 0.75)"/>
+        <use href="#delt" transform="translate(-1 9) rotate(-43.36)"/>
+        <use href="#fore" transform="translate(16 27) rotate(-90) scale(1 1.1)"/>
+        <use href="#fist" transform="translate(49 27) rotate(-90)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-61 7) rotate(101.04) scale(1 0.87)"/>
+        <use href="#shin" transform="translate(-102 -1) rotate(81.53) scale(1 1.06)"/>
+        <use href="#shoe" transform="translate(-149 6) rotate(5)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(90) scale(1 0.98)"/>
+      <use href="#hip" transform="translate(-61 0) rotate(90)"/>
+      <use href="#thigh" transform="translate(-61 -5) rotate(75.2) scale(1 1.14)"/>
+      <use href="#shin" transform="translate(-114 9) rotate(79.22) scale(1 0.95)"/>
+      <use href="#shoe" transform="translate(-156 17) rotate(2)"/>
+      <use href="#upper" transform="translate(0 -7) rotate(2.6) scale(1 1.33)"/>
+      <use href="#delt" transform="translate(0 -7) rotate(2.6)"/>
+      <use href="#fore" transform="translate(-2 37) rotate(-90) scale(1 1.17)"/>
+      <use href="#fist" transform="translate(33 37) rotate(-90)"/>
+      <path class="cable" d="M-26 43H59M-164 34H-130"/>
+    </g>
+  </g>
+  <g id="cardio_run" transform="translate(360 1556)" style="--quad:#ff263f">
+    <ellipse cy="108.75" rx="75.7" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.16) translate(12.05 -46.51)">
+      <g class="far">
+        <use href="#upper" transform="translate(8.06 4.13) rotate(-48.91) scale(1 0.96)"/>
+        <use href="#delt" transform="translate(8.06 4.13) rotate(-48.91)"/>
+        <use href="#fore" transform="translate(32 25) rotate(-141.84) scale(1 1.19)"/>
+        <use href="#fist" transform="translate(54 -3) rotate(-141.84)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-15.46 60.48) rotate(-76.76) scale(1 0.87)"/>
+        <use href="#shin" transform="translate(25 70) rotate(21.57) scale(1 1.03)"/>
+        <use href="#shoe" transform="translate(8 113) rotate(28)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(20.77) scale(1 1)"/>
+      <use href="#hip" transform="translate(-22 58) rotate(20.77)"/>
+      <use href="#thigh" transform="translate(-26.67 56.23) rotate(7.1) scale(1 1.07)"/>
+      <use href="#shin" transform="translate(-33 107) rotate(81.87) scale(1 0.94)"/>
+      <use href="#shoe" transform="translate(-75 113) rotate(65)"/>
+      <use href="#upper" transform="translate(-6.54 -2.48) rotate(39.67) scale(1 1.16)"/>
+      <use href="#delt" transform="translate(-6.54 -2.48) rotate(39.67)"/>
+      <use href="#fore" transform="translate(-31 27) rotate(100.95) scale(1 1.05)"/>
+      <use href="#fist" transform="translate(-62 21) rotate(100.95)"/>
+    </g>
+  </g>
+  <g id="olympic_full" transform="translate(600 1556)" style="--quad:#ff263f;--delt:#ff263f;--core:#ff263f;--pec:#ff263f">
+    <ellipse cy="108.75" rx="77.61" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(0.94) translate(0 -36.5)">
+      <use href="#frontal" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(42.18) scale(-1 0.9)"/>
+      <use href="#shin" transform="translate(-40 94) rotate(-3.9) scale(-1 0.98)"/>
+      <use href="#shoe" transform="translate(-37 138) scale(-1 1)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#thigh" transform="translate(-11 62) rotate(42.18) scale(-1 0.9)"/>
+        <use href="#shin" transform="translate(-40 94) rotate(-3.9) scale(-1 0.98)"/>
+        <use href="#shoe" transform="translate(-37 138) scale(-1 1)"/>
+      </g>
+      <use href="#upper" transform="translate(-25 0) rotate(144.87) scale(-1 1)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(144.87) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-44 -27) rotate(154.29) scale(-1 1)"/>
+      <use href="#fist" transform="translate(-57 -54) rotate(154.29)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(144.87) scale(-1 1)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(144.87) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-44 -27) rotate(154.29) scale(-1 1)"/>
+        <use href="#fist" transform="translate(-57 -54) rotate(154.29)"/>
+      </g>
+      <g transform="translate(0 -54)"><path class="steel" d="M0 0H96"/>
+        <use href="#plates" transform="translate(78 0)"/>
+        <g transform="scale(-1 1)"><path class="steel" d="M0 0H96"/>
+          <use href="#plates" transform="translate(78 0)"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="carry_full" transform="translate(840 1556)" style="--core:#ff263f;--forearm:#ff263f">
+    <ellipse cy="108.56" rx="52.55" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.04) translate(0 -61.5)">
+      <use href="#upper" transform="translate(-25 0) rotate(19.98) scale(-1 1.06)"/>
+      <use href="#delt" transform="translate(-25 0) rotate(19.98) scale(-1 1)"/>
+      <use href="#fore" transform="translate(-37 33) rotate(10.62) scale(-1 1.09)"/>
+      <use href="#fist" transform="translate(-43 65) rotate(10.62)"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <use href="#upper" transform="translate(-25 0) rotate(19.98) scale(-1 1.06)"/>
+        <use href="#delt" transform="translate(-25 0) rotate(19.98) scale(-1 1)"/>
+        <use href="#fore" transform="translate(-37 33) rotate(10.62) scale(-1 1.09)"/>
+        <use href="#fist" transform="translate(-43 65) rotate(10.62)"/>
+      </g>
+      <use href="#frontal" transform="translate(0 0)"/>
+      <use href="#belt" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-11 62) rotate(20.7) scale(-1 1)"/>
+      <use href="#shin" transform="translate(-28 107) rotate(5.08) scale(-1 1)"/>
+      <use href="#shoe" transform="translate(-32 152) scale(-1 1)"/>
+      <use href="#thigh" transform="translate(11 62) rotate(-11.89) scale(1 0.81)"/>
+      <use href="#shin" transform="translate(19 100) rotate(-3.09) scale(1 0.82)"/>
+      <use href="#shoe" transform="translate(21 137)"/>
+      <use href="#db" transform="translate(-43 65) rotate(82) scale(1.27 1.27)"/>
+      <g transform="scale(-1 1)">
+        <use href="#db" transform="translate(-43 65) rotate(82) scale(1.27 1.27)"/>
+      </g>
+    </g>
+  </g>
+  <g id="bench_close_triceps" transform="translate(1080 1556)" style="--tri:#ff263f">
+    <ellipse cy="88.11" rx="91.03" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.15) translate(-52.05 0.01)">
+      <path class="steel" d="M-25 20v51m-12 0h24m87 0h-24m12 0v-51"/>
+      <path class="pad" d="M-35 18h119"/>
+      <g class="far">
+        <use href="#upper" transform="translate(1 -9) rotate(-98.13) scale(1 1.07)"/>
+        <use href="#delt" transform="translate(1 -9) rotate(-98.13)"/>
+        <use href="#fore" transform="translate(36 -14) rotate(167.01) scale(1 0.89)"/>
+        <use href="#fist" transform="translate(30 -40) rotate(167.01)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(62 -7) rotate(-90)"/>
+        <use href="#shin" transform="translate(110 -7) rotate(-11.89) scale(1 1.29)"/>
+        <use href="#shoe" transform="translate(122 50)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(-90)"/>
+      <use href="#hip" transform="translate(62 0) rotate(-90)"/>
+      <use href="#thigh" transform="translate(62 5) rotate(-78.69) scale(1 0.96)"/>
+      <use href="#shin" transform="translate(107 14) rotate(10.41) scale(1 1.11)"/>
+      <use href="#shoe" transform="translate(98 63)"/>
+      <use href="#upper" transform="translate(0 7) rotate(-88.03) scale(1 0.88)"/>
+      <use href="#delt" transform="translate(0 7) rotate(-88.03)"/>
+      <use href="#fore" transform="translate(29 8) rotate(164.29) scale(1 1.11)"/>
+      <use href="#fist" transform="translate(20 -24) rotate(164.29)"/>
+      <path class="steel" d="M8-16L60-61"/>
+      <use href="#plate" transform="translate(55 -57) scale(0.74 0.74)"/>
+      <use href="#plate" transform="translate(7 -14) scale(0.62 0.62)"/>
+    </g>
+  </g>
+  <g id="pallof" transform="translate(1320 1556)" style="--core:#ff263f">
+    <ellipse cy="108.06" rx="65.79" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.02) translate(-41 -59)">
+      <path class="cable" d="M54 9L106-3"/>
+      <use href="#roller" transform="translate(106 -3)"/>
+      <path class="steel" d="M106-44V152H90"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-75.07) scale(1 0.94)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-75.07)"/>
+        <use href="#fore" transform="translate(39 9) rotate(-96.71) scale(1 0.57)"/>
+        <use href="#fist" transform="translate(56 7) rotate(-96.71)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-27.12) scale(1 0.96)"/>
+        <use href="#shin" transform="translate(28 103) rotate(-15.38) scale(1 0.92)"/>
+        <use href="#shoe" transform="translate(39 143)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(1.25) scale(1 0.96)"/>
+      <use href="#shin" transform="translate(-6 108) rotate(22.71) scale(1 1.04)"/>
+      <use href="#shoe" transform="translate(-24 151)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(-69.23) scale(1 0.94)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(-69.23)"/>
+      <use href="#fore" transform="translate(22 11) rotate(-93.69) scale(1 1.04)"/>
+      <use href="#fist" transform="translate(53 9) rotate(-93.69)"/>
+    </g>
+  </g>
+  <g id="cable_curl" transform="translate(1560 1556)" style="--bi:#ff263f">
+    <ellipse cy="108.58" rx="53.79" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.03) translate(-40.27 -62.5)">
+      <path class="cable" d="M38 18L91 151"/>
+      <use href="#roller" transform="translate(91 151)"/>
+      <path class="steel" d="M91 31V160H76"/>
+      <g class="far">
+        <use href="#upper" transform="translate(9 1) rotate(-33.23) scale(1 1.05)"/>
+        <use href="#delt" transform="translate(9 1) rotate(-33.23)"/>
+        <use href="#fore" transform="translate(28 30) rotate(-127.87) scale(1 0.76)"/>
+        <use href="#fist" transform="translate(46 16) rotate(-127.87)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(7 62) rotate(-11.07) scale(1 0.98)"/>
+        <use href="#shin" transform="translate(16 108) rotate(2.86) scale(1 0.89)"/>
+        <use href="#shoe" transform="translate(14 148)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0)"/>
+      <use href="#hip" transform="translate(0 62)"/>
+      <use href="#thigh" transform="translate(-5 62) rotate(-5.95) scale(1 1.01)"/>
+      <use href="#shin" transform="translate(0 110) rotate(7.77) scale(1 0.99)"/>
+      <use href="#shoe" transform="translate(-6 154)"/>
+      <use href="#upper" transform="translate(-7 0) rotate(-1.59) scale(1 1.09)"/>
+      <use href="#delt" transform="translate(-7 0) rotate(-1.59)"/>
+      <use href="#fore" transform="translate(-6 36) rotate(-119.74) scale(1 1.07)"/>
+      <use href="#fist" transform="translate(22 20) rotate(-119.74)"/>
+      <path class="steel" d="M17 22L55 12"/>
+    </g>
+  </g>
+  <g id="glute_kickback" transform="translate(1800 1556)" style="--glute:#ff263f;--shorts:#ff263f">
+    <ellipse cy="108.67" rx="89.26" ry="5" class="shade" style="opacity:.11"/>
+    <g transform="scale(1.06) translate(34.52 -54.31)">
+      <path class="steel" d="M46-11V153H16"/>
+      <g class="far">
+        <use href="#upper" transform="translate(7.04 5.7) rotate(-50.47) scale(1 0.82)"/>
+        <use href="#delt" transform="translate(7.04 5.7) rotate(-50.47)"/>
+        <use href="#fore" transform="translate(28 23) rotate(-116.57) scale(1 0.97)"/>
+        <use href="#fist" transform="translate(54 10) rotate(-116.57)"/>
+      </g>
+      <g class="far">
+        <use href="#thigh" transform="translate(-28.11 56.78) rotate(-24.35) scale(1 0.97)"/>
+        <use href="#shin" transform="translate(-9 99) rotate(11.56) scale(1 1)"/>
+        <use href="#shoe" transform="translate(-18 143)"/>
+      </g>
+      <use href="#profile" transform="translate(0 0) rotate(32.68) scale(1 1.02)"/>
+      <use href="#hip" transform="translate(-34 53) rotate(32.68)"/>
+      <use href="#thigh" transform="translate(-38.21 50.3) rotate(54.32) scale(1 0.92)"/>
+      <use href="#shin" transform="translate(-74 76) rotate(93.73) scale(1 1.02)"/>
+      <use href="#shoe" transform="translate(-120 73) rotate(75)"/>
+      <use href="#upper" transform="translate(-5.89 -3.78) rotate(-18.92) scale(1 1.02)"/>
+      <use href="#delt" transform="translate(-5.89 -3.78) rotate(-18.92)"/>
+      <use href="#fore" transform="translate(5 28) rotate(-101.98) scale(1 1.12)"/>
+      <use href="#fist" transform="translate(38 21) rotate(-101.98)"/>
+      <path class="cable" d="M-120 73L45 139"/>
+      <use href="#roller" transform="translate(45 139)"/>
+    </g>
+  </g>
+</svg>

@@ -1435,7 +1435,7 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .filters button span { flex: 1 }
 .filters svg:last-child { width: 14px; height: 14px }
-#groupFilter svg:first-child { stroke-width: 3.4 }
+#groupFilter .muscle-figure { width: 16px }
 .filters button.filtered { background: var(--action); color: var(--on-action) }
 .filters button[aria-expanded="true"] { border-color: var(--accent) }
 .filters button[aria-expanded="true"] svg:last-child { transform: rotate(180deg) }
@@ -1470,23 +1470,18 @@ html:has(dialog[open]) { overflow: hidden }
 .filter-option[aria-pressed="false"] .option-tick,
 .exercise-option[aria-current="false"] .option-tick { display: none }
 
-/* 3D sculptural anatomical sprite (6 cols x 4 rows, 128x240 per cell) */
-.muscle-3d {
+/* Cada figura ocupa una celda de 120 × 225 en el SVG. */
+.muscle-figure {
   display: block;
   flex-shrink: 0;
-  background-image: url("assets/muscles-3d.png");
+  aspect-ratio: 8 / 15;
+  background-image: url("assets/muscles.svg");
   background-size: 600% 400%;
   background-repeat: no-repeat;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.28));
 }
-@media (prefers-color-scheme: light) {
-  .muscle-3d {
-    filter: brightness(0.95) contrast(1.06) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.18));
-  }
-}
-.muscle-3d-mini { width: 24px; height: 45px }
-.muscle-3d-section { width: 32px; height: 60px }
-.muscle-card .muscle-3d { width: 56px; height: 105px }
+.muscle-figure-mini { width: 24px }
+.muscle-figure-section { width: 32px }
+.muscle-card .muscle-figure { width: 64px; max-width: 100% }
 
 .muscle-all-option {
   min-height: 54px;
@@ -1652,15 +1647,15 @@ html:has(dialog[open]) { overflow: hidden }
   border-radius: 14px;
   outline-offset: -2px;
 }
-/* Miniatura 3D minimalista de ejercicio (fondo blanco estudio, figura 3D + músculo en rojo) */
+/* Lámina de 8 × 7 ejercicios compartida por el buscador y las rutinas. */
 .exercise-thumb {
   display: block;
   flex-shrink: 0;
   width: 52px;
   height: 52px;
   border-radius: 13px;
-  background-color: #ffffff;
-  background-image: url("assets/exercises-3d.png");
+  background-color: #f3f5f8;
+  background-image: url("assets/exercises.svg");
   background-size: 800% 700%;
   background-repeat: no-repeat;
   border: 1px solid var(--border);
@@ -1994,13 +1989,14 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .step-visual .step-num {
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: -5px;
+  left: -5px;
   width: 17px;
   height: 17px;
   border-radius: 5px;
-  background: rgba(20, 21, 24, 0.84);
-  color: #ffffff;
+  background: var(--action);
+  color: var(--on-action);
+  box-shadow: 0 0 0 1.5px var(--surface-subtle);
   font-size: 10px;
   line-height: 1;
 }
@@ -2735,7 +2731,7 @@ label[data-note]::after {
 @media (max-width: 380px) {
   .filters button { padding-inline: 8px; gap: 4px }
   .muscle-card { font-size: 12px }
-  .muscle-card .muscle-3d { width: 48px; height: 90px }
+  .muscle-card .muscle-figure { width: 56px }
   .hero { aspect-ratio: 1.32 }
   .caption strong { font-size: 15.5px }
   .photo.squat img, .photo.squat .pose { top: 46% }
