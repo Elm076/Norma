@@ -274,7 +274,7 @@ globalThis.FormaRoutines = (() => {
     return values.join(' · ') || 'Sin objetivo registrado';
   }
 
-  function mount({ picker, onApply, exercises = globalThis.FormaExercises }) {
+  function mount({ picker, onApply, onAnalyze, onChange, exercises = globalThis.FormaExercises }) {
     const byId = id => document.getElementById(id);
     const store = createStore(globalThis.localStorage, exercises);
     const listEl = byId('routineList');
@@ -283,7 +283,6 @@ globalThis.FormaRoutines = (() => {
     const activePanel = byId('activeRoutine');
     const activeName = byId('activeRoutineName');
     const activeSteps = byId('activeRoutineSteps');
-    const activeExerciseDetails = byId('activeExerciseDetails');
     const importButton = byId('importHevy');
     const hevyFile = byId('hevyFile');
     const importStatus = byId('hevyImportStatus');
@@ -309,12 +308,13 @@ globalThis.FormaRoutines = (() => {
       errorEl.textContent = message;
     }
 
-    function applyItem(routine, index) {
+    function applyItem(routine, index, openAnalysis = false) {
       const item = routine?.items?.[index];
       if (!item) return;
       store.setActiveId(routine.id);
       activeItemIndex = index;
-      onApply(item);
+      if (openAnalysis && onAnalyze) onAnalyze(item);
+      else onApply(item);
       render();
     }
 
@@ -336,55 +336,17 @@ globalThis.FormaRoutines = (() => {
       return visual;
     }
 
-    function renderActive(routines) {
-      const active = routines.find(r => r.id === store.getActiveId());
-      activePanel.hidden = !active;
-      if (!active) return;
-      activeName.textContent = active.name;
-      const stepOffset = activeSteps.dataset.routine === active.id ? activeSteps.scrollLeft : 0;
-      activeSteps.dataset.routine = active.id;
-      activeSteps.replaceChildren();
-      active.items.forEach((item, index) => {
-        const details = exercises[item.exercise];
-        if (!details) return;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'routine-step';
-        btn.setAttribute('aria-current', index === activeItemIndex ? 'true' : 'false');
-        const visual = makeStepVisual(item.exercise, index, 'routine-step-thumb');
-        const body = document.createElement('span');
-        body.className = 'step-body';
-        const title = document.createElement('b');
-        title.textContent = details.name;
-        const meta = document.createElement('small');
-        meta.textContent = itemSummary(item, exercises);
-        body.append(title, meta);
-        btn.append(visual, body);
-        btn.onclick = () => applyItem(active, index);
-        activeSteps.append(btn);
-      });
-      activeSteps.scrollLeft = stepOffset;
-      renderExerciseDetails(active.items[activeItemIndex]);
-      byId('editActiveRoutine').onclick = () => openEditor(active);
-      byId('closeActiveRoutine').onclick = () => {
-        store.setActiveId(null);
-        activeItemIndex = -1;
-        render();
-      };
-    }
-
-    function renderExerciseDetails(item) {
-      activeExerciseDetails.replaceChildren();
-      activeExerciseDetails.hidden = !item?.notes && !item?.plan;
-      if (item?.notes) {
-        const label = document.createElement('b');
-        label.textContent = 'Notas del ejercicio';
+    function buildStepExtra(item) {
+      if (!item?.notes && !item?.plan) return null;
+      const extra = document.createElement('div');
+      extra.className = 'routine-step-extra';
+      if (item.notes) {
         const notes = document.createElement('p');
         notes.className = 'routine-notes';
         notes.textContent = item.notes;
-        activeExerciseDetails.append(label, notes);
+        extra.append(notes);
       }
-      if (item?.plan) {
+      if (item.plan) {
         const details = document.createElement('details');
         const summary = document.createElement('summary');
         const rest = item.plan.restSeconds;
@@ -396,8 +358,65 @@ globalThis.FormaRoutines = (() => {
           list.append(row);
         }
         details.append(summary, list);
-        activeExerciseDetails.append(details);
+        extra.append(details);
       }
+      return extra;
+    }
+
+    function renderActive(routines) {
+      const active = routines.find(r => r.id === store.getActiveId());
+      activePanel.hidden = !active;
+      if (!active) return null;
+      activeName.textContent = active.name;
+      activeSteps.dataset.routine = active.id;
+      activeSteps.replaceChildren();
+      active.items.forEach((item, index) => {
+        const details = exercises[item.exercise];
+        if (!details) return;
+        const isCurrent = index === activeItemIndex;
+        const card = document.createElement('div');
+        card.className = 'routine-step-card';
+        card.setAttribute('aria-current', isCurrent ? 'true' : 'false');
+
+        const row = document.createElement('div');
+        row.className = 'routine-step-row';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'routine-step';
+        btn.setAttribute('aria-current', isCurrent ? 'true' : 'false');
+        const visual = makeStepVisual(item.exercise, index, 'routine-step-thumb');
+        const body = document.createElement('span');
+        body.className = 'step-body';
+        const title = document.createElement('b');
+        title.textContent = details.name;
+        const meta = document.createElement('small');
+        meta.textContent = itemSummary(item, exercises);
+        body.append(title, meta);
+        btn.append(visual, body);
+        btn.onclick = () => applyItem(active, index, false);
+
+        const analyzeBtn = document.createElement('button');
+        analyzeBtn.type = 'button';
+        analyzeBtn.className = 'routine-step-go';
+        analyzeBtn.setAttribute('aria-label', 'Analizar ' + details.name);
+        analyzeBtn.innerHTML = '<svg aria-hidden="true"><use href="#camera"/></svg><span>Analizar</span>';
+        analyzeBtn.onclick = () => applyItem(active, index, true);
+
+        row.append(btn, analyzeBtn);
+        card.append(row);
+
+        const extra = buildStepExtra(item);
+        if (extra) card.append(extra);
+        activeSteps.append(card);
+      });
+      byId('editActiveRoutine').onclick = () => openEditor(active);
+      byId('closeActiveRoutine').onclick = () => {
+        store.setActiveId(null);
+        activeItemIndex = -1;
+        render();
+      };
+      return active;
     }
 
     function render() {
@@ -407,7 +426,6 @@ globalThis.FormaRoutines = (() => {
       countEl.hidden = !routines.length;
       emptyEl.hidden = !!routines.length;
       listEl.hidden = !routines.length;
-      const routineOffset = listEl.scrollLeft;
       listEl.replaceChildren();
 
       for (const routine of routines) {
@@ -439,7 +457,8 @@ globalThis.FormaRoutines = (() => {
             activeItemIndex = -1;
             render();
           } else {
-            applyItem(routine, 0);
+            applyItem(routine, 0, false);
+            activePanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
         };
 
@@ -457,8 +476,8 @@ globalThis.FormaRoutines = (() => {
         listEl.append(card);
       }
 
-      listEl.scrollLeft = routineOffset;
-      renderActive(routines);
+      const active = renderActive(routines);
+      onChange?.({ active, activeIndex: activeItemIndex, count: routines.length });
     }
 
     function renderDraft() {

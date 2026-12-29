@@ -3,14 +3,30 @@
   const { Capture, canRecord, native } = FormaCapture;
   const byId = id => document.getElementById(id);
   const number = value => String(value).replace('.', ',');
-  const sections = ['setup', 'live', 'summary'];
+  const sections = ['setup', 'routinesView', 'profileView', 'live', 'summary'];
+  const tabs = { home: 'setup', routines: 'routinesView', profile: 'profileView' };
+  const navButtons = [...document.querySelectorAll('#bottomNav [data-tab]')];
+  let currentTab = 'home';
   let session;
 
   function show(section) {
     for (const id of sections) byId(id).hidden = id !== section;
     byId('helpButton').hidden = section === 'live';
     byId('cancel').hidden = section !== 'live';
+    byId('bottomNav').hidden = section === 'live';
+    const matchedTab = Object.keys(tabs).find(key => tabs[key] === section) || null;
+    if (matchedTab) currentTab = matchedTab;
+    for (const btn of navButtons) {
+      if (btn.dataset.tab === matchedTab) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    }
     window.scrollTo(0, 0);
+  }
+
+  function switchTab(tab) {
+    if (session) return;
+    if (!byId('summary').hidden) FormaReplay.reset();
+    show(tabs[tab] || 'setup');
   }
 
   function error(message) {
@@ -455,6 +471,30 @@
     FormaSeries.refreshHistory();
     error('');
   }
+  function updateRoutineChrome({ active, activeIndex, count }) {
+    const banner = byId('activeRoutineBanner');
+    const bannerText = byId('activeRoutineBannerText');
+    if (banner && bannerText) {
+      banner.hidden = !active;
+      if (active) {
+        const step = activeIndex >= 0 ? ` · ${activeIndex + 1}/${active.items.length}` : '';
+        bannerText.textContent = active.name + step;
+      }
+    }
+    const stats = byId('profileRoutineStats');
+    if (stats) {
+      stats.textContent = count === 0
+        ? 'Aún no tienes rutinas guardadas en este dispositivo.'
+        : count === 1
+          ? '1 rutina guardada localmente en este dispositivo.'
+          : count + ' rutinas guardadas localmente en este dispositivo.';
+    }
+  }
+
+  for (const btn of navButtons) {
+    btn.onclick = () => switchTab(btn.dataset.tab);
+  }
+  byId('activeRoutineBanner').onclick = () => switchTab('routines');
   document.querySelector('.goals').onchange = () => {
     if (exercises[selected].hold || exercises[selected].observe) guide();
     FormaSeries.refreshHistory();
@@ -478,7 +518,16 @@
   });
   window.addEventListener('pagehide', () => interrupt(session, 'Sesión interrumpida.'));
   selectExercise();
-  routines = FormaRoutines.mount({ picker, onApply: applyRoutineItem, exercises });
+  routines = FormaRoutines.mount({
+    picker,
+    onApply: applyRoutineItem,
+    onAnalyze(item) {
+      applyRoutineItem(item);
+      switchTab('home');
+    },
+    onChange: updateRoutineChrome,
+    exercises,
+  });
   if (native) {
     // Android conserva el contraste de las barras del arranque al cambiar de tema.
     import('./vendor/capacitor.js').then(({ SystemBars, SystemBarsStyle }) => {
