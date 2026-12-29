@@ -1585,24 +1585,29 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .exercise-option {
   width: 100%;
-  min-height: 60px;
-  padding: 10px 8px;
-  gap: 12px;
+  min-height: 68px;
+  padding: 8px 10px;
+  gap: 13px;
   text-align: left;
   justify-content: flex-start;
-  border-radius: 12px;
+  border-radius: 14px;
   outline-offset: -2px;
 }
-.exercise-material {
-  background: var(--inset);
-  color: var(--ink-secondary);
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  padding: 8px;
-  stroke-width: 1.6;
+/* Miniatura 3D minimalista de ejercicio (fondo blanco estudio, figura 3D + músculo en rojo) */
+.exercise-thumb {
+  display: block;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  background-color: #ffffff;
+  background-image: url("assets/exercises-3d.png");
+  background-size: 800% 700%;
+  background-repeat: no-repeat;
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
-.exercise-option span { min-width: 0; overflow-wrap: anywhere }
+.exercise-option span:not(.exercise-thumb) { min-width: 0; overflow-wrap: anywhere }
 .exercise-option b {
   font-size: 15px;
   letter-spacing: -.01em;
@@ -1621,7 +1626,10 @@ html:has(dialog[open]) { overflow: hidden }
   color: var(--accent-ink);
 }
 .exercise-option[aria-current="true"] b { color: var(--accent-ink) }
-.exercise-option[aria-current="true"] .exercise-material { color: var(--on-action); background: var(--action) }
+.exercise-option[aria-current="true"] .exercise-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
 
 #noResults { padding: 28px 8px; text-align: center; overflow: auto }
 #resetFilters {
@@ -1877,13 +1885,29 @@ html:has(dialog[open]) { overflow: hidden }
   scroll-snap-align: start;
   justify-content: flex-start;
   text-align: left;
-  gap: 10px;
-  padding: 10px 13px;
-  border-radius: 13px;
+  gap: 11px;
+  padding: 8px 13px 8px 8px;
+  border-radius: 14px;
   background: var(--surface-subtle);
   border: 1.5px solid var(--border);
-  min-width: 190px;
-  max-width: 260px;
+  min-width: 218px;
+  max-width: 292px;
+}
+.step-visual {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.routine-step-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+}
+.draft-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
 }
 .step-num {
   width: 24px;
@@ -1896,6 +1920,18 @@ html:has(dialog[open]) { overflow: hidden }
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+.step-visual .step-num {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  background: rgba(20, 21, 24, 0.84);
+  color: #ffffff;
+  font-size: 10px;
+  line-height: 1;
 }
 .step-body {
   min-width: 0;
@@ -1924,9 +1960,12 @@ html:has(dialog[open]) { overflow: hidden }
   border-color: var(--action);
   color: var(--on-action);
 }
-.routine-step[aria-current="true"] .step-num {
-  background: color-mix(in srgb, var(--on-action) 16%, transparent);
-  color: var(--on-action);
+.routine-step[aria-current="true"] .routine-step-thumb {
+  border-color: transparent;
+}
+.routine-step[aria-current="true"] .step-visual .step-num {
+  background: #141518;
+  color: #ffffff;
 }
 .routine-step[aria-current="true"] .step-body b { color: var(--on-action) }
 .routine-step[aria-current="true"] .step-body small {
@@ -2047,8 +2086,8 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .draft-item-info {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 11px;
   min-width: 0;
 }
 .draft-item-info > div { min-width: 0 }

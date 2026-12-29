@@ -318,6 +318,24 @@ globalThis.FormaRoutines = (() => {
       render();
     }
 
+    function makeStepVisual(exerciseId, index, thumbClass) {
+      const visual = document.createElement('span');
+      visual.className = 'step-visual';
+      const thumbEl = document.createElement('span');
+      thumbEl.className = 'exercise-thumb ' + thumbClass;
+      thumbEl.setAttribute('aria-hidden', 'true');
+      const thumb = globalThis.FormaSearch?.exerciseThumb?.(exerciseId);
+      if (thumb) {
+        thumbEl.dataset.thumb = thumb.key;
+        thumbEl.style.backgroundPosition = thumb.position;
+      }
+      const num = document.createElement('span');
+      num.className = 'step-num';
+      num.textContent = String(index + 1);
+      visual.append(thumbEl, num);
+      return visual;
+    }
+
     function renderActive(routines) {
       const active = routines.find(r => r.id === store.getActiveId());
       activePanel.hidden = !active;
@@ -333,9 +351,7 @@ globalThis.FormaRoutines = (() => {
         btn.type = 'button';
         btn.className = 'routine-step';
         btn.setAttribute('aria-current', index === activeItemIndex ? 'true' : 'false');
-        const num = document.createElement('span');
-        num.className = 'step-num';
-        num.textContent = String(index + 1);
+        const visual = makeStepVisual(item.exercise, index, 'routine-step-thumb');
         const body = document.createElement('span');
         body.className = 'step-body';
         const title = document.createElement('b');
@@ -343,7 +359,7 @@ globalThis.FormaRoutines = (() => {
         const meta = document.createElement('small');
         meta.textContent = itemSummary(item, exercises);
         body.append(title, meta);
-        btn.append(num, body);
+        btn.append(visual, body);
         btn.onclick = () => applyItem(active, index);
         activeSteps.append(btn);
       });
@@ -467,16 +483,14 @@ globalThis.FormaRoutines = (() => {
         top.className = 'draft-item-head';
         const info = document.createElement('div');
         info.className = 'draft-item-info';
-        const badge = document.createElement('span');
-        badge.className = 'step-num';
-        badge.textContent = String(index + 1);
+        const visual = makeStepVisual(item.exercise, index, 'draft-thumb');
         const textWrap = document.createElement('div');
         const title = document.createElement('b');
         title.textContent = details.name;
         const sub = document.createElement('small');
         sub.textContent = details.group + ' · ' + (details.observe ? 'Medición libre' : details.hold ? 'Isometría' : 'Análisis');
         textWrap.append(title, sub);
-        info.append(badge, textWrap);
+        info.append(visual, textWrap);
 
         const tools = document.createElement('div');
         tools.className = 'draft-item-tools';

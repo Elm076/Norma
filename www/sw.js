@@ -1,9 +1,9 @@
-const cacheName = 'forma-v14';
+const cacheName = 'forma-v15';
 const shell = [
   './index.html', './style.css', './app.js', './capture.js', './hevy.js', './exercises.js', './motion.js',
   './picker.js', './search.js', './performance.js', './series.js', './routines.js', './hevy-routines.js', './video.js', './replay.js',
   './poses.js', './demo.js', './overlay.js', './app.webmanifest', './assets/ejercicios.png',
-  './assets/muscles-3d.png', './assets/icon-192.png', './assets/icon-512.png',
+  './assets/muscles-3d.png', './assets/exercises-3d.png', './assets/icon-192.png', './assets/icon-512.png',
 ];
 
 self.addEventListener('install', event => {

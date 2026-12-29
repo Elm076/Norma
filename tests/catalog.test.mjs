@@ -105,6 +105,38 @@ test('los filtros de Hevy cubren el catálogo y conservan los materiales de cada
   assert.equal(find('running', 'cardio', false, 'none').length, 1);
 });
 
+test('cada ejercicio del catálogo tiene una miniatura 3D válida y coherente con el movimiento', () => {
+  const { thumbKeys, exerciseThumb } = FormaSearch;
+  assert.equal(thumbKeys.length, 56);
+  const used = new Set();
+  for (const [id] of entries) {
+    const thumb = exerciseThumb(id);
+    assert.ok(thumbKeys.includes(thumb.key), id);
+    assert.ok(thumb.col >= 0 && thumb.col < 8, id);
+    assert.ok(thumb.row >= 0 && thumb.row < 7, id);
+    assert.match(thumb.position, /^[\d.]+% [\d.]+%$/);
+    used.add(thumb.key);
+  }
+  assert.ok(used.size >= 48, 'se usan la mayoría de arquetipos 3D: ' + used.size);
+  assert.equal(exerciseThumb('bench').key, 'bench_barbell');
+  assert.equal(exerciseThumb('bench', 'dumbbell').key, 'bench_dumbbell');
+  assert.equal(exerciseThumb('incline').key, 'incline_press');
+  assert.equal(exerciseThumb('squat').key, 'squat');
+  assert.equal(exerciseThumb('romanian').key, 'rdl');
+  assert.equal(exerciseThumb('deadlift').key, 'deadlift');
+  assert.equal(exerciseThumb('pulldown').key, 'pulldown');
+  assert.equal(exerciseThumb('pullup').key, 'pullup');
+  assert.equal(exerciseThumb('curl').key, 'bicep_curl');
+  assert.equal(exerciseThumb('cableCurl').key, 'cable_curl');
+  assert.equal(exerciseThumb('dip').key, 'dip_chest');
+  assert.equal(exerciseThumb('28BB4A95').key, 'dip_triceps');
+  assert.equal(exerciseThumb('thrust').key, 'hip_thrust');
+  assert.equal(exerciseThumb('calf').key, 'calf_raise');
+  assert.equal(exerciseThumb(find('plancha')[0]).key, 'plank');
+  assert.equal(exerciseThumb(find('encogimiento de hombros')[0]).key, 'shrug');
+  assert.equal(exerciseThumb(find('running', 'cardio')[0]).key, 'cardio_run');
+});
+
 test('la medición libre registra extremos por articulación sin contar ni puntuar ciclos', () => {
   for (const [id, exercise] of entries) {
     if (!exercise.observe) continue;

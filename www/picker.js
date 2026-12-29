@@ -191,14 +191,18 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
       buttons.set(id, button);
     }
     const button = buttons.get(id);
-    const icon = material.value || exercise.equipment[0];
+    const thumb = FormaSearch.exerciseThumb(id, material.value);
     const muscle = muscles[group.value || exercise.muscle];
     const gear = material.value ? equipment[material.value] : exercise.equipment.map(key => equipment[key]).join(' / ');
     const mode = exercise.observe ? 'Medición libre' : exercise.hold ? 'Isometría' : 'Análisis';
     const caption = [muscle, gear, mode].join(' · ');
+    const thumbEl = button.querySelector('.exercise-thumb');
+    if (thumbEl.dataset.thumb !== thumb.key) {
+      thumbEl.dataset.thumb = thumb.key;
+      thumbEl.style.backgroundPosition = thumb.position;
+    }
     const subtitle = button.querySelector('small');
     if (subtitle.textContent !== caption) {
-      button.querySelector('use').setAttribute('href', '#material-' + icon);
       subtitle.textContent = caption;
     }
     button.setAttribute('aria-current', id === currentId ? 'true' : 'false');
