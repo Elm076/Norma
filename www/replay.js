@@ -1,12 +1,72 @@
 globalThis.FormaReplay = (() => {
   const el = id => document.getElementById(id);
   const player = el('replay');
+  const viewer = el('viewer');
+  const toggle = el('togglePlay');
+  const seek = el('seek');
+  const rates = el('rates').querySelectorAll('button');
+  const expand = el('expandReplay');
   const save = el('saveVideo');
   const retry = el('retryVideo');
   const download = el('download');
   const note = el('videoNote');
   let current;
   let plugins;
+
+  // Los controles quedan fuera de la imagen para no tapar las métricas.
+  function syncPlay() {
+    toggle.setAttribute('aria-label', player.paused ? 'Reproducir' : 'Pausar');
+    toggle.querySelector('use').setAttribute('href', player.paused ? '#play' : '#pause');
+  }
+
+  function syncPosition() {
+    if (!current?.url) return;
+    const time = player.currentTime;
+    // Algunos contenedores WebM no declaran la duración al abrir el archivo.
+    seek.max = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : current.seconds;
+    seek.value = time;
+    seek.setAttribute('aria-valuetext', FormaVideo.stamp(time * 1000));
+    const active = current.markers.findLast(button => Number(button.dataset.time) <= time);
+    if (active !== current.active) {
+      current.active?.removeAttribute('aria-current');
+      active?.setAttribute('aria-current', 'true');
+      current.active = active;
+    }
+  }
+
+  function syncRate() {
+    for (const button of rates) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.rate) === player.playbackRate));
+    }
+  }
+
+  function play() {
+    player.play().catch(error => {
+      if (error.name !== 'AbortError') note.textContent = 'No se pudo reproducir el vídeo. Puedes guardarlo para verlo en otro reproductor.';
+    });
+  }
+
+  toggle.onclick = player.onclick = () => player.paused ? play() : player.pause();
+  player.onplay = player.onpause = syncPlay;
+  player.ontimeupdate = player.onseeked = player.ondurationchange = syncPosition;
+  seek.oninput = () => { player.currentTime = seek.valueAsNumber; };
+  for (const button of rates) button.onclick = () => { player.playbackRate = Number(button.dataset.rate); };
+  player.onratechange = syncRate;
+
+  const fullViewer = document.fullscreenEnabled && viewer.requestFullscreen;
+  expand.hidden = !fullViewer && !player.webkitEnterFullscreen;
+  expand.onclick = async () => {
+    try {
+      if (document.fullscreenElement === viewer) await document.exitFullscreen();
+      else if (fullViewer) await viewer.requestFullscreen();
+      else player.webkitEnterFullscreen();
+    } catch {
+      note.textContent = 'Pantalla completa no disponible en este dispositivo.';
+    }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    expand.setAttribute('aria-label', document.fullscreenElement === viewer ? 'Salir de pantalla completa' : 'Pantalla completa');
+  });
 
   function base64(blob) {
     return new Promise((resolve, reject) => {
@@ -80,6 +140,7 @@ globalThis.FormaReplay = (() => {
     el('videoPeaks').hidden = !timeline?.peaks.length;
     for (const peak of timeline?.peaks ?? []) {
       const button = document.createElement('button');
+      button.dataset.time = peak.time / 1000;
       const best = peak === timeline.maximum;
       if (best) button.className = 'best';
       button.textContent = 'Rep. ' + peak.rep + ' · ' + FormaVideo.stamp(peak.time);
@@ -87,20 +148,27 @@ globalThis.FormaReplay = (() => {
       value.textContent = peak.acceleration.toFixed(2).replace('.', ',') + ' m/s²';
       if (best) value.textContent += ' · Máx.';
       button.append(value);
+      const details = document.createElement('small');
+      details.textContent = peak.speed.toFixed(2).replace('.', ',') + ' m/s';
+      if (Number.isFinite(peak.force)) details.textContent += ' · ' + Math.round(peak.force) + ' N';
+      button.append(details);
       button.onclick = () => {
+        viewer.scrollIntoView({ block: 'nearest' });
         player.currentTime = Math.max(0, peak.time / 1000 - 0.4);
-        player.play().catch(() => {});
+        play();
       };
       list.append(button);
     }
+    return Array.from(list.children);
   }
 
   function ready(item, video, timeline) {
     const url = URL.createObjectURL(video);
     item.url = url;
     player.src = url;
-    player.hidden = false;
-    showPeaks(timeline);
+    viewer.hidden = player.hidden = false;
+    item.markers = showPeaks(timeline);
+    syncPosition();
     const name = 'forma-' + Date.now() + (video.type.includes('mp4') ? '.mp4' : '.webm');
     if (FormaCapture.native) {
       save.hidden = save.disabled = false;
@@ -111,7 +179,7 @@ globalThis.FormaReplay = (() => {
       download.download = name;
       download.hidden = false;
     }
-    const tips = timeline?.peaks.length ? 'Pulsa un pico para verlo en el vídeo.' :
+    const tips = timeline?.peaks.length ? 'Cada tarjeta muestra los valores en el instante del pico. Púlsala para revisar el movimiento.' :
       timeline ? 'Sin picos concéntricos válidos en esta serie.' : '';
     note.textContent = [item.message, tips, 'Guarda el vídeo antes de iniciar otra serie.'].filter(Boolean).join(' ');
   }
@@ -145,7 +213,7 @@ globalThis.FormaReplay = (() => {
   }
 
   function show(clip, timeline, duration, message) {
-    const item = { message };
+    const item = { message, seconds: duration / 1000 };
     current = item;
     el('videoPanel').hidden = !clip;
     if (!clip) {
@@ -169,7 +237,11 @@ globalThis.FormaReplay = (() => {
     }
     download.removeAttribute('href');
     save.onclick = retry.onclick = null;
-    player.hidden = save.hidden = retry.hidden = download.hidden = true;
+    viewer.hidden = player.hidden = save.hidden = retry.hidden = download.hidden = true;
+    seek.value = 0;
+    player.playbackRate = 1;
+    syncPlay();
+    syncRate();
     el('renderStatus').hidden = el('renderCanvas').hidden = true;
     showPeaks(null);
   }

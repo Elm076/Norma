@@ -19,21 +19,36 @@ globalThis.FormaVideo = (() => {
       this.parts.push({ rep, phase, start: start - this.origin, end: end - this.origin, values });
       if (phase !== 'concentric' || !values.length) return;
       const best = values.reduce((a, b) => b.acceleration > a.acceleration ? b : a);
-      const peak = { rep, time: best.time, acceleration: best.acceleration };
+      const peak = { rep, ...best };
       this.peaks.push(peak);
       if (!this.maximum || peak.acceleration > this.maximum.acceleration) this.maximum = peak;
     }
 
-    at(time) {
+    at(time, cadence = 0) {
       const part = this.parts.find(p => time >= p.start && time <= p.end);
-      const peak = this.peaks.findLast(p => p.time <= time && time - p.time < 900);
+      // La marca sigue visible hasta el siguiente pico, también al retroceder.
+      const peak = this.peaks.findLast(p => p.time <= time);
       const data = { peak, maximum: !!peak && peak === this.maximum };
       if (!part) return data;
       const { phase, rep, values } = part;
       Object.assign(data, { phase, rep });
       // Interpolación dentro del intervalo validado de una sola fase.
-      const i = values.findIndex(p => p.time >= time);
+      let i = values.findIndex(p => p.time >= time);
       if (i < 0 || time < values[0].time) return data;
+      // Solo para dibujar. El pico y la primera muestra de cada tramo se
+      // muestran de inmediato, sin arrastrar lecturas de otra fase o de un hueco.
+      if (cadence) {
+        let origin = Math.max(values[0].time, peak?.time ?? 0);
+        for (let j = i; j > 0 && values[j].time > origin; j--) {
+          if (values[j].time - values[j - 1].time > 210) {
+            if (time < values[j].time) return data;
+            origin = values[j].time;
+            break;
+          }
+        }
+        time = origin + Math.floor((time - origin) / cadence) * cadence;
+        while (i > 0 && values[i - 1].time >= time) i--;
+      }
       const b = values[i], a = time === b.time ? b : values[i - 1];
       const dt = b.time - a.time;
       if (dt > 210) return data;
@@ -53,9 +68,9 @@ globalThis.FormaVideo = (() => {
     const scale = Math.min(1, 1280 / Math.max(width, height));
     const w = Math.round(width * scale / 2) * 2;
     const h = Math.round(height * scale / 2) * 2;
-    const unit = w / (w > h ? 850 : 700);
-    const top = header ? Math.round(32 * unit) * 2 : 0;
-    const bottom = footer ? Math.round(52 * unit) * 2 : 0;
+    const unit = w / (w > h ? 800 : 700);
+    const top = header ? Math.round(37 * unit) * 2 : 0;
+    const bottom = footer ? Math.round(112 * unit) * 2 : 0;
     canvas.width = w;
     canvas.height = h + top + bottom;
     return { ctx: canvas.getContext('2d', { alpha: false }), width: w, height: h, top, bottom, unit };
@@ -128,47 +143,95 @@ globalThis.FormaVideo = (() => {
     return { draw, stop: record(canvas, onError) };
   }
 
+  const lime = '#c1f75d', blue = '#73e6f4', white = '#f5fbf7', muted = '#b3c5bf', ink = '#0c1715';
+  const face = '-apple-system, system-ui, sans-serif';
+
   function hud({ ctx, width, height, unit, top, bottom }, time, data) {
     const w = width / unit;
-    const dark = '#0d1b16', lime = '#c1f75d', white = '#f7fbf9', blue = '#63e8f4';
-    const peak = data.peak;
+    const { peak, maximum } = data;
+    const accent = maximum ? lime : blue;
+    const text = (value, x, y, size, color, weight = 600, align = 'left') => {
+      ctx.font = weight + ' ' + size + 'px ' + face;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.fillText(value, x, y);
+    };
+    const pill = (x, y, width, height, radius, color) => {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, width, height, radius);
+      else ctx.rect(x, y, width, height);
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+    const icon = (path, x, y, color) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.strokeStyle = color;
+      ctx.stroke(new Path2D(path));
+      ctx.restore();
+    };
+
+    // La cabecera mantiene la fase y el reloj visibles durante toda la toma.
     ctx.save();
-    ctx.fillStyle = peak ? (data.maximum ? lime : blue) : dark;
+    ctx.fillStyle = ink;
     ctx.fillRect(0, 0, width, top);
     ctx.scale(unit, unit);
-    function text(value, x, y, size, color, weight = 700) {
-      ctx.fillStyle = color;
-      ctx.font = weight + ' ' + size + 'px -apple-system, system-ui, sans-serif';
-      ctx.fillText(value, x, y);
+    ctx.save();
+    ctx.translate(24, 21);
+    ctx.scale(0.9, 0.9);
+    ctx.fillStyle = lime;
+    ctx.fill(new Path2D('M12 2h28l-4 8H8Zm-5 12h25l-4 8H14L8 34H0Z'));
+    ctx.restore();
+    text('FORMA', 66, 47, 28, white, 'italic 850');
+    const phase = data.phase === 'concentric' ? 'Concéntrica' : 'Excéntrica';
+    const title = data.rep ? 'Rep. ' + data.rep + '   ·   ' + phase : data.mode || '';
+    text(title, w / 2 + 16, 46, 26, white, 600, 'center');
+    icon('M12 3a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 8v5l4 2', w - 120, 24, muted);
+    const seconds = Math.floor(time / 1000);
+    text(Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'), w - 24, 46, 26, muted, 600, 'right');
+    if (!bottom) {
+      ctx.restore();
+      return;
     }
-    if (peak) {
-      const label = data.maximum ? 'ACEL. MÁX. DE LA SERIE' : 'PICO DE ACELERACIÓN';
-      text(label, 22, 41, 23, dark, 800);
-      ctx.textAlign = 'right';
-      text('R' + peak.rep + '  ·  ' + format(peak.acceleration) + ' m/s²  ·  ' + stamp(peak.time), w - 22, 41, 24, dark);
-    } else {
-      text('FORMA', 22, 42, 26, lime, 850);
-      const phase = data.phase === 'concentric' ? 'Concéntrica' : 'Excéntrica';
-      const label = data.rep ? 'Rep. ' + data.rep + '  ·  ' + phase : data.mode || '';
-      text(label, 158, 42, 25, white);
-      ctx.textAlign = 'right';
-      text(stamp(time), w - 22, 42, 25, white);
-    }
-    if (bottom) {
-      ctx.translate(0, (top + height) / unit);
-      ctx.fillStyle = dark;
-      ctx.fillRect(0, 0, w, bottom / unit);
-      ctx.fillStyle = '#365445';
-      ctx.fillRect(w / 2 - 1, 16, 2, 72);
-      ctx.textAlign = 'center';
-      for (const [x, label, value, units, digits, color] of [
-        [w / 4, 'VELOCIDAD', data.speed, 'm/s', 2, blue],
-        [3 * w / 4, 'FUERZA ESTIMADA', data.force, 'N', 0, lime],
-      ]) {
-        text(label, x, 32, 21, white);
-        text((Number.isFinite(value) ? format(value, digits) : '—') + ' ' + units, x, 84, 44, color);
+
+    ctx.translate(0, (top + height) / unit);
+    ctx.fillStyle = ink;
+    ctx.fillRect(0, 0, w, bottom / unit);
+    ctx.fillStyle = '#32413e';
+    ctx.fillRect(w / 2 - 1, 23, 2, 80);
+    // El valor de respaldo es el de la muestra del pico, siempre identificado
+    // por repetición. No se convierte en una medición de la fase actual.
+    function metric(x, label, key, units, digits, color, path) {
+      const live = Number.isFinite(data[key]);
+      const value = live ? data[key] : peak?.[key];
+      icon(path, x, 19, color);
+      text(label, x + 36, 41, 24, muted);
+      if (!live && Number.isFinite(value)) {
+        const tag = 'Pico R' + peak.rep;
+        const right = x + w / 2 - 54;
+        pill(right - 109, 13, 109, 37, 18, '#253b35');
+        text(tag, right - 54, 39, 20, white, 650, 'center');
       }
+      const number = Number.isFinite(value) ? format(value, digits) : '—';
+      text(number, x, 100, 54, white, 720);
+      text(units, x + ctx.measureText(number).width + 10, 99, 28, color);
     }
+    metric(28, 'Velocidad', 'speed', 'm/s', 2, blue, 'M3 21a12 12 0 1 1 21 0M13 16l7-7M13 16h.1');
+    metric(w / 2 + 28, 'Fuerza est.', 'force', 'N', 0, lime, 'M2 10v7m4-11v15m15-15v15m4-11v7M6 13.5h15');
+
+    const y = bottom / unit - 103;
+    pill(16, y, w - 32, 87, 20, !peak ? '#182622' : maximum ? '#233821' : '#173236');
+    const color = peak ? accent : muted;
+    icon('M0 13h7l5-11 7 23 5-12h8', 36, y + 30, color);
+    const label = maximum ? 'Acel. máx. de la serie' : 'Pico de aceleración';
+    text(label, 84, y + (peak ? 36 : 52), 26, color, 700);
+    if (peak) {
+      text('Rep. ' + peak.rep + '   ·   ' + stamp(peak.time), 84, y + 67, 23, white);
+    }
+    text(peak ? format(peak.acceleration) : '—', w - 131, y + 60, 49, color, 720, 'right');
+    text('m/s²', w - 119, y + 59, 27, color);
     ctx.restore();
   }
 
@@ -193,7 +256,7 @@ globalThis.FormaVideo = (() => {
         };
         function paint(ms) {
           view.ctx.drawImage(source, 0, view.top, view.width, view.height);
-          hud(view, ms, timeline.at(ms));
+          hud(view, ms, timeline.at(ms, 250));
           progress(Math.min(99, Math.floor(100 * ms / duration)));
         }
         function next() {

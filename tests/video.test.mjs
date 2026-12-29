@@ -34,10 +34,12 @@ test('el vídeo representa las muestras de cada fase y los mismos picos que el r
       const rep = reps[peak.rep - 1];
       assert.equal(peak.acceleration, rep.performance.concentric.acceleration.max);
       assert.ok(peak.time > (peak.rep - 1) * 4200 && peak.time < peak.rep * 4200);
-      assert.equal(timeline.at(peak.time - 1).peak, undefined);
+      assert.equal(timeline.at(peak.time - 1).peak, timeline.peaks[peak.rep - 2]);
       assert.equal(timeline.at(peak.time).peak, peak);
       assert.equal(timeline.at(peak.time).maximum, peak === timeline.maximum);
-      assert.equal(timeline.at(peak.time + 900).peak, undefined);
+      assert.equal(timeline.at(peak.time + 900).peak, peak);
+      assert.equal(timeline.at(peak.time).speed, peak.speed);
+      assert.equal(timeline.at(peak.time).force, peak.force);
     }
     for (const { phase, rep, values } of timeline.parts) {
       const metric = reps[rep - 1].performance[phase];
@@ -72,6 +74,41 @@ test('la falta de escala, una isometría o la medición libre no generan fuerza 
   assert.equal(timeline.peaks.length, 3);
   assert.ok(timeline.at(timeline.maximum.time).speed > 0);
   assert.equal(timeline.at(timeline.maximum.time).force, undefined);
+  assert.equal(timeline.maximum.force, undefined);
+});
+
+test('el pico queda hasta el siguiente o el final, también al buscar hacia atrás', () => {
+  const { timeline } = record('bench', 20);
+  const [first, second, last] = timeline.peaks;
+  assert.equal(timeline.at(FormaDemo.duration, 250).peak, last);
+  assert.equal(timeline.at(second.time, 250).peak, second);
+  assert.equal(timeline.at(second.time - 1, 250).peak, first);
+  const down = timeline.parts.find(p => p.rep === 2 && p.phase === 'eccentric');
+  const reading = timeline.at(down.values[0].time, 250);
+  assert.equal(reading.peak, first);
+  assert.equal(reading.speed, down.values[0].speed);
+  assert.equal(reading.force, undefined);
+  assert.equal(timeline.at(first.time - 1, 250).peak, undefined);
+});
+
+test('la lectura se estabiliza cada 250 ms y respeta el instante exacto del pico y las discontinuidades', () => {
+  const t = new Timeline(0);
+  t.add(1, { phase: 'concentric', start: 100, end: 1000, samples: [
+    { time: 125, speed: 0.1, force: 110, acceleration: 1 },
+    { time: 225, speed: 0.2, force: 130, acceleration: 3 },
+    { time: 375, speed: 0.5, force: 120, acceleration: 2 },
+    { time: 475, speed: 0.6, force: 100, acceleration: 0 },
+    { time: 700, speed: 0.8, force: 90, acceleration: 1 },
+  ] });
+  assert.equal(t.at(224, 250).speed, 0.1);
+  assert.equal(t.at(225, 250).speed, 0.2);
+  assert.equal(t.at(375).speed, 0.5);
+  assert.equal(t.at(474, 250).force, 130);
+  assert.equal(t.at(475, 250).force, 100);
+  assert.equal(t.at(600, 250).speed, undefined);
+  assert.equal(t.at(700, 250).speed, 0.8);
+  assert.equal(t.at(701, 250).force, undefined);
+  assert.equal(t.at(701, 250).peak.force, 130);
 });
 
 test('la interpolación queda limitada al tramo observado y respeta los huecos', () => {

@@ -169,7 +169,7 @@
       byId('count').textContent = rep.number;
       byId('lastRep').hidden = false;
       byId('lastRep').textContent = 'Rep. ' + rep.number + ' · ' + FormaSeries.repText(rep, true);
-      s.resultUntil = time + 1600;
+      s.resultUntil = time + 4000;
       setHint('Rep. ' + rep.number + ' · ' + variantLabel(s, rep),
         rep.notes[0] || 'Coincide con tu objetivo.', !!rep.notes.length);
     } else if (!sample || moving || time > s.resultUntil) {

@@ -38,6 +38,8 @@
     <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.8a1 1 0 0 1 1.5-.9l12 7.2a1 1 0 0 1 0 1.8l-12 7.2a1 1 0 0 1-1.5-.9Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+    <symbol id="fullscreen" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
     <symbol id="switch" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 0-15-6L3 8m0-5v5h5m-5 5a9 9 0 0 0 15 6l3-3m-5 0h5v5"/></symbol>
     <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="tempo" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M10 2h4M12 5V2m6 5 2-2m-8 8V8"/></symbol>
@@ -193,7 +195,18 @@
               <progress id="renderProgress" aria-labelledby="renderLabel" max="100" value="0"></progress>
             </div>
             <canvas id="renderCanvas" hidden aria-label="Composición del vídeo anotado"></canvas>
-            <video id="replay" controls muted playsinline hidden></video>
+            <div id="viewer" hidden>
+              <video id="replay" muted playsinline aria-label="Vídeo anotado de la serie" hidden></video>
+              <div id="playback">
+                <button id="togglePlay" aria-label="Reproducir"><svg aria-hidden="true"><use href="#play"/></svg></button>
+                <input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Posición del vídeo">
+                <div id="rates" role="group" aria-label="Velocidad de reproducción">
+                  <button data-rate="0.5" aria-pressed="false" aria-label="Media velocidad">0,5×</button>
+                  <button data-rate="1" aria-pressed="true" aria-label="Velocidad normal">1×</button>
+                </div>
+                <button id="expandReplay" aria-label="Pantalla completa"><svg aria-hidden="true"><use href="#fullscreen"/></svg></button>
+              </div>
+            </div>
             <div id="videoPeaks" hidden>
               <h3>Picos de aceleración</h3>
               <div id="peakList"></div>
