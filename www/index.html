@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#101713" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f6f7f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#090b0f" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Forma · Análisis de técnica</title>
   <link rel="manifest" href="app.webmanifest">
@@ -64,14 +64,25 @@
   </svg>
 
   <header>
-    <div class="brand"><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M12 2h28l-4 8H8Zm-5 12h25l-4 8H14L8 34H0Z"/></svg>FORMA</div>
-    <button id="helpButton" class="help"><svg><use href="#help"/></svg>Cómo funciona</button>
-    <button id="cancel" class="round" aria-label="Cancelar vista previa" hidden><svg><use href="#close"/></svg></button>
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 36"><path d="M12 2h28l-4 8H8Zm-5 12h25l-4 8H14L8 34H0Z"/></svg>
+        </span>
+        <span class="brand-word">FORMA</span>
+      </div>
+      <button id="helpButton" class="help"><svg><use href="#help"/></svg>Cómo funciona</button>
+      <button id="cancel" class="round" aria-label="Cancelar vista previa" hidden><svg><use href="#close"/></svg></button>
+    </div>
   </header>
 
   <main>
     <section id="setup" class="split">
-      <h1>Analiza tu técnica</h1>
+      <div class="page-head">
+        <h1>Analiza tu técnica</h1>
+        <p class="page-sub">Selecciona ejercicio, intención y carga antes de grabar.</p>
+      </div>
+
       <button class="hero" id="guide" aria-label="Ver guía de colocación de la cámara">
         <span class="photo">
           <img src="assets/ejercicios.png" alt="">
@@ -82,79 +93,99 @@
               <path class="arc" d="M221 345Q260 350 264 391"/>
               <circle cx="228" cy="266" r="9"/><circle cx="217" cy="392" r="9"/><circle cx="347" cy="390" r="9"/>
               <circle cx="544" cy="390" r="9"/><circle cx="672" cy="392" r="9"/><circle cx="660" cy="266" r="9"/>
-              <g transform="translate(263 307)"><rect width="72" height="42" rx="12"/><text x="36" y="30">84°</text></g>
+              <g transform="translate(263 307)"><rect width="74" height="42" rx="12"/><text x="37" y="29">84°</text></g>
             </g>
             <g id="squatPose" style="display:none">
               <path d="M484 313 358 505 497 507 405 712 475 748"/>
               <path class="arc" d="M451 506Q451 534 477 550"/>
               <circle cx="484" cy="313" r="9"/><circle cx="358" cy="505" r="9"/><circle cx="497" cy="507" r="9"/>
               <circle cx="405" cy="712" r="9"/><circle cx="475" cy="748" r="9"/>
-              <g transform="translate(352 535)"><rect width="72" height="42" rx="12"/><text x="36" y="30">67°</text></g>
+              <g transform="translate(352 535)"><rect width="74" height="42" rx="12"/><text x="37" y="29">67°</text></g>
             </g>
           </svg>
         </span>
         <canvas id="guidePose" width="720" height="720" aria-hidden="true" hidden></canvas>
         <span class="tag"><svg><use href="#focus"/></svg><span id="guideTag">Referencia</span></span>
         <span id="guideMeasure" hidden><small id="guideJoint"></small><strong id="guideRange"></strong></span>
-        <span class="caption"><span><small>Coloca la cámara</small><strong id="view">Desde los pies del banco</strong></span>
+        <span class="caption">
+          <span><small>Encuadre recomendado</small><strong id="view">Desde los pies del banco</strong></span>
           <span class="expand"><svg><use href="#arrow"/></svg></span>
         </span>
       </button>
+
       <div class="config">
-        <label id="exerciseLabel" for="exercise">Buscar ejercicio</label>
-        <button id="exercise" class="select" value="bench" aria-haspopup="dialog" aria-controls="exercisePicker" aria-labelledby="exerciseLabel exerciseName">
-          <svg><use href="#search"/></svg>
-          <span id="exerciseName"></span>
-          <svg><use href="#chevron"/></svg>
-        </button>
-        <fieldset>
-          <legend id="goalTitle">Objetivo muscular</legend>
-          <div class="goals">
-            <label>
-              <input name="goal" value="0" type="radio" checked>
-              <svg class="anatomy"><use id="muscle0" href="#chest"/></svg>
-              <span><b id="goal0">Pectoral</b><small id="variant0">Agarre medio</small></span>
-              <span class="check"><svg><use href="#tick"/></svg></span>
-            </label>
-            <label>
-              <input name="goal" value="1" type="radio">
-              <svg class="anatomy"><use id="muscle1" href="#triceps"/></svg>
-              <span><b id="goal1">Tríceps</b><small id="variant1">Agarre cerrado</small></span>
-              <span class="check"><svg><use href="#tick"/></svg></span>
-            </label>
+        <div class="card exercise-card">
+          <div class="card-head">
+            <label id="exerciseLabel" for="exercise">Ejercicio</label>
           </div>
-        </fieldset>
-        <div class="weight-row">
-          <label for="kg"><span id="weightLabel">Peso total</span> <small id="weightHint">Carga externa</small></label>
-          <div class="stepper">
-            <button id="less" aria-label="Quitar 2,5 kg">−</button>
-            <input id="kg" type="text" inputmode="decimal" maxlength="6" placeholder="0" aria-label="Peso total en kilos" value="20">
-            <span>kg</span>
-            <button id="more" aria-label="Añadir 2,5 kg">+</button>
+          <button id="exercise" class="select" value="bench" aria-haspopup="dialog" aria-controls="exercisePicker" aria-labelledby="exerciseLabel exerciseName">
+            <span class="select-icon" aria-hidden="true"><svg><use href="#search"/></svg></span>
+            <span id="exerciseName"></span>
+            <svg class="select-chevron" aria-hidden="true"><use href="#chevron"/></svg>
+          </button>
+          <button id="openHistory" hidden></button>
+        </div>
+
+        <div class="card goal-card">
+          <fieldset>
+            <legend id="goalTitle">Objetivo muscular</legend>
+            <div class="goals">
+              <label>
+                <input name="goal" value="0" type="radio" checked>
+                <svg class="anatomy"><use id="muscle0" href="#chest"/></svg>
+                <span><b id="goal0">Pectoral</b><small id="variant0">Agarre medio</small></span>
+                <span class="check"><svg><use href="#tick"/></svg></span>
+              </label>
+              <label>
+                <input name="goal" value="1" type="radio">
+                <svg class="anatomy"><use id="muscle1" href="#triceps"/></svg>
+                <span><b id="goal1">Tríceps</b><small id="variant1">Agarre cerrado</small></span>
+                <span class="check"><svg><use href="#tick"/></svg></span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="card load-card">
+          <div class="weight-row">
+            <label for="kg"><span id="weightLabel">Peso total</span> <small id="weightHint">Carga externa</small></label>
+            <div class="stepper">
+              <button id="less" aria-label="Quitar 2,5 kg">−</button>
+              <input id="kg" type="text" inputmode="decimal" maxlength="6" placeholder="0" aria-label="Peso total en kilos" value="20">
+              <span>kg</span>
+              <button id="more" aria-label="Añadir 2,5 kg">+</button>
+            </div>
+          </div>
+          <div class="extra-load" id="bodyRow" hidden>
+            <label for="bodyKg">Peso corporal <small>Para estimar la carga total</small></label>
+            <span><input id="bodyKg" inputmode="decimal" maxlength="6" placeholder="Opcional" autocomplete="off"> kg</span>
+          </div>
+          <div class="extra-load" id="pulleyRow" hidden>
+            <label for="pulleyRatio">Relación de polea</label>
+            <select id="pulleyRatio">
+              <option value="0">Desconocida</option>
+              <option value="1">1:1 · Directa</option>
+              <option value="0.5">2:1 · Mitad</option>
+            </select>
           </div>
         </div>
-        <div class="extra-load" id="bodyRow" hidden>
-          <label for="bodyKg">Peso corporal <small>Para estimar la carga total</small></label>
-          <span><input id="bodyKg" inputmode="decimal" maxlength="6" placeholder="Opcional" autocomplete="off"> kg</span>
-        </div>
-        <div class="extra-load" id="pulleyRow" hidden>
-          <label for="pulleyRatio">Relación de polea</label>
-          <select id="pulleyRatio">
-            <option value="0">Desconocida</option>
-            <option value="1">1:1 · Directa</option>
-            <option value="0.5">2:1 · Mitad</option>
-          </select>
-        </div>
-        <button id="openHistory" hidden></button>
+
         <p id="error" role="alert" hidden></p>
-        <button id="start" class="primary"><svg><use href="#camera"/></svg>Activar cámara</button>
-        <button id="demo" class="secondary"><svg><use href="#play"/></svg><span id="demoLabel">Probar demo</span></button>
-        <p class="privacy"><svg><use href="#lock"/></svg>El vídeo se procesa en tu dispositivo</p>
+
+        <div class="actions">
+          <button id="start" class="primary"><svg><use href="#camera"/></svg>Activar cámara</button>
+          <button id="demo" class="secondary"><svg><use href="#play"/></svg><span id="demoLabel">Probar demo</span></button>
+          <p class="privacy"><svg><use href="#lock"/></svg>El vídeo se procesa en tu dispositivo</p>
+        </div>
       </div>
     </section>
 
     <section id="live" class="split" hidden>
-      <h1 id="liveTitle"></h1>
+      <div class="live-head">
+        <h1 id="liveTitle"></h1>
+        <p id="sessionInfo"></p>
+      </div>
+
       <div id="monitor">
         <video id="cameraView" muted playsinline autoplay></video>
         <canvas id="skeleton"></canvas>
@@ -162,8 +193,8 @@
         <span id="loading" hidden>Preparando cámara y modelo…</span>
         <button class="round" id="flip" aria-label="Cambiar cámara" hidden><svg><use href="#switch"/></svg></button>
       </div>
-      <div class="config">
-        <p id="sessionInfo"></p>
+
+      <div class="config live-config">
         <div class="counters">
           <div><small id="countName">Repeticiones</small><strong id="count">0</strong></div>
           <div><small id="angleName">Codo</small><strong id="angle">—</strong></div>
@@ -173,23 +204,30 @@
           <b id="phase"></b><span id="hint"></span>
         </div>
         <div id="lastRep" hidden></div>
-        <div id="loadPanel">
+        <div id="loadPanel" class="card">
           <div class="load-label">Momento de la carga <small>Estimado por lado</small></div>
           <div class="load-line"><span id="joint0"></span><meter id="meter0" min="0" max="1"></meter><b id="moment0"></b></div>
           <div class="load-line"><span id="joint1"></span><meter id="meter1" min="0" max="1"></meter><b id="moment1"></b></div>
         </div>
-        <button id="record" class="primary" hidden><span class="record-dot"></span><span id="recordLabel">Grabar serie</span></button>
-        <button id="stop" class="primary dark" hidden><span class="stop-icon"></span>Finalizar serie</button>
-        <p class="privacy" id="liveNote"></p>
+        <div class="live-actions">
+          <button id="record" class="primary" hidden><span class="record-dot"></span><span id="recordLabel">Grabar serie</span></button>
+          <button id="stop" class="primary dark" hidden><span class="stop-icon"></span>Finalizar serie</button>
+          <p class="privacy" id="liveNote"></p>
+        </div>
       </div>
     </section>
+
     <section id="summary" hidden>
-      <h1 id="summaryTitle">Resumen de la serie</h1>
-      <p id="summaryInfo"></p>
+      <div class="summary-head">
+        <h1 id="summaryTitle">Resumen de la serie</h1>
+        <p id="summaryInfo"></p>
+      </div>
+
       <div class="results">
-        <div>
+        <div class="results-main">
           <div class="score"><strong id="score"></strong><p id="verdict"></p></div>
-          <section id="videoPanel" aria-label="Vídeo de la serie" hidden>
+
+          <section id="videoPanel" class="card video-card" aria-label="Vídeo de la serie" hidden>
             <div id="renderStatus" hidden>
               <span id="renderLabel">Preparando vídeo…</span>
               <progress id="renderProgress" aria-labelledby="renderLabel" max="100" value="0"></progress>
@@ -215,7 +253,9 @@
             <button id="saveVideo" class="secondary" hidden>Guardar vídeo anotado</button>
             <button id="retryVideo" class="secondary" hidden>Reintentar vídeo</button>
           </section>
+
           <p id="videoNote" role="status"></p>
+
           <section id="performance" aria-labelledby="performanceTitle" hidden>
             <h2 id="performanceTitle">Rendimiento</h2>
             <div class="panel">
@@ -274,7 +314,8 @@
             </div>
           </section>
         </div>
-        <div>
+
+        <div class="results-side">
           <h2 id="repHeading">Por repetición</h2>
           <div id="repList"></div>
           <button class="primary" id="again">Nueva serie</button>
@@ -282,6 +323,7 @@
       </div>
     </section>
   </main>
+
   <dialog id="history" aria-labelledby="historyTitle">
     <div class="dialog-heading">
       <h2 id="historyTitle">Series guardadas</h2>
@@ -292,7 +334,7 @@
       <figcaption>Evolución del 1RM estimado</figcaption>
       <strong id="trendRange"></strong>
       <svg viewBox="0 0 300 72" aria-hidden="true">
-        <path d="M5 10H295 M5 36H295 M5 62H295" stroke="var(--border)" stroke-dasharray="3 5"/>
+        <path d="M5 10H295 M5 36H295 M5 62H295" stroke="var(--border-strong)" stroke-dasharray="3 5"/>
         <polyline id="trendLine" stroke-width="2.5"></polyline>
         <g id="trendDots"></g>
       </svg>
@@ -300,6 +342,7 @@
     </figure>
     <div id="historyList"></div>
   </dialog>
+
   <dialog id="exercisePicker" aria-labelledby="pickerTitle">
     <div class="dialog-heading">
       <h2 id="pickerTitle">Elegir ejercicio</h2>
@@ -326,9 +369,11 @@
       <button id="resetFilters">Borrar búsqueda y filtros</button>
     </div>
   </dialog>
+
   <template id="exerciseOption">
     <button class="exercise-option"><span><b></b><small></small></span><svg aria-hidden="true"><use href="#tick"/></svg></button>
   </template>
+
   <dialog id="instructions">
     <div class="dialog-heading">
       <h2>Cómo funciona</h2>

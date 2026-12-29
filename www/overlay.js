@@ -134,21 +134,21 @@ globalThis.FormaOverlay = (() => {
       const segments = this.edges.filter(([i, j]) => positions[i] && positions[j]);
       if (this.demo) {
         for (let i = 0; i <= 720; i += 60) {
-          line({ x: i, y: 0 }, { x: i, y: 720 }, '#1c2b24', 1);
-          line({ x: 0, y: i }, { x: 720, y: i }, '#1c2b24', 1);
+          line({ x: i, y: 0 }, { x: i, y: 720 }, '#1a2030', 1);
+          line({ x: 0, y: i }, { x: 720, y: i }, '#1a2030', 1);
         }
-        if (positions[0]) dot(positions[0], '#536b5f', 31);
-        for (const [i, j] of segments) line(positions[i], positions[j], '#44574d', 30);
+        if (positions[0]) dot(positions[0], '#475569', 31);
+        for (const [i, j] of segments) line(positions[i], positions[j], '#364154', 30);
         if (this.exercise === 'bench') {
           const y = positions[15].y;
-          line({ x: 48, y }, { x: 672, y }, '#c7d4cb', 10);
-          for (const x of [70, 650]) line({ x, y: y - 51 }, { x, y: y + 51 }, '#85988e', 32);
+          line({ x: 48, y }, { x: 672, y }, '#cbd5e1', 10);
+          for (const x of [70, 650]) line({ x, y: y - 51 }, { x, y: y + 51 }, '#64748b', 32);
         } else if (this.exercise === 'squat') {
-          dot(positions[11], '#829287', 51);
-          dot(positions[11], '#17271c', 42);
+          dot(positions[11], '#64748b', 51);
+          dot(positions[11], '#141925', 42);
         } else if (FormaMotion.exercises[this.exercise].pose === 'pullup') {
           const y = positions[15].y;
-          line({ x: 135, y }, { x: 585, y }, '#c7d4cb', 10);
+          line({ x: 135, y }, { x: 585, y }, '#cbd5e1', 10);
         }
       }
       for (const [index, trail] of this.trails) {
@@ -161,18 +161,18 @@ globalThis.FormaOverlay = (() => {
         while (trail.length && time - trail[0].time > trailMs) trail.shift();
         for (let j = 1; j < trail.length; j++) {
           ctx.globalAlpha = point.opacity * (1 - (time - trail[j].time) / trailMs);
-          line(trail[j-1], trail[j], '#53e7fa', 6);
+          line(trail[j-1], trail[j], '#38bdf8', 5.5);
         }
       }
       for (const [i, j] of segments) {
         ctx.globalAlpha = Math.min(positions[i].opacity, positions[j].opacity);
-        line(positions[i], positions[j], '#152b1c90', 8);
-        line(positions[i], positions[j], '#c1f75d', 4);
+        line(positions[i], positions[j], '#090b0fb0', 8);
+        line(positions[i], positions[j], '#f1f5f9', 3.8);
       }
       for (const id of new Set(segments.flat())) {
         ctx.globalAlpha = positions[id].opacity;
-        dot(positions[id], '#18291e', 11);
-        dot(positions[id], '#c1f75d', 7);
+        dot(positions[id], '#090b0f', 10.5);
+        dot(positions[id], '#6c82ff', 6.5);
       }
       ctx.globalAlpha = 1;
     }

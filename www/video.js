@@ -126,7 +126,7 @@ globalThis.FormaVideo = (() => {
       last = time;
       const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
       const w = video.videoWidth * scale, h = video.videoHeight * scale;
-      ctx.fillStyle = '#101713';
+      ctx.fillStyle = '#090b0f';
       ctx.fillRect(0, top, width, height);
       ctx.save();
       ctx.translate(width / 2, top + height / 2);
@@ -143,13 +143,13 @@ globalThis.FormaVideo = (() => {
     return { draw, stop: record(canvas, onError) };
   }
 
-  const lime = '#c1f75d', blue = '#73e6f4', white = '#f5fbf7', muted = '#b3c5bf', ink = '#0c1715';
-  const face = '-apple-system, system-ui, sans-serif';
+  const emerald = '#34d399', blue = '#38bdf8', indigo = '#818cf8', white = '#f3f5f8', muted = '#9ca5b8', ink = '#0b0e14';
+  const face = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
 
   function hud({ ctx, width, height, unit, top, bottom }, time, data) {
     const w = width / unit;
     const { peak, maximum } = data;
-    const accent = maximum ? lime : blue;
+    const accent = maximum ? emerald : blue;
     const text = (value, x, y, size, color, weight = 600, align = 'left') => {
       ctx.font = weight + ' ' + size + 'px ' + face;
       ctx.fillStyle = color;
@@ -178,19 +178,20 @@ globalThis.FormaVideo = (() => {
     ctx.fillStyle = ink;
     ctx.fillRect(0, 0, width, top);
     ctx.scale(unit, unit);
+    pill(24, 18, 36, 36, 10, '#4b61f6');
     ctx.save();
-    ctx.translate(24, 21);
-    ctx.scale(0.9, 0.9);
-    ctx.fillStyle = lime;
+    ctx.translate(31, 26);
+    ctx.scale(0.55, 0.55);
+    ctx.fillStyle = white;
     ctx.fill(new Path2D('M12 2h28l-4 8H8Zm-5 12h25l-4 8H14L8 34H0Z'));
     ctx.restore();
-    text('FORMA', 66, 47, 28, white, 'italic 850');
+    text('FORMA', 72, 45, 24, white, 700);
     const phase = data.phase === 'concentric' ? 'Concéntrica' : 'Excéntrica';
     const title = data.rep ? 'Rep. ' + data.rep + '   ·   ' + phase : data.mode || '';
-    text(title, w / 2 + 16, 46, 26, white, 600, 'center');
+    text(title, w / 2 + 16, 45, 25, white, 600, 'center');
     icon('M12 3a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 8v5l4 2', w - 120, 24, muted);
     const seconds = Math.floor(time / 1000);
-    text(Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'), w - 24, 46, 26, muted, 600, 'right');
+    text(Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'), w - 24, 45, 25, muted, 600, 'right');
     if (!bottom) {
       ctx.restore();
       return;
@@ -199,7 +200,7 @@ globalThis.FormaVideo = (() => {
     ctx.translate(0, (top + height) / unit);
     ctx.fillStyle = ink;
     ctx.fillRect(0, 0, w, bottom / unit);
-    ctx.fillStyle = '#32413e';
+    ctx.fillStyle = '#232938';
     ctx.fillRect(w / 2 - 1, 23, 2, 80);
     // El valor de respaldo es el de la muestra del pico, siempre identificado
     // por repetición. No se convierte en una medición de la fase actual.
@@ -211,7 +212,7 @@ globalThis.FormaVideo = (() => {
       if (!live && Number.isFinite(value)) {
         const tag = 'Pico R' + peak.rep;
         const right = x + w / 2 - 54;
-        pill(right - 109, 13, 109, 37, 18, '#253b35');
+        pill(right - 109, 13, 109, 37, 18, '#1b2233');
         text(tag, right - 54, 39, 20, white, 650, 'center');
       }
       const number = Number.isFinite(value) ? format(value, digits) : '—';
@@ -219,10 +220,10 @@ globalThis.FormaVideo = (() => {
       text(units, x + ctx.measureText(number).width + 10, 99, 28, color);
     }
     metric(28, 'Velocidad', 'speed', 'm/s', 2, blue, 'M3 21a12 12 0 1 1 21 0M13 16l7-7M13 16h.1');
-    metric(w / 2 + 28, 'Fuerza est.', 'force', 'N', 0, lime, 'M2 10v7m4-11v15m15-15v15m4-11v7M6 13.5h15');
+    metric(w / 2 + 28, 'Fuerza est.', 'force', 'N', 0, indigo, 'M2 10v7m4-11v15m15-15v15m4-11v7M6 13.5h15');
 
     const y = bottom / unit - 103;
-    pill(16, y, w - 32, 87, 20, !peak ? '#182622' : maximum ? '#233821' : '#173236');
+    pill(16, y, w - 32, 87, 20, !peak ? '#141925' : maximum ? '#102922' : '#112233');
     const color = peak ? accent : muted;
     icon('M0 13h7l5-11 7 23 5-12h8', 36, y + 30, color);
     const label = maximum ? 'Acel. máx. de la serie' : 'Pico de aceleración';
