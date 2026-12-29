@@ -139,6 +139,12 @@ Los umbrales de [motion.js](www/motion.js) son heurísticas del PoC, pendientes 
 
 El **momento externo por lado** se estima en N·m mediante `(kg × 9,81 / 2) × distancia horizontal en metros`. Se usa la coordenada horizontal de los puntos 3D del modelo. El punto de aplicación aproximado es la muñeca en press y el hombro en sentadilla. En press se promedian ambos brazos. La estimación supone reparto simétrico y cámara nivelada. Omite aceleraciones, peso corporal, fuerzas laterales y componentes fuera del plano. La perspectiva, la postura tumbada y las oclusiones por los discos pueden alterar los resultados. Para estimar fuerzas de músculos individuales hacen falta más datos y un modelo musculoesquelético. [Modelado de fuerzas musculares](https://pubmed.ncbi.nlm.nih.gov/17070969/)
 
+## Avatar 3D del buscador y las rutinas
+
+Las 23 figuras musculares y las 56 posturas se renderizan antes de compilar. La app carga dos láminas PNG transparentes desde `www/assets` y reutiliza las posturas entre ejercicios similares. El rojo identifica la zona destacada de cada ilustración.
+
+El modelo está en [body.mjs](tools/avatar/body.mjs) y las posiciones de las articulaciones, las cámaras y el material en [poses.mjs](tools/avatar/poses.mjs). Para actualizar las láminas tras editar el modelo, ejecuta `node tools/avatar/generate.mjs` con Node 22.2 o posterior y un compilador C++17 (`c++` o la variable `CXX`). Las imágenes ya están incluidas en el repositorio, así que puedes compilar la app directamente.
+
 ## Verificación
 
 Ejecuta `npm test` para comprobar el catálogo, la búsqueda, los ciclos, el encuadre y las pérdidas de seguimiento. [Las pruebas de rendimiento](tests/performance.test.mjs) cubren ambos órdenes de fase, ritmos asimétricos, pausas, pérdidas en el giro, aceleraciones conocidas, distintas frecuencias, transmisión, masa, RIR y agregación temporal. También verifican que variar solo la excéntrica conserve los resultados concéntricos. [Las pruebas de vídeo](tests/video.test.mjs) comprueban la sincronización de los relojes, la interpolación y la coincidencia entre las marcas y el resumen. Para validar el PoC en cada móvil, contrasta el conteo con el vídeo y las estimaciones mecánicas con un sensor de referencia.

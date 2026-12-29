@@ -106,7 +106,7 @@ test('los filtros de Hevy cubren el catálogo y conservan los materiales de cada
   assert.equal(find('running', 'cardio', false, 'none').length, 1);
 });
 
-test('las celdas SVG coinciden con todos los grupos y las posturas del catálogo', () => {
+test('las vistas 3D coinciden con todos los grupos y las posturas del catálogo', () => {
   const { muscles, muscleSections, figureKeys, musclePosition, thumbKeys } = FormaSearch;
   const figures = new Set(['all', ...muscleSections.map(section => section.figure), ...Object.keys(muscles)]);
   assert.deepEqual(new Set(figureKeys), figures);
@@ -115,24 +115,20 @@ test('las celdas SVG coinciden con todos los grupos y las posturas del catálogo
   assert.equal(new Set(figureKeys.map(musclePosition)).size, figures.size);
 
   for (const [file, keys, columns, width, height] of [
-    ['muscles.svg', figureKeys, 6, 120, 225],
-    ['exercises.svg', thumbKeys, 8, 240, 240],
+    ['muscles-x.png', figureKeys, 6, 192, 360],
+    ['exercises-x.png', thumbKeys, 8, 192, 192],
   ]) {
-    const svg = readFileSync(new URL('../www/assets/' + file, import.meta.url), 'utf8');
-    const cells = [...svg.split('</defs>')[1].matchAll(/<g id="([^"]+)" transform="translate\((\d+) (\d+)\)/g)];
-    assert.equal(cells.length, keys.length, file);
-    for (const [, id, x, y] of cells) {
-      const index = Math.floor(y / height) * columns + Math.floor(x / width);
-      assert.equal(keys[index], id, file + ' · ' + id);
-    }
-    const names = [...svg.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
-    const ids = new Set(names);
-    assert.equal(ids.size, names.length, file + ' contiene identificadores repetidos');
-    for (const [, reference] of svg.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.has(reference), reference);
+    const png = readFileSync(new URL('../www/assets/' + file, import.meta.url));
+    assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a', file);
+    assert.equal(png.readUInt32BE(16), width * columns, file);
+    assert.equal(png.readUInt32BE(20), height * Math.ceil(keys.length / columns), file);
+    assert.equal(png[25], 6, 'Se necesita transparencia en ' + file);
+    // El generador registra las claves de cada celda en un bloque de texto del PNG.
+    assert.ok(png.includes('tEXtForma\0' + keys.join(',')), 'Orden incorrecto en ' + file);
   }
 });
 
-test('cada ejercicio del catálogo tiene una miniatura vectorial válida y coherente con el movimiento', () => {
+test('cada ejercicio del catálogo tiene una miniatura 3D válida y coherente con el movimiento', () => {
   const { thumbKeys, exerciseThumb } = FormaSearch;
   assert.equal(thumbKeys.length, 56);
   const used = new Set();

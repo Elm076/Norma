@@ -1470,12 +1470,12 @@ html:has(dialog[open]) { overflow: hidden }
 .filter-option[aria-pressed="false"] .option-tick,
 .exercise-option[aria-current="false"] .option-tick { display: none }
 
-/* Cada figura ocupa una celda de 120 × 225 en el SVG. */
+/* Cada figura ocupa una celda de 192 × 360 en el atlas 3D. */
 .muscle-figure {
   display: block;
   flex-shrink: 0;
   aspect-ratio: 8 / 15;
-  background-image: url("assets/muscles.svg");
+  background-image: url("assets/muscles-x.png");
   background-size: 600% 400%;
   background-repeat: no-repeat;
 }
@@ -1655,7 +1655,7 @@ html:has(dialog[open]) { overflow: hidden }
   height: 52px;
   border-radius: 13px;
   background-color: #f3f5f8;
-  background-image: url("assets/exercises.svg");
+  background-image: url("assets/exercises-x.png");
   background-size: 800% 700%;
   background-repeat: no-repeat;
   border: 1px solid var(--border);
