@@ -74,9 +74,14 @@ test('el buscador admite acentos, términos desordenados, grupos y filtros combi
 });
 
 test('los filtros de Hevy cubren el catálogo y conservan los materiales de cada variante agrupada', () => {
-  const { muscles, equipment } = FormaSearch;
+  const { muscles, muscleSections, equipment } = FormaSearch;
   assert.equal(Object.keys(muscles).length, 20);
   assert.equal(Object.keys(equipment).length, 9);
+  assert.deepEqual(muscleSections.map(s => s.name), ['Tren Superior', 'Tren inferior', 'Otros']);
+  const sectioned = muscleSections.flatMap(s => s.keys);
+  assert.equal(sectioned.length, Object.keys(muscles).length);
+  assert.equal(new Set(sectioned).size, Object.keys(muscles).length);
+  for (const key of sectioned) assert.ok(muscles[key], key);
   for (const [id, exercise] of entries) {
     assert.ok(exercise.equipment.length && exercise.muscles.length, id);
     for (const key of exercise.equipment) assert.ok(equipment[key], id);

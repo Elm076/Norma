@@ -1384,15 +1384,14 @@ html:has(dialog[open]) { overflow: hidden }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: max-content;
-  gap: 4px;
+  gap: 6px;
   padding: 12px 0 max(16px, env(safe-area-inset-bottom));
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-#filterOptions.muscle-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(30%, 102px), 1fr));
-  gap: 8px;
+#filterOptions.muscle-sections {
+  gap: 10px;
 }
 .filter-option {
   position: relative;
@@ -1407,43 +1406,149 @@ html:has(dialog[open]) { overflow: hidden }
   outline-offset: -3px;
 }
 .filter-icon { width: 24px; height: 24px; stroke-width: 1.6 }
-.muscle-grid .filter-option {
-  /* Evita que WebView repita fragmentos de las figuras entre filas al desplazar la lista. */
-  transform: translateZ(0);
-  padding: 10px 2px 8px;
-  min-height: auto;
-  flex-direction: column;
-  gap: 5px;
-  background: var(--surface-subtle);
-  border-color: var(--border);
-  font-size: 12.5px;
-  letter-spacing: -.015em;
-  overflow-wrap: anywhere;
-}
 .filter-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft) }
 .option-tick { width: 17px; height: 17px; stroke-width: 2.5; margin-left: auto }
 .filter-option[aria-pressed="false"] .option-tick,
 .exercise-option[aria-current="false"] .option-tick { display: none }
-.muscle-grid .option-tick {
+
+/* 3D sculptural anatomical sprite (6 cols x 4 rows, 128x240 per cell) */
+.muscle-3d {
+  display: block;
+  flex-shrink: 0;
+  background-image: url("assets/muscles-3d.png");
+  background-size: 600% 400%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.28));
+}
+@media (prefers-color-scheme: light) {
+  .muscle-3d {
+    filter: brightness(0.95) contrast(1.06) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.18));
+  }
+}
+.muscle-3d-mini { width: 24px; height: 45px }
+.muscle-3d-section { width: 32px; height: 60px }
+.muscle-card .muscle-3d { width: 56px; height: 105px }
+
+.muscle-all-option {
+  min-height: 54px;
+  padding: 6px 14px;
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.muscle-section {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.muscle-section.open {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+.muscle-section-head {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 14px;
+  gap: 14px;
+  min-height: 76px;
+  outline-offset: -3px;
+}
+.muscle-section-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.muscle-section-copy b {
+  font-size: 15.5px;
+  font-weight: 660;
+  letter-spacing: -.015em;
+  color: var(--ink);
+}
+.muscle-section-copy small {
+  font-size: 12.5px;
+  font-weight: 450;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.muscle-section-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.section-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--inset);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.section-badge.active {
+  background: var(--action);
+  color: var(--on-action);
+}
+.section-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform .18s ease;
+}
+.muscle-section.open .section-chevron { transform: rotate(180deg) }
+
+.muscle-section-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 4px 12px 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+@media (max-width: 360px) {
+  .muscle-section-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+.muscle-card {
+  padding: 12px 6px 10px;
+  min-height: auto;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  border-radius: 14px;
+  font-size: 12.5px;
+  font-weight: 580;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.muscle-card .option-tick {
   position: absolute;
-  right: 6px;
-  top: 6px;
+  right: 7px;
+  top: 7px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
-  padding: 3px;
+  padding: 3.5px;
   background: var(--action);
   color: var(--on-action);
   stroke-width: 3;
 }
-.muscle-map {
-  --highlight: #f14849;
-  width: 46px;
-  height: 90px;
-  stroke: #141518;
-  stroke-width: 1.55;
-  color: white;
-  fill: white;
-}
-.muscle-map.whole-body { color: var(--highlight) }
 #pickerMatches {
   display: flex;
   flex-direction: column;
@@ -2049,7 +2154,9 @@ html:has(dialog[open]) { overflow: hidden }
   .select:hover { border-color: var(--border-strong); background: var(--inset) }
   .goals label:not(:has(:checked)):hover { border-color: var(--border-strong) }
   .exercise-option[aria-current="false"]:hover,
-  .filter-option[aria-pressed="false"]:hover { background: var(--inset) }
+  .filter-option[aria-pressed="false"]:hover,
+  .muscle-section:not(.open) .muscle-section-head:hover { background: var(--inset) }
+  .muscle-card[aria-pressed="false"]:hover { border-color: var(--border-strong) }
   .primary:hover { background: var(--accent-hover) }
   .primary.dark:hover { background: var(--hover); color: var(--ink) }
   .secondary:hover, .stepper button:hover, .help:hover, .round:hover { background: var(--hover) }
@@ -2188,7 +2295,8 @@ html:has(dialog[open]) { overflow: hidden }
 
 @media (max-width: 380px) {
   .filters button { padding-inline: 8px; gap: 4px }
-  .muscle-grid .filter-option { font-size: 12px }
+  .muscle-card { font-size: 12px }
+  .muscle-card .muscle-3d { width: 48px; height: 90px }
   .hero { aspect-ratio: 1.32 }
   .caption strong { font-size: 15.5px }
   .photo.squat img, .photo.squat .pose { top: 46% }

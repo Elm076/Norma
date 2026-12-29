@@ -10,13 +10,24 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
   const matches = byId('pickerMatches');
   const analysis = byId('analysisOnly');
   const list = byId('exerciseResults');
-  const { muscles, equipment } = FormaSearch;
-  const backView = new Set(['abductors', 'triceps', 'traps', 'upper_back', 'lats', 'lower_back',
-    'glutes', 'hamstrings', 'calves']);
+  const { muscles, muscleSections, equipment } = FormaSearch;
+  // Coordenadas (columna, fila) en assets/muscles-3d.png (cuadrícula 6 × 4).
+  const spriteCoords = {
+    all: [0, 0], upper_region: [1, 0], lower_region: [2, 0], chest: [3, 0], shoulders: [4, 0], biceps: [5, 0],
+    triceps: [0, 1], forearms: [1, 1], abdominals: [2, 1], traps: [3, 1], upper_back: [4, 1], lats: [5, 1],
+    lower_back: [0, 2], neck: [1, 2], quadriceps: [2, 2], hamstrings: [3, 2], glutes: [4, 2], adductors: [5, 2],
+    abductors: [0, 3], calves: [1, 3], full_body: [2, 3], cardio: [3, 3], other: [4, 3],
+  };
   const buttons = new Map();
   let expanded = null;
+  let openSection = null;
   let customPick = null;
   let currentId = trigger.value;
+
+  function applyFigure(el, figureKey) {
+    const [col, row] = spriteCoords[figureKey] || spriteCoords.all;
+    el.style.backgroundPosition = `${col * 20}% ${(row * 100) / 3}%`;
+  }
 
   function setFilter(button, key) {
     const category = button === group ? 'Grupo Muscular' : 'Material';
@@ -34,28 +45,117 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     if (!expanded) return;
     const previous = expanded;
     expanded = null;
+    openSection = null;
     previous.setAttribute('aria-expanded', 'false');
     options.hidden = true;
     matches.hidden = false;
     if (restoreFocus) previous.focus({ preventScroll: true });
   }
 
-  function filterOption(key, name) {
+  function materialOption(key, name) {
     const button = byId('filterOption').content.firstElementChild.cloneNode(true);
     button.value = key;
     button.querySelector('span').textContent = name;
-    button.setAttribute('aria-pressed', String(expanded.value === key));
-    const icon = button.querySelector('.filter-icon');
-    if (expanded === group) {
-      icon.classList.add('muscle-map');
-      const figure = key === 'cardio' ? 'cardio' : backView.has(key) ? 'back' : 'front';
-      icon.querySelector('use').setAttribute('href', '#figure-' + figure);
-      if (key === 'full_body') icon.classList.add('whole-body');
-      else if (key) icon.style.setProperty('--muscle-' + key, 'var(--highlight)');
-    } else {
-      icon.querySelector('use').setAttribute('href', key ? '#material-' + key : '#material-dumbbell');
-    }
+    button.setAttribute('aria-pressed', String(material.value === key));
+    button.querySelector('.filter-icon use').setAttribute('href', key ? '#material-' + key : '#material-dumbbell');
     return button;
+  }
+
+  function muscleOption(key, name) {
+    const button = byId('muscleOption').content.firstElementChild.cloneNode(true);
+    button.value = key;
+    button.querySelector('span:not(.muscle-3d)').textContent = name;
+    button.setAttribute('aria-pressed', String(group.value === key));
+    applyFigure(button.querySelector('.muscle-3d'), key || 'all');
+    return button;
+  }
+
+  function renderMusclePanel(focusTarget = null) {
+    const nodes = [];
+    const selectedKey = group.value;
+
+    // Opción rápida para mostrar todos los grupos sin ocupar una tarjeta grande.
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'filter-option muscle-all-option';
+    allBtn.value = '';
+    allBtn.setAttribute('aria-pressed', String(!selectedKey));
+    const allFig = document.createElement('span');
+    allFig.className = 'muscle-3d muscle-3d-mini';
+    allFig.setAttribute('aria-hidden', 'true');
+    applyFigure(allFig, 'all');
+    const allLabel = document.createElement('span');
+    allLabel.textContent = 'Todos los grupos';
+    const allTick = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    allTick.setAttribute('class', 'option-tick');
+    allTick.setAttribute('aria-hidden', 'true');
+    const allUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    allUse.setAttribute('href', '#tick');
+    allTick.append(allUse);
+    allBtn.append(allFig, allLabel, allTick);
+    nodes.push(allBtn);
+
+    for (const section of muscleSections) {
+      const isOpen = openSection === section.id;
+      const activeInSection = section.keys.includes(selectedKey) ? muscles[selectedKey] : null;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'muscle-section' + (isOpen ? ' open' : '');
+
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'muscle-section-head';
+      head.dataset.section = section.id;
+      head.setAttribute('aria-expanded', String(isOpen));
+      head.setAttribute('aria-controls', 'muscle-sec-' + section.id);
+
+      const fig = document.createElement('span');
+      fig.className = 'muscle-3d muscle-3d-section';
+      fig.setAttribute('aria-hidden', 'true');
+      applyFigure(fig, section.figure);
+
+      const copy = document.createElement('span');
+      copy.className = 'muscle-section-copy';
+      const title = document.createElement('b');
+      title.textContent = section.name;
+      const hint = document.createElement('small');
+      hint.textContent = section.hint;
+      copy.append(title, hint);
+
+      const meta = document.createElement('span');
+      meta.className = 'muscle-section-meta';
+      const badge = document.createElement('span');
+      badge.className = 'section-badge' + (activeInSection ? ' active' : '');
+      badge.textContent = activeInSection || String(section.keys.length);
+      const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      chevron.setAttribute('class', 'section-chevron');
+      chevron.setAttribute('aria-hidden', 'true');
+      const chevUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      chevUse.setAttribute('href', '#chevron');
+      chevron.append(chevUse);
+      meta.append(badge, chevron);
+
+      head.append(fig, copy, meta);
+      wrapper.append(head);
+
+      if (isOpen) {
+        const grid = document.createElement('div');
+        grid.id = 'muscle-sec-' + section.id;
+        grid.className = 'muscle-section-grid';
+        for (const key of section.keys) {
+          grid.append(muscleOption(key, muscles[key]));
+        }
+        wrapper.append(grid);
+      }
+
+      nodes.push(wrapper);
+    }
+
+    options.replaceChildren(...nodes);
+    if (focusTarget === 'selected') {
+      (options.querySelector('.filter-option[aria-pressed="true"]') || options.querySelector('button'))?.focus();
+    } else if (focusTarget) {
+      options.querySelector(`[data-section="${focusTarget}"]`)?.focus();
+    }
   }
 
   function toggleOptions(button) {
@@ -64,16 +164,22 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     expanded = button;
     button.setAttribute('aria-expanded', 'true');
     const isGroup = button === group;
-    const categories = isGroup ? muscles : equipment;
-    const choices = Object.entries(categories).map(([key, name]) => filterOption(key, name));
-    choices.unshift(filterOption('', isGroup ? 'Todos' : 'Todos los materiales'));
     options.setAttribute('aria-label', isGroup ? 'Grupo Muscular' : 'Material');
-    options.classList.toggle('muscle-grid', isGroup);
-    options.replaceChildren(...choices);
+    options.classList.toggle('muscle-sections', isGroup);
+    if (isGroup) {
+      // Si hay un músculo activo, abre solo su bloque; si no, muestra los 3 bloques limpios sin desplegar.
+      const match = muscleSections.find(sec => sec.keys.includes(group.value));
+      openSection = match ? match.id : null;
+      renderMusclePanel('selected');
+    } else {
+      const choices = Object.entries(equipment).map(([key, name]) => materialOption(key, name));
+      choices.unshift(materialOption('', 'Todos los materiales'));
+      options.replaceChildren(...choices);
+      options.querySelector('[aria-pressed="true"]')?.focus();
+    }
     matches.hidden = true;
     options.hidden = false;
     options.scrollTop = 0;
-    options.querySelector('[aria-pressed="true"]').focus();
   }
 
   function result(id) {
@@ -141,10 +247,10 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     dialog.style.setProperty('--visible-height', (viewport?.height ?? innerHeight) + 'px');
   }
 
-  function open(options = null) {
-    customPick = options?.onPick ?? null;
-    currentId = options ? (options.selected ?? null) : trigger.value;
-    titleEl.textContent = options?.title || 'Elegir ejercicio';
+  function open(optionsConfig = null) {
+    customPick = optionsConfig?.onPick ?? null;
+    currentId = optionsConfig ? (optionsConfig.selected ?? null) : trigger.value;
+    titleEl.textContent = optionsConfig?.title || 'Elegir ejercicio';
     fitKeyboard();
     viewport?.addEventListener('resize', fitKeyboard);
     dialog.showModal();
@@ -171,20 +277,44 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
   group.onclick = () => toggleOptions(group);
   material.onclick = () => toggleOptions(material);
   options.onclick = event => {
-    const option = event.target.closest('button');
+    const sectionBtn = event.target.closest('.muscle-section-head');
+    if (sectionBtn) {
+      const id = sectionBtn.dataset.section;
+      openSection = openSection === id ? null : id;
+      renderMusclePanel(id);
+      const sectionEl = options.querySelector(`[data-section="${id}"]`)?.closest('.muscle-section');
+      sectionEl?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    const option = event.target.closest('.filter-option');
     if (!option) return;
     setFilter(expanded, option.value);
     closeOptions(true);
     render();
   };
   options.onkeydown = event => {
-    const button = event.target;
-    const columns = getComputedStyle(options).gridTemplateColumns.split(' ').length;
-    const offsets = { ArrowUp: -columns, ArrowDown: columns, ArrowLeft: -1, ArrowRight: 1 };
-    if (!Object.hasOwn(offsets, event.key)) return;
-    event.preventDefault();
-    const index = Array.prototype.indexOf.call(options.children, button);
-    options.children[index + offsets[event.key]]?.focus();
+    const focusables = [...options.querySelectorAll('button')];
+    const index = focusables.indexOf(event.target);
+    if (index < 0) return;
+    const inGrid = event.target.closest('.muscle-section-grid');
+    if (inGrid && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      const cols = getComputedStyle(inGrid).gridTemplateColumns.split(' ').length;
+      const gridItems = [...inGrid.children];
+      const gIdx = gridItems.indexOf(event.target);
+      const next = gridItems[gIdx + (event.key === 'ArrowDown' ? cols : -cols)];
+      if (next) {
+        event.preventDefault();
+        next.focus();
+        return;
+      }
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      focusables[index + 1]?.focus();
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      focusables[index - 1]?.focus();
+    }
   };
   dialog.oncancel = event => {
     if (expanded) {

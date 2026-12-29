@@ -12,6 +12,29 @@ globalThis.FormaSearch = (() => {
   const muscleAliases = {
     chest: 'Pectorales', hamstrings: 'Femorales', calves: 'Pantorrillas', abdominals: 'Abdomen core',
   };
+  const muscleSections = [
+    {
+      id: 'upper',
+      name: 'Tren Superior',
+      figure: 'upper_region',
+      hint: 'Pecho, espalda, hombros, brazos, abdomen',
+      keys: ['chest', 'lats', 'upper_back', 'shoulders', 'biceps', 'triceps', 'forearms', 'abdominals', 'traps', 'lower_back', 'neck'],
+    },
+    {
+      id: 'lower',
+      name: 'Tren inferior',
+      figure: 'lower_region',
+      hint: 'Cuádriceps, glúteos, isquios, gemelos',
+      keys: ['quadriceps', 'glutes', 'hamstrings', 'adductors', 'abductors', 'calves'],
+    },
+    {
+      id: 'other',
+      name: 'Otros',
+      figure: 'full_body',
+      hint: 'Cuerpo completo, cardio y otros',
+      keys: ['full_body', 'cardio', 'other'],
+    },
+  ];
   const equipment = {
     barbell: 'Barra', dumbbell: 'Mancuerna', machine: 'Máquina', none: 'Libre',
     suspension: 'Banda de suspensión', plate: 'Disco', kettlebell: 'Pesa Rusa',
@@ -70,5 +93,5 @@ globalThis.FormaSearch = (() => {
     return matches.sort((a, b) => a.rank - b.rank).map(match => match.id);
   }
 
-  return { find, muscles, equipment };
+  return { find, muscles, muscleSections, equipment };
 })();
