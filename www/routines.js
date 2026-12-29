@@ -2,13 +2,24 @@
 globalThis.FormaRoutines = (() => {
   const storageKey = 'forma.routines.v1';
   const activeKey = 'forma.routines.active.v1';
+  const initialImportKey = 'forma.routines.hevy-initial.v1';
   const maxNameLength = 60;
   const maxSets = 20;
   const maxKg = 999;
+  const maxNotesLength = 4000;
 
   const clone = value => JSON.parse(JSON.stringify(value));
   const round2 = value => Math.round(value * 100) / 100;
   const formatNum = value => String(round2(value)).replace('.', ',');
+  const notesText = value => typeof value === 'string' ? value.trim() : '';
+
+  function itemDetails(raw) {
+    const plan = FormaHevyRoutines.normalizePlan(raw.plan);
+    return {
+      notes: notesText(raw.notes).slice(0, maxNotesLength),
+      ...(plan && { plan }),
+    };
+  }
 
   function parseDecimal(raw, fallback = 0) {
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
@@ -24,8 +35,8 @@ globalThis.FormaRoutines = (() => {
 
   function normalizeItem(raw, exercises) {
     if (!raw || typeof raw !== 'object') return null;
-    const details = exercises?.[raw.exercise];
-    if (!details) return null;
+    if (!exercises || !Object.hasOwn(exercises, raw.exercise)) return null;
+    const details = exercises[raw.exercise];
     const goal = Number(raw.goal) === 1 ? 1 : 0;
     const parsedSets = Number(raw.sets);
     const sets = Number.isFinite(parsedSets) ? Math.min(maxSets, Math.max(1, Math.round(parsedSets))) : 3;
@@ -42,6 +53,7 @@ globalThis.FormaRoutines = (() => {
       kg: round2(parsedKg),
       bodyKg: round2(parsedBody),
       ratio,
+      ...itemDetails(raw),
     };
   }
 
@@ -72,8 +84,13 @@ globalThis.FormaRoutines = (() => {
     const items = [];
     for (let i = 0; i < input.items.length; i++) {
       const raw = input.items[i];
-      const details = exercises?.[raw?.exercise];
-      if (!details) return { error: 'El ejercicio #' + (i + 1) + ' no existe en el catálogo.' };
+      if (!exercises || !Object.hasOwn(exercises, raw?.exercise)) {
+        return { error: 'El ejercicio #' + (i + 1) + ' no existe en el catálogo.' };
+      }
+      const details = exercises[raw.exercise];
+      if (notesText(raw.notes).length > maxNotesLength) {
+        return { error: 'Las notas de ' + details.name + ' pueden tener hasta ' + maxNotesLength + ' caracteres.' };
+      }
       const sets = Number(raw.sets);
       if (!Number.isInteger(sets) || sets < 1 || sets > maxSets) {
         return { error: 'Revisa las series de ' + details.name + ' (entre 1 y ' + maxSets + ').' };
@@ -94,6 +111,7 @@ globalThis.FormaRoutines = (() => {
         kg: round2(kg),
         bodyKg: round2(bodyKg),
         ratio,
+        ...itemDetails(raw),
       });
     }
     return { name, items };
@@ -196,8 +214,41 @@ globalThis.FormaRoutines = (() => {
       return { ok: true };
     }
 
+    function importHevy(data) {
+      let candidates;
+      try {
+        candidates = FormaHevyRoutines.convert(data, exercises);
+      } catch (error) {
+        return { ok: false, error: error.message };
+      }
+      if (storage) load();
+      const known = new Set(routines.map(routine => routine.id));
+      const imported = [];
+      const now = Date.now();
+      for (const candidate of candidates) {
+        if (known.has(candidate.id)) continue;
+        const checked = validateDraft(candidate, exercises);
+        if (checked.error) return { ok: false, error: candidate.name + ' · ' + checked.error };
+        imported.push({ id: candidate.id, ...checked, createdAt: now, updatedAt: now });
+        known.add(candidate.id);
+      }
+      const next = [...routines, ...imported];
+      if (imported.length && !writeRaw(storageKey, JSON.stringify(next))) {
+        return { ok: false, error: 'No se pudieron guardar las rutinas en el dispositivo.' };
+      }
+      routines = next;
+      return { ok: true, added: imported.length, existing: candidates.length - imported.length };
+    }
+
+    function importInitialHevy(data) {
+      if (!data || readRaw(initialImportKey)) return;
+      const result = importHevy(data);
+      if (result.ok) writeRaw(initialImportKey, '1');
+      return result;
+    }
+
     load();
-    return { load, list, get, save, remove, getActiveId, setActiveId };
+    return { load, list, get, save, remove, importHevy, importInitialHevy, getActiveId, setActiveId };
   }
 
   function itemSummary(item, exercises) {
@@ -210,6 +261,19 @@ globalThis.FormaRoutines = (() => {
     return parts.join(' · ');
   }
 
+  function setSummary(set) {
+    const types = { warmup: 'Calentamiento', failure: 'Al fallo', dropset: 'Descendente' };
+    const values = [];
+    if (set.weight_kg !== null) values.push(formatNum(set.weight_kg) + ' kg');
+    if (set.rep_range) values.push(set.rep_range.start + '–' + set.rep_range.end + ' rep.');
+    else if (set.reps !== null) values.push(set.reps + ' rep.');
+    if (set.duration_seconds !== null) values.push(set.duration_seconds + ' s');
+    if (set.distance_meters !== null) values.push(formatNum(set.distance_meters) + ' m');
+    if (set.custom_metric !== null) values.push(formatNum(set.custom_metric));
+    if (types[set.type]) values.push(types[set.type]);
+    return values.join(' · ') || 'Sin objetivo registrado';
+  }
+
   function mount({ picker, onApply, exercises = globalThis.FormaExercises }) {
     const byId = id => document.getElementById(id);
     const store = createStore(globalThis.localStorage, exercises);
@@ -219,6 +283,15 @@ globalThis.FormaRoutines = (() => {
     const activePanel = byId('activeRoutine');
     const activeName = byId('activeRoutineName');
     const activeSteps = byId('activeRoutineSteps');
+    const activeExerciseDetails = byId('activeExerciseDetails');
+    const importButton = byId('importHevy');
+    const hevyFile = byId('hevyFile');
+    const importStatus = byId('hevyImportStatus');
+    const initialImport = store.importInitialHevy(globalThis.FormaInitialHevyRoutines);
+    if (initialImport && !initialImport.ok) {
+      importStatus.hidden = false;
+      importStatus.textContent = initialImport.error;
+    }
     const dialog = byId('routineEditor');
     const nameInput = byId('routineName');
     const draftList = byId('routineDraftList');
@@ -250,6 +323,8 @@ globalThis.FormaRoutines = (() => {
       activePanel.hidden = !active;
       if (!active) return;
       activeName.textContent = active.name;
+      const stepOffset = activeSteps.dataset.routine === active.id ? activeSteps.scrollLeft : 0;
+      activeSteps.dataset.routine = active.id;
       activeSteps.replaceChildren();
       active.items.forEach((item, index) => {
         const details = exercises[item.exercise];
@@ -272,12 +347,41 @@ globalThis.FormaRoutines = (() => {
         btn.onclick = () => applyItem(active, index);
         activeSteps.append(btn);
       });
+      activeSteps.scrollLeft = stepOffset;
+      renderExerciseDetails(active.items[activeItemIndex]);
       byId('editActiveRoutine').onclick = () => openEditor(active);
       byId('closeActiveRoutine').onclick = () => {
         store.setActiveId(null);
         activeItemIndex = -1;
         render();
       };
+    }
+
+    function renderExerciseDetails(item) {
+      activeExerciseDetails.replaceChildren();
+      activeExerciseDetails.hidden = !item?.notes && !item?.plan;
+      if (item?.notes) {
+        const label = document.createElement('b');
+        label.textContent = 'Notas del ejercicio';
+        const notes = document.createElement('p');
+        notes.className = 'routine-notes';
+        notes.textContent = item.notes;
+        activeExerciseDetails.append(label, notes);
+      }
+      if (item?.plan) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        const rest = item.plan.restSeconds;
+        summary.textContent = 'Series de Hevy' + (rest ? ' · ' + rest + ' s de descanso' : '');
+        const list = document.createElement('ol');
+        for (const set of item.plan.sets) {
+          const row = document.createElement('li');
+          row.textContent = setSummary(set);
+          list.append(row);
+        }
+        details.append(summary, list);
+        activeExerciseDetails.append(details);
+      }
     }
 
     function render() {
@@ -287,6 +391,7 @@ globalThis.FormaRoutines = (() => {
       countEl.hidden = !routines.length;
       emptyEl.hidden = !!routines.length;
       listEl.hidden = !routines.length;
+      const routineOffset = listEl.scrollLeft;
       listEl.replaceChildren();
 
       for (const routine of routines) {
@@ -336,6 +441,7 @@ globalThis.FormaRoutines = (() => {
         listEl.append(card);
       }
 
+      listEl.scrollLeft = routineOffset;
       renderActive(routines);
     }
 
@@ -439,7 +545,7 @@ globalThis.FormaRoutines = (() => {
         const kgLabel = document.createElement('label');
         kgLabel.className = 'draft-field';
         const kgSpan = document.createElement('span');
-        kgSpan.textContent = details.load === 'system' ? 'Lastre (kg)' : 'Peso (kg)';
+        kgSpan.textContent = details.load === 'system' ? 'Lastre (kg)' : item.plan ? 'Peso inicial (kg)' : 'Peso (kg)';
         const kgInput = document.createElement('input');
         kgInput.type = 'text';
         kgInput.inputMode = 'decimal';
@@ -482,7 +588,19 @@ globalThis.FormaRoutines = (() => {
           fields.append(pulleyLabel);
         }
 
-        row.append(top, fields);
+        const notesLabel = document.createElement('label');
+        notesLabel.className = 'draft-field draft-notes';
+        const notesSpan = document.createElement('span');
+        notesSpan.textContent = 'Notas del ejercicio';
+        const notesInput = document.createElement('textarea');
+        notesInput.rows = 2;
+        notesInput.maxLength = maxNotesLength;
+        notesInput.placeholder = 'Agarre, ajustes de la máquina o recordatorios';
+        notesInput.setAttribute('aria-label', 'Notas de ' + details.name + ' (' + (index + 1) + ')');
+        notesInput.value = item.notes ?? '';
+        notesInput.oninput = () => { item.notes = notesInput.value; };
+        notesLabel.append(notesSpan, notesInput);
+        row.append(top, fields, notesLabel);
         draftList.append(row);
       });
     }
@@ -508,6 +626,32 @@ globalThis.FormaRoutines = (() => {
     }
 
     byId('newRoutine').onclick = () => openEditor(null);
+    importButton.onclick = () => hevyFile.click();
+    hevyFile.onchange = async () => {
+      const file = hevyFile.files[0];
+      if (!file) return;
+      importButton.disabled = true;
+      importStatus.hidden = false;
+      importStatus.textContent = 'Importando rutinas…';
+      try {
+        const data = JSON.parse(await file.text());
+        const result = store.importHevy(data);
+        if (!result.ok) {
+          importStatus.textContent = result.error;
+          return;
+        }
+        const added = result.added === 1 ? '1 rutina importada.' : result.added + ' rutinas importadas.';
+        const existing = result.existing === 1 ? ' 1 ya estaba guardada.' :
+          result.existing ? ' ' + result.existing + ' ya estaban guardadas.' : '';
+        importStatus.textContent = added + existing;
+        render();
+      } catch {
+        importStatus.textContent = 'Selecciona un archivo JSON de rutinas de Hevy que se pueda leer.';
+      } finally {
+        hevyFile.value = '';
+        importButton.disabled = false;
+      }
+    };
     byId('closeRoutineEditor').onclick = () => dialog.close();
     nameInput.oninput = () => {
       draft.name = nameInput.value;

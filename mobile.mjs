@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 const platform = process.argv[2];
 if (!['android', 'ios'].includes(platform)) throw new Error('Selecciona android o ios.');
@@ -14,6 +14,17 @@ async function bundle() {
   const vendor = 'dist/vendor';
   const modelPath = vendor + '/pose_landmarker_lite.task';
   await cp('www', 'dist', { recursive: true });
+  const initialRoutines = 'dist/hevy-initial.js';
+  await rm(initialRoutines, { force: true });
+  const importFile = process.env.FORMA_HEVY_ROUTINES_FILE;
+  if (importFile) {
+    const routines = JSON.parse(await readFile(importFile, 'utf8'));
+    const indexPath = 'dist/index.html';
+    const index = await readFile(indexPath, 'utf8');
+    await writeFile(initialRoutines, 'globalThis.FormaInitialHevyRoutines = ' + JSON.stringify(routines) + ';\n');
+    await writeFile(indexPath, index.replace('  <script defer src="app.js"></script>',
+      '  <script defer src="hevy-initial.js"></script>\n  <script defer src="app.js"></script>'));
+  }
   await mkdir(vendor, { recursive: true });
   await cp('node_modules/@capacitor/core/dist/index.js', vendor + '/capacitor.js');
   await cp(vision + '/vision_bundle.mjs', vendor + '/vision.js');

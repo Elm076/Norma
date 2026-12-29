@@ -25,6 +25,7 @@
   <script defer src="capture.js"></script>
   <script defer src="replay.js"></script>
   <script defer src="series.js"></script>
+  <script defer src="hevy-routines.js"></script>
   <script defer src="routines.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -89,11 +90,16 @@
             <h2 id="routinesTitle">Mis rutinas</h2>
             <span id="routineCount" class="count-pill" hidden>0</span>
           </div>
-          <button id="newRoutine" type="button" class="pill-action">
-            <svg aria-hidden="true"><use href="#plus"/></svg>
-            Nueva rutina
-          </button>
+          <div class="routine-actions">
+            <button id="importHevy" type="button" class="text-action">Importar Hevy</button>
+            <input id="hevyFile" type="file" accept=".json,application/json" hidden>
+            <button id="newRoutine" type="button" class="pill-action">
+              <svg aria-hidden="true"><use href="#plus"/></svg>
+              Nueva rutina
+            </button>
+          </div>
         </div>
+        <p id="hevyImportStatus" class="hevy-import-status" role="status" hidden></p>
         <div id="routinesEmpty" class="routines-empty">
           <p>Agrupa tus ejercicios habituales para cargar peso, objetivo y técnica en un toque.</p>
         </div>
@@ -110,6 +116,7 @@
             </div>
           </div>
           <div id="activeRoutineSteps" class="routine-steps"></div>
+          <div id="activeExerciseDetails" class="routine-exercise-details" hidden></div>
         </div>
       </div>
 

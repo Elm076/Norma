@@ -51,6 +51,14 @@ npx cap open ios
 
 Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` de plataforma prepara `dist/`, incorpora el modelo y WebAssembly locales, genera el proyecto si hace falta, declara la cámara y sincroniza los cambios. Repite el comando después de modificar `www/`. El identificador de ejemplo es `app.formagym.coach`. En iOS, el script incluye [PrivacyInfo.xcprivacy](PrivacyInfo.xcprivacy) como recurso de la aplicación para [Filesystem](https://capacitorjs.com/docs/v8/apis/filesystem) y conserva el manifiesto si ya existe.
 
+## Rutinas de Hevy
+
+En **Mis rutinas**, pulsa **Importar Hevy** y selecciona un JSON con las rutinas. El archivo puede contener una lista de rutinas o un objeto con una propiedad `routines`. Forma identifica los ejercicios por su plantilla o por un nombre exacto del catálogo. Al volver a importar el mismo archivo, conserva las rutinas y notas que ya guardaste.
+
+Abre el editor de una rutina para añadir o cambiar las **Notas del ejercicio**. Al seleccionar un ejercicio en la rutina activa, puedes leer sus notas y consultar las series originales de Hevy. **Peso inicial** es el valor que se carga para preparar el análisis de la serie.
+
+Una compilación personal puede incluir un archivo local mediante `FORMA_HEVY_ROUTINES_FILE=/ruta/rutinas-hevy.json npm run android` o su equivalente con `npm run ios`. Forma importa esas rutinas al primer arranque. El archivo queda dentro de esa compilación, que se debe distribuir solo a su destinatario.
+
 ## Prueba con cámara
 
 1. Escoge ejercicio y objetivo. Para pesos libres, suma la barra y los discos o ambas mancuernas. Los 20 kg iniciales en press de banca y sentadilla son un ejemplo. Para dominadas y fondos sin asistencia, indica por separado peso corporal y lastre. En máquinas indica la carga seleccionada. Pulsa la guía para consultar las convenciones del ejercicio.
