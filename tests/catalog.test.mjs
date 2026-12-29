@@ -73,6 +73,33 @@ test('el buscador admite acentos, términos desordenados, grupos y filtros combi
   assert.ok(rows.every(id => FormaExercises[id].group === 'Espalda' && !FormaExercises[id].observe));
 });
 
+test('los filtros de Hevy cubren el catálogo y conservan los materiales de cada variante agrupada', () => {
+  const { muscles, equipment } = FormaSearch;
+  assert.equal(Object.keys(muscles).length, 20);
+  assert.equal(Object.keys(equipment).length, 9);
+  for (const [id, exercise] of entries) {
+    assert.ok(exercise.equipment.length && exercise.muscles.length, id);
+    for (const key of exercise.equipment) assert.ok(equipment[key], id);
+    for (const key of exercise.muscles) assert.ok(muscles[key], id);
+  }
+  for (const material of Object.keys(equipment)) {
+    const matches = find('', '', false, material);
+    assert.ok(matches.length > 0, material);
+    assert.equal(matches.length, new Set(matches).size);
+    assert.deepEqual(matches, find().filter(id => FormaExercises[id].equipment.includes(material)));
+  }
+  for (const material of ['barbell', 'dumbbell']) {
+    assert.equal(find('press banca', 'chest', true, material)[0], 'bench');
+  }
+  assert.ok(!find('press banca', 'chest', false, 'machine').includes('bench'));
+  assert.ok(find('jalón supino', 'lats', true, 'machine').includes('supinePulldown'));
+  assert.deepEqual(find('press', 'calves', false, 'barbell'), []);
+  assert.ok(find('dead hang', 'forearms', false, 'none').includes('B9380898'));
+  assert.ok(find('dead hang', 'upper_back', false, 'none').includes('B9380898'));
+  assert.deepEqual(find('running', 'cardio', true, 'none'), []);
+  assert.equal(find('running', 'cardio', false, 'none').length, 1);
+});
+
 test('la medición libre registra extremos por articulación sin contar ni puntuar ciclos', () => {
   for (const [id, exercise] of entries) {
     if (!exercise.observe) continue;

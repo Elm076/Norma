@@ -4,7 +4,9 @@ PoC para Android e iOS con una interfaz en español y análisis local de pose. S
 
 ## Probar la app
 
-Abre [www/index.html](www/index.html) y pulsa **Buscar ejercicio**. Escribe el nombre en español o inglés, con o sin tildes. Puedes combinar palabras en cualquier orden, buscar por músculo y filtrar por zona. Prueba «jalon», «bench press» o «rumano mancuernas». La lupa abre la lista y la tecla Intro elige el primer resultado. Cerrar el buscador conserva el ejercicio, el objetivo y el peso.
+Abre [www/index.html](www/index.html) y pulsa **Buscar ejercicio**. Puedes escribir el nombre en español o inglés, con o sin tildes, o elegir **Grupo Muscular** y **Material**. Los filtros se combinan con el texto tanto al elegir un ejercicio como al añadirlo a una rutina. La tecla Intro elige el primer resultado. Cerrar el buscador conserva el ejercicio, el objetivo y el peso.
+
+El selector muestra las 431 fichas al abrirse. Cada ficha aparece con todos los materiales de sus variantes en Hevy. Por ejemplo, encontrarás el press de banca tanto al seleccionar **Barra** como **Mancuerna**. Para quitar un filtro, elige **Todos** o **Todos los materiales** en su desplegable.
 
 - **Con análisis** filtra los 271 ejercicios con referencia de movimiento. Pulsa **Probar demo** para simular tres repeticiones o una serie isométrica en unos 13 segundos. Varios ejercicios comparten una referencia de ángulo o de separación entre articulaciones.
 - **Medición libre** permite grabar las otras 160 actividades, elegir una articulación y observar el ángulo actual, el mínimo y el máximo. **Probar medición** muestra un ejemplo del ángulo. En este modo no hay conteo de repeticiones ni valoración de técnica.

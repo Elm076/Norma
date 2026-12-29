@@ -2,10 +2,20 @@
 // y las coincidencias que necesitan el grupo muscular para completar la consulta.
 globalThis.FormaSearch = (() => {
   const muscles = {
-    chest: 'Pectorales', lats: 'Dorsales', traps: 'Trapecios', lower_back: 'Lumbares',
-    upper_back: 'Espalda alta', biceps: 'Bíceps', forearms: 'Antebrazos',
-    quadriceps: 'Cuádriceps', hamstrings: 'Isquiotibiales femorales', calves: 'Gemelos pantorrillas',
-    glutes: 'Glúteos', abductors: 'Abductores', adductors: 'Aductores', abdominals: 'Abdomen core',
+    abdominals: 'Abdominales', abductors: 'Abductores', adductors: 'Aductores',
+    forearms: 'Antebrazos', biceps: 'Bíceps', quadriceps: 'Cuádriceps', neck: 'Cuello',
+    lats: 'Dorsales', upper_back: 'Espalda alta', calves: 'Gemelos', glutes: 'Glúteos',
+    shoulders: 'Hombros', hamstrings: 'Isquiotibiales', lower_back: 'Lumbares',
+    chest: 'Pecho', traps: 'Trapecios', triceps: 'Tríceps',
+    full_body: 'Cuerpo completo', cardio: 'Cardio', other: 'Otros',
+  };
+  const muscleAliases = {
+    chest: 'Pectorales', hamstrings: 'Femorales', calves: 'Pantorrillas', abdominals: 'Abdomen core',
+  };
+  const equipment = {
+    barbell: 'Barra', dumbbell: 'Mancuerna', machine: 'Máquina', none: 'Libre',
+    suspension: 'Banda de suspensión', plate: 'Disco', kettlebell: 'Pesa Rusa',
+    resistance_band: 'Bandas de Resistencia', other: 'Otro',
   };
   const synonyms = {
     romanian: 'RDL', shoulderPress: 'OHP', pushup: 'lagartijas', reverseFly: 'pájaros en máquina',
@@ -14,6 +24,7 @@ globalThis.FormaSearch = (() => {
   const omit = new Set('a al de del el la los las en con por the of'.split(' '));
   const terms = {
     mancuernas: 'mancuerna', dumbbells: 'dumbbell', barras: 'barra', poleas: 'polea',
+    pesas: 'pesa', rusas: 'rusa', bandas: 'banda', discos: 'disco', maquinas: 'maquina',
     flexiones: 'flexion', extensiones: 'extension', dominadas: 'dominada', elevaciones: 'elevacion',
     piernas: 'pierna', brazos: 'brazo', hombros: 'hombro', sentadillas: 'sentadilla',
     zancadas: 'zancada', abdominales: 'abdominal', jalones: 'jalon', bulgaras: 'bulgara',
@@ -36,17 +47,20 @@ globalThis.FormaSearch = (() => {
     if (synonyms[id]) titles.push(normalize(synonyms[id]));
     const area = normalize(details.group);
     const zone = details.muscle === 'forearms' ? '' : area.split(' y ')[0];
-    const tags = normalize([zone, details.muscle, muscles[details.muscle]].join(' ')).split(' ');
+    const groups = details.muscles.flatMap(key => [key, muscles[key], muscleAliases[key]]);
+    const tags = normalize([zone, ...groups, ...details.equipment.map(key => equipment[key])].join(' ')).split(' ');
     const words = [...new Set([...titles.join(' ').split(' '), ...tags])];
     return { id, details, name, titles, words, area, tags };
   }).sort((a, b) => collator.compare(a.details.name, b.details.name));
 
-  function find(query = '', group = '', analysis = false) {
+  function find(query = '', group = '', analysis = false, material = '') {
     const text = normalize(query);
     const tokens = text.split(' ');
     const matches = [];
     for (const { id, details, name, titles, words, area, tags } of index) {
-      if ((group && details.group !== group) || (analysis && details.observe)) continue;
+      if (group && details.group !== group && !details.muscles.includes(group)) continue;
+      if (material && !details.equipment.includes(material)) continue;
+      if (analysis && details.observe) continue;
       if (text && text !== area && !tokens.every(t => words.some(word => word.startsWith(t)))) continue;
       const rank = !text || name === text ? 0 : titles.includes(text) ? 1 :
         area === text || tags.includes(text) ? 2 : name.startsWith(text) ? 3 :
@@ -56,5 +70,5 @@ globalThis.FormaSearch = (() => {
     return matches.sort((a, b) => a.rank - b.rank).map(match => match.id);
   }
 
-  return { find };
+  return { find, muscles, equipment };
 })();
