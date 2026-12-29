@@ -1,12 +1,15 @@
 globalThis.FormaPicker = function setupPicker(onSelect) {
   const byId = id => document.getElementById(id);
   const dialog = byId('exercisePicker');
+  const titleEl = byId('pickerTitle');
   const trigger = byId('exercise');
   const search = byId('exerciseSearch');
   const group = byId('groupFilter');
   const analysis = byId('analysisOnly');
   const list = byId('exerciseResults');
   const buttons = new Map();
+  let customPick = null;
+  let currentId = trigger.value;
 
   for (const name of [...new Set(Object.values(FormaExercises).map(e => e.group))].sort()) {
     group.add(new Option(name, name));
@@ -23,14 +26,14 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
       buttons.set(id, button);
     }
     const button = buttons.get(id);
-    button.setAttribute('aria-current', id === trigger.value ? 'true' : 'false');
+    button.setAttribute('aria-current', id === currentId ? 'true' : 'false');
     return button;
   }
 
   function render() {
     const ids = FormaSearch.find(search.value, group.value, analysis.checked);
-    if (!search.value.trim() && ids.includes(trigger.value)) {
-      ids.unshift(...ids.splice(ids.indexOf(trigger.value), 1));
+    if (!search.value.trim() && currentId && ids.includes(currentId)) {
+      ids.unshift(...ids.splice(ids.indexOf(currentId), 1));
     }
     list.replaceChildren(...ids.map(result));
     list.scrollTop = 0;
@@ -48,7 +51,13 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
 
   function select(button) {
     if (!button) return;
+    const handler = customPick;
+    customPick = null;
     dialog.close();
+    if (handler) {
+      handler(button.value);
+      return;
+    }
     if (trigger.value === button.value) return;
     trigger.value = button.value;
     onSelect();
@@ -60,13 +69,22 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     dialog.style.setProperty('--visible-height', (viewport?.height ?? innerHeight) + 'px');
   }
 
-  trigger.onclick = () => {
+  function open(options = null) {
+    customPick = options?.onPick ?? null;
+    currentId = options ? (options.selected ?? null) : trigger.value;
+    titleEl.textContent = options?.title || 'Elegir ejercicio';
     fitKeyboard();
     viewport?.addEventListener('resize', fitKeyboard);
     dialog.showModal();
     reset();
+  }
+
+  trigger.onclick = () => open();
+  dialog.onclose = () => {
+    customPick = null;
+    titleEl.textContent = 'Elegir ejercicio';
+    viewport?.removeEventListener('resize', fitKeyboard);
   };
-  dialog.onclose = () => viewport?.removeEventListener('resize', fitKeyboard);
   byId('closePicker').onclick = () => dialog.close();
   byId('resetFilters').onclick = reset;
   byId('clearSearch').onclick = () => {
@@ -94,4 +112,6 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     else return;
     event.preventDefault();
   };
+
+  return { open };
 };

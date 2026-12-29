@@ -430,7 +430,31 @@
     show('setup');
   }
 
-  FormaPicker(selectExercise);
+  let routines;
+  const picker = FormaPicker(() => {
+    selectExercise();
+    routines?.clearActiveItem();
+  });
+
+  function applyRoutineItem(item) {
+    const details = exercises[item.exercise];
+    if (!details) return;
+    byId('exercise').value = item.exercise;
+    selectExercise();
+    const goalRadio = document.querySelector('input[name="goal"][value="' + item.goal + '"]');
+    if (goalRadio) goalRadio.checked = true;
+    guide();
+    byId('kg').value = number(item.kg);
+    weights.set(item.exercise, byId('kg').value);
+    if (details.load === 'system') {
+      byId('bodyKg').value = item.bodyKg > 0 ? number(item.bodyKg) : '';
+    }
+    if (details.load === 'pulley') {
+      byId('pulleyRatio').value = String(item.ratio || 0);
+    }
+    FormaSeries.refreshHistory();
+    error('');
+  }
   document.querySelector('.goals').onchange = () => {
     if (exercises[selected].hold || exercises[selected].observe) guide();
     FormaSeries.refreshHistory();
@@ -454,6 +478,7 @@
   });
   window.addEventListener('pagehide', () => interrupt(session, 'Sesión interrumpida.'));
   selectExercise();
+  routines = FormaRoutines.mount({ picker, onApply: applyRoutineItem, exercises });
   if (native) {
     // Android conserva el contraste de las barras del arranque al cambiar de tema.
     import('./vendor/capacitor.js').then(({ SystemBars, SystemBarsStyle }) => {

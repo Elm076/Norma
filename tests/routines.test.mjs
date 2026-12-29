@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../www/hevy.js';
+import '../www/exercises.js';
+import '../www/routines.js';
+
+function memoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem(key) { return data.has(key) ? data.get(key) : null; },
+    setItem(key, value) { data.set(key, String(value)); },
+    removeItem(key) { data.delete(key); },
+  };
+}
+
+test('crea, actualiza, elimina y mantiene las rutinas de forma consistente tras recargar', () => {
+  const storage = memoryStorage();
+  const store = FormaRoutines.createStore(storage, FormaExercises);
+  assert.deepEqual(store.list(), []);
+
+  const created = store.save({
+    name: '  Empuje A  ',
+    items: [
+      { exercise: 'bench', goal: 0, sets: 4, kg: '72,5' },
+      { exercise: 'dip', goal: 1, sets: 3, kg: 10, bodyKg: '78,5' },
+      { exercise: '6A6C31A5', goal: 0, sets: 3, kg: 55, ratio: 0.5 },
+    ],
+  });
+  assert.equal(created.ok, true);
+  assert.equal(created.routine.name, 'Empuje A');
+  assert.equal(created.routine.items.length, 3);
+  assert.equal(created.routine.items[0].kg, 72.5);
+  assert.equal(created.routine.items[1].bodyKg, 78.5);
+  assert.equal(created.routine.items[2].ratio, 0.5);
+
+  const second = store.save({
+    name: 'Pierna',
+    items: [{ exercise: 'squat', goal: 1, sets: 5, kg: 100 }],
+  });
+  assert.equal(second.ok, true);
+  store.setActiveId(created.routine.id);
+
+  // Simula un reinicio completo de la app leyendo desde el mismo almacenamiento.
+  const reloaded = FormaRoutines.createStore(storage, FormaExercises);
+  const items = reloaded.list();
+  assert.equal(items.length, 2);
+  assert.equal(items[0].name, 'Pierna');
+  assert.equal(items[1].name, 'Empuje A');
+  assert.equal(reloaded.getActiveId(), created.routine.id);
+
+  // Edita la rutina existente conservando su id, fecha de creación y orden.
+  const updated = reloaded.save({
+    id: created.routine.id,
+    name: 'Empuje pesado',
+    items: [
+      { exercise: 'bench', goal: 1, sets: 5, kg: 80 },
+    ],
+  });
+  assert.equal(updated.ok, true);
+  assert.equal(updated.routine.id, created.routine.id);
+  assert.equal(updated.routine.createdAt, created.routine.createdAt);
+  assert.equal(reloaded.list()[1].name, 'Empuje pesado');
+
+  // Elimina la rutina activa y verifica que también limpia la referencia activa.
+  const deleted = reloaded.remove(created.routine.id);
+  assert.equal(deleted.ok, true);
+  assert.equal(reloaded.getActiveId(), null);
+  const afterDelete = FormaRoutines.createStore(storage, FormaExercises);
+  assert.equal(afterDelete.list().length, 1);
+  assert.equal(afterDelete.list()[0].name, 'Pierna');
+  assert.equal(afterDelete.getActiveId(), null);
+});
+
+test('valida entradas incorrectas sin alterar las rutinas ya guardadas', () => {
+  const storage = memoryStorage();
+  const store = FormaRoutines.createStore(storage, FormaExercises);
+  store.save({ name: 'Base', items: [{ exercise: 'bench', goal: 0, sets: 3, kg: 60 }] });
+
+  assert.equal(store.save({ name: '   ', items: [{ exercise: 'bench', goal: 0, sets: 3, kg: 60 }] }).ok, false);
+  assert.equal(store.save({ name: 'Sin ejercicios', items: [] }).ok, false);
+  assert.equal(store.save({ name: 'Desconocido', items: [{ exercise: 'no-existe', goal: 0, sets: 3, kg: 20 }] }).ok, false);
+  assert.equal(store.save({ name: 'Series mal', items: [{ exercise: 'bench', goal: 0, sets: 0, kg: 20 }] }).ok, false);
+  assert.equal(store.save({ name: 'Peso mal', items: [{ exercise: 'bench', goal: 0, sets: 3, kg: 1500 }] }).ok, false);
+  assert.equal(store.list().length, 1);
+});
+
+test('sanea datos corruptos o ejercicios obsoletos al leer el almacenamiento', () => {
+  const corrupted = memoryStorage({ [FormaRoutines.storageKey]: '{json roto' });
+  assert.deepEqual(FormaRoutines.createStore(corrupted, FormaExercises).list(), []);
+
+  const mixed = memoryStorage({
+    [FormaRoutines.storageKey]: JSON.stringify([
+      {
+        id: 'ok-1',
+        name: 'Torso',
+        items: [
+          { exercise: 'obsoleto-xyz', goal: 0, sets: 3, kg: 20 },
+          { exercise: 'curl', goal: 1, sets: 99, kg: 14.5 },
+        ],
+      },
+      { id: 'vacia', name: 'Solo obsoletos', items: [{ exercise: 'obsoleto-xyz', goal: 0, sets: 3, kg: 20 }] },
+      { id: 'ok-1', name: 'Duplicada', items: [{ exercise: 'bench', goal: 0, sets: 3, kg: 20 }] },
+    ]),
+    [FormaRoutines.activeKey]: 'inexistente',
+  });
+  const store = FormaRoutines.createStore(mixed, FormaExercises);
+  const routines = store.list();
+  assert.equal(routines.length, 1);
+  assert.equal(routines[0].id, 'ok-1');
+  assert.equal(routines[0].items.length, 1);
+  assert.equal(routines[0].items[0].exercise, 'curl');
+  assert.equal(routines[0].items[0].sets, 20);
+  assert.equal(store.getActiveId(), null);
+});
+
+test('mantiene consistencia si el almacenamiento falla al escribir', () => {
+  const storage = memoryStorage();
+  const store = FormaRoutines.createStore(storage, FormaExercises);
+  store.save({ name: 'Segura', items: [{ exercise: 'squat', goal: 0, sets: 3, kg: 80 }] });
+
+  storage.setItem = () => { throw new Error('QuotaExceededError'); };
+  const failedSave = store.save({ name: 'Fallida', items: [{ exercise: 'bench', goal: 0, sets: 3, kg: 60 }] });
+  assert.equal(failedSave.ok, false);
+  assert.equal(store.list().length, 1);
+  assert.equal(store.list()[0].name, 'Segura');
+
+  const failedDelete = store.remove(store.list()[0].id);
+  assert.equal(failedDelete.ok, false);
+  assert.equal(store.list().length, 1);
+});

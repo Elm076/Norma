@@ -25,6 +25,7 @@
   <script defer src="capture.js"></script>
   <script defer src="replay.js"></script>
   <script defer src="series.js"></script>
+  <script defer src="routines.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -42,6 +43,10 @@
     <symbol id="fullscreen" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
     <symbol id="switch" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 0-15-6L3 8m0-5v5h5m-5 5a9 9 0 0 0 15 6l3-3m-5 0h5v5"/></symbol>
     <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="M15.2 4.8a2.1 2.1 0 0 1 3 3L8.4 17.6 4 19l1.4-4.4Z"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="tempo" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M10 2h4M12 5V2m6 5 2-2m-8 8V8"/></symbol>
     <symbol id="body" viewBox="0 0 52 52">
       <path d="M20 3v5l-8 3Q6 13 6 20l-2 8-2 9 5 1 6-12 2-5 2 12-1 13q10 5 20 0l-1-13 2-12 2 5 6 12 5-1-2-9-2-8q0-7-6-9l-8-3V3M13 13l3 5m23-5-3 5M18 29l4 2m12-2-4 2M26 26v14"/>
@@ -78,6 +83,36 @@
 
   <main>
     <section id="setup" class="split">
+      <div id="routinesSection" aria-labelledby="routinesTitle">
+        <div class="routines-head">
+          <div class="routines-title-wrap">
+            <h2 id="routinesTitle">Mis rutinas</h2>
+            <span id="routineCount" class="count-pill" hidden>0</span>
+          </div>
+          <button id="newRoutine" type="button" class="pill-action">
+            <svg aria-hidden="true"><use href="#plus"/></svg>
+            Nueva rutina
+          </button>
+        </div>
+        <div id="routinesEmpty" class="routines-empty">
+          <p>Agrupa tus ejercicios habituales para cargar peso, objetivo y técnica en un toque.</p>
+        </div>
+        <div id="routineList" class="routine-list" hidden></div>
+        <div id="activeRoutine" class="active-routine" hidden>
+          <div class="active-routine-head">
+            <div>
+              <small>Rutina activa</small>
+              <strong id="activeRoutineName"></strong>
+            </div>
+            <div class="active-routine-tools">
+              <button id="editActiveRoutine" type="button" class="text-action">Editar</button>
+              <button id="closeActiveRoutine" type="button" class="icon-btn" aria-label="Cerrar rutina activa"><svg aria-hidden="true"><use href="#close"/></svg></button>
+            </div>
+          </div>
+          <div id="activeRoutineSteps" class="routine-steps"></div>
+        </div>
+      </div>
+
       <div class="page-head">
         <h1>Analiza tu técnica</h1>
         <p class="page-sub">Selecciona ejercicio, intención y carga antes de grabar.</p>
@@ -373,6 +408,35 @@
   <template id="exerciseOption">
     <button class="exercise-option"><span><b></b><small></small></span><svg aria-hidden="true"><use href="#tick"/></svg></button>
   </template>
+
+  <dialog id="routineEditor" aria-labelledby="routineEditorTitle">
+    <div class="dialog-heading">
+      <h2 id="routineEditorTitle">Nueva rutina</h2>
+      <button class="round" id="closeRoutineEditor" type="button" aria-label="Cerrar editor de rutina"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="routine-form">
+      <label class="field-block" for="routineName">
+        <span>Nombre de la rutina</span>
+        <input id="routineName" type="text" maxlength="60" autocomplete="off" placeholder="Ej. Empuje A, Torso fuerza, Pierna…">
+      </label>
+      <div class="draft-head">
+        <div>
+          <span class="draft-label">Ejercicios</span>
+          <small id="draftCount">0 ejercicios</small>
+        </div>
+        <button id="addRoutineExercise" type="button" class="pill-action">
+          <svg aria-hidden="true"><use href="#plus"/></svg>
+          Añadir ejercicio
+        </button>
+      </div>
+      <div id="routineDraftList" class="draft-list"></div>
+      <p id="routineError" role="alert" hidden></p>
+    </div>
+    <div class="routine-footer">
+      <button id="deleteRoutine" type="button" class="danger-action" hidden>Eliminar</button>
+      <button id="saveRoutine" type="button" class="primary">Guardar rutina</button>
+    </div>
+  </dialog>
 
   <dialog id="instructions">
     <div class="dialog-heading">
