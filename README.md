@@ -49,15 +49,26 @@ npm run ios
 npx cap open ios
 ```
 
-Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` de plataforma prepara `dist/`, incorpora el modelo y WebAssembly locales, genera el proyecto si hace falta, declara la cámara y sincroniza los cambios. Repite el comando después de modificar `www/`. El identificador de ejemplo es `app.formagym.coach`.
+Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` de plataforma prepara `dist/`, incorpora el modelo y WebAssembly locales, genera el proyecto si hace falta, declara la cámara y sincroniza los cambios. Repite el comando después de modificar `www/`. El identificador de ejemplo es `app.formagym.coach`. En iOS, el script incluye [PrivacyInfo.xcprivacy](PrivacyInfo.xcprivacy) como recurso de la aplicación para [Filesystem](https://capacitorjs.com/docs/v8/apis/filesystem) y conserva el manifiesto si ya existe.
 
 ## Prueba con cámara
 
 1. Escoge ejercicio y objetivo. Para pesos libres, suma la barra y los discos o ambas mancuernas. Los 20 kg iniciales en press de banca y sentadilla son un ejemplo. Para dominadas y fondos sin asistencia, indica por separado peso corporal y lastre. En máquinas indica la carga seleccionada. Pulsa la guía para consultar las convenciones del ejercicio.
 2. Fija el teléfono nivelado, encuadra solo a una persona y pulsa **Activar cámara**. Para press de banca plano, apunta desde los pies del banco, ligeramente por encima del torso, con ambas muñecas, codos y hombros visibles. Para sentadilla con barra, usa una vista lateral a la altura de la cadera con piernas, tobillos y hombros visibles.
 3. Comprueba el esqueleto en la vista previa. Pulsa **Grabar serie** y sigue la indicación de inicio del ejercicio. Las líneas turquesa muestran la trayectoria reciente. Vuelve a la posición inicial para completar una repetición. Si falta seguimiento más de 450 ms, el intento en curso se descarta.
-4. Pulsa **Finalizar serie** para ver el resumen. La grabación sin audio dura hasta tres minutos. La cámara se libera al pasar a segundo plano. Si el dispositivo carece de MediaRecorder, la app conserva el análisis en directo. [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder)
-5. Revisa el vídeo original en el resumen. La web permite descargarlo. En la app empaquetada se conserva para reproducción hasta iniciar otra serie. El vídeo se mantiene en memoria, separado de la superposición.
+4. Pulsa **Finalizar serie** para ver el resumen. La grabación sin audio dura hasta tres minutos. La cámara se libera al pasar a segundo plano. Si el dispositivo carece de [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder) o [captura de canvas](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/captureStream), la app conserva el análisis en directo.
+5. Mantén Forma abierta mientras se prepara el vídeo. Puedes revisar el análisis e indicar el RIR durante la espera. Si se interrumpe el proceso, pulsa **Reintentar vídeo**. Guarda el archivo antes de pulsar **Nueva serie**.
+
+## Vídeo anotado
+
+[La grabación](www/video.js) compone la imagen con el esqueleto estabilizado y las trayectorias que ves en pantalla. El archivo incluye las anotaciones aunque se abra en otro reproductor. En medición libre e isometría se muestran el modo, el tiempo y el esqueleto.
+
+En ejercicios dinámicos, al cerrar cada repetición se conservan temporalmente las mismas muestras válidas que usa el resumen. Al finalizar la serie, un segundo pase local incorpora las mediciones al vídeo siguiendo el tiempo de cada fotograma. Tarda aproximadamente lo que dura la serie. Las bandas de datos dejan libre el encuadre del cuerpo.
+
+- La velocidad en m/s es la magnitud de la velocidad proyectada del punto seguido en ambas fases. La fuerza en N se estima únicamente durante la concéntrica si se conoce el modelo de carga. El guion indica que falta una medición fiable. Se interpola dentro de la misma fase, sin extrapolar en los extremos.
+- Cada etiqueta muestra la repetición, la aceleración concéntrica máxima en m/s² y el instante del pico. El máximo de la serie se destaca en verde. Para revisar el movimiento, pulsa una marca bajo el vídeo y la reproducción empezará unos instantes antes del pico.
+- En la web, **Descargar vídeo anotado** guarda el MP4 o WebM compatible con el navegador. En Android, **Guardar vídeo anotado** escribe en `Documentos/Forma`. En iOS y cuando Android no permite escribir ahí, [Forma abre el menú del sistema](https://capacitorjs.com/docs/v8/apis/share) para elegir destino. Elige **Guardar en Archivos** en iOS.
+- **Guardar serie** guarda las métricas por separado. El historial excluye los vídeos y las muestras por fotograma. La cámara, el análisis y la composición funcionan en el dispositivo.
 
 ## Rendimiento y progresión
 
@@ -116,7 +127,7 @@ El **momento externo por lado** se estima en N·m mediante `(kg × 9,81 / 2) × 
 
 ## Verificación
 
-Ejecuta `npm test` para comprobar el catálogo, la búsqueda, los ciclos, el encuadre y las pérdidas de seguimiento. [Las pruebas de rendimiento](tests/performance.test.mjs) cubren ambos órdenes de fase, ritmos asimétricos, pausas, pérdidas en el giro, aceleraciones conocidas, distintas frecuencias, transmisión, masa, RIR y agregación temporal. También verifican que variar solo la excéntrica conserve los resultados concéntricos. Para validar el PoC en cada móvil, contrasta el conteo con el vídeo y las estimaciones mecánicas con un sensor de referencia.
+Ejecuta `npm test` para comprobar el catálogo, la búsqueda, los ciclos, el encuadre y las pérdidas de seguimiento. [Las pruebas de rendimiento](tests/performance.test.mjs) cubren ambos órdenes de fase, ritmos asimétricos, pausas, pérdidas en el giro, aceleraciones conocidas, distintas frecuencias, transmisión, masa, RIR y agregación temporal. También verifican que variar solo la excéntrica conserve los resultados concéntricos. [Las pruebas de vídeo](tests/video.test.mjs) comprueban la sincronización de los relojes, la interpolación y la coincidencia entre las marcas y el resumen. Para validar el PoC en cada móvil, contrasta el conteo con el vídeo y las estimaciones mecánicas con un sensor de referencia.
 
 <details>
 <summary>Imagen de referencia</summary>

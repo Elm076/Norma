@@ -43,7 +43,22 @@ async function cameraPermission() {
   await writeFile(file, xml.slice(0, insertion) + entry + xml.slice(insertion));
 }
 
+async function iosPrivacyManifest() {
+  const { default: xcode } = await import('xcode');
+  const file = 'PrivacyInfo.xcprivacy';
+  const projectPath = 'ios/App/App.xcodeproj/project.pbxproj';
+  const project = xcode.project(projectPath);
+  project.parseSync();
+  if (!existsSync('ios/App/App/' + file)) await cp(file, 'ios/App/App/' + file);
+  if (project.hasFile(file)) return;
+  const group = project.findPBXGroupKey({ path: 'App' });
+  if (!group) throw new Error('No se encontró el grupo App de iOS.');
+  project.addResourceFile(file, { lastKnownFileType: 'text.xml' }, group);
+  await writeFile(projectPath, project.writeSync({ omitEmptyValues: true }));
+}
+
 await bundle();
 if (!existsSync(platform)) capacitor('add');
 await cameraPermission();
+if (platform === 'ios') await iosPrivacyManifest();
 capacitor('sync');

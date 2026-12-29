@@ -199,7 +199,8 @@ globalThis.FormaMotion = (() => {
         });
       }
       if (result.rep) {
-        result.rep.performance = FormaPerformance.analyzeRep(this.trajectory, this.model, this.details.eccentricFirst);
+        result.rep.performance = FormaPerformance.analyzeRep(this.trajectory, this.model, this.details.eccentricFirst,
+          this.onPhase && (part => this.onPhase(result.rep.number, part)));
       }
       if (!moving) this.trajectory.length = 0;
       return result;

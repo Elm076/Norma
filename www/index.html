@@ -21,7 +21,9 @@
   <script defer src="poses.js"></script>
   <script defer src="demo.js"></script>
   <script defer src="overlay.js"></script>
+  <script defer src="video.js"></script>
   <script defer src="capture.js"></script>
+  <script defer src="replay.js"></script>
   <script defer src="series.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -185,6 +187,22 @@
       <div class="results">
         <div>
           <div class="score"><strong id="score"></strong><p id="verdict"></p></div>
+          <section id="videoPanel" aria-label="Vídeo de la serie" hidden>
+            <div id="renderStatus" hidden>
+              <span id="renderLabel">Preparando vídeo…</span>
+              <progress id="renderProgress" aria-labelledby="renderLabel" max="100" value="0"></progress>
+            </div>
+            <canvas id="renderCanvas" hidden aria-label="Composición del vídeo anotado"></canvas>
+            <video id="replay" controls muted playsinline hidden></video>
+            <div id="videoPeaks" hidden>
+              <h3>Picos de aceleración</h3>
+              <div id="peakList"></div>
+            </div>
+            <a id="download" class="secondary" hidden>Descargar vídeo anotado</a>
+            <button id="saveVideo" class="secondary" hidden>Guardar vídeo anotado</button>
+            <button id="retryVideo" class="secondary" hidden>Reintentar vídeo</button>
+          </section>
+          <p id="videoNote" role="status"></p>
           <section id="performance" aria-labelledby="performanceTitle" hidden>
             <h2 id="performanceTitle">Rendimiento</h2>
             <div class="panel">
@@ -242,9 +260,6 @@
               <p id="saveStatus" role="status"></p>
             </div>
           </section>
-          <video id="replay" controls playsinline hidden></video>
-          <a id="download" class="secondary" hidden>Descargar vídeo</a>
-          <p id="videoNote"></p>
         </div>
         <div>
           <h2 id="repHeading">Por repetición</h2>
@@ -309,7 +324,7 @@
     <h3 id="setupHeading"></h3><p id="setupHint"></p>
     <h3>Graba la serie</h3>
     <p id="startHint"></p>
-    <p>Activa la cámara, revisa el encuadre y pulsa «Grabar serie». El vídeo se graba sin audio durante un máximo de 3 minutos.</p>
+    <p>Activa la cámara, revisa el encuadre y pulsa «Grabar serie». El vídeo incluye el esqueleto y dura hasta 3 minutos, sin audio. Al terminar, deja Forma abierta para incorporar las métricas. Pulsa un pico para ver ese instante.</p>
     <h3>Interpreta el resultado</h3>
     <p id="criteria"></p>
     <p id="loadHint"></p>

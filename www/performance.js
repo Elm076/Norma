@@ -46,7 +46,7 @@ globalThis.FormaPerformance = (() => {
       if (pixels >= 24 && metres >= 0.08 && metres < 0.85) scales.push(metres / pixels);
     }
     return {
-      t: (frame.timestamp ?? time) / 1000, x: (a.x + b.x) * width / 2, y: -(a.y + b.y) * height / 2,
+      t: (frame.timestamp ?? time) / 1000, time, x: (a.x + b.x) * width / 2, y: -(a.y + b.y) * height / 2,
       scale: scales.length ? median(scales) : null, width, height, index,
     };
   }
@@ -96,7 +96,7 @@ globalThis.FormaPerformance = (() => {
     return { x, y };
   }
 
-  function calculate(trajectory, model, phase = 'concentric') {
+  function calculate(trajectory, model, phase = 'concentric', onSamples) {
     const samples = trajectory.filter(Boolean);
     if (samples.length < trajectory.length * 0.85) return { reason: 'Punto de seguimiento oculto' };
     const first = samples[0];
@@ -132,6 +132,7 @@ globalThis.FormaPerformance = (() => {
       while (left > 0 && time - path[left - 1].t <= 0.25) left--;
       while (right + 1 < path.length && path[right + 1].t - time <= 0.25) right++;
       const d = derivative(path.slice(left, right + 1), time, concentric);
+      if (onSamples) d.time = samples[i].time;
       if (!Number.isFinite(d.speed) || d.speed > 5) return { reason: 'Trayectoria inestable' };
       if (concentric) {
         d.acceleration = Math.hypot(d.ax, d.ay);
@@ -146,10 +147,17 @@ globalThis.FormaPerformance = (() => {
     };
     if (concentric) result.acceleration = stats(series, 'acceleration');
     if (axis && series.every(p => p.force >= 0)) result.force = stats(series, 'force');
+    // Las derivadas usan el reloj de cámara. El vídeo se compone en el reloj
+    // de la pantalla, que incluye la vista previa y las esperas entre intentos.
+    onSamples?.(series.map(p => ({
+      time: p.time, speed: p.speed,
+      ...(result.force && { force: p.force }),
+      ...(concentric && { acceleration: p.acceleration }),
+    })));
     return result;
   }
 
-  function analyzeRep(frames, model, eccentricFirst) {
+  function analyzeRep(frames, model, eccentricFirst, onPhase) {
     // Busca el extremo respaldado por dos muestras consecutivas. Así un pico
     // aislado lejos del giro no desplaza la frontera entre las fases.
     let peak = -1, support = -Infinity;
@@ -176,8 +184,11 @@ globalThis.FormaPerformance = (() => {
     }
     const outward = frames.slice(0, left + 1), back = frames.slice(right);
     function measure(part, phase) {
-      const duration = (part.at(-1).time - part[0].time) / 1000;
-      return { duration, ...calculate(part.map(f => f.point), model, phase) };
+      const start = part[0].time, end = part.at(-1).time;
+      let samples = [];
+      const metrics = calculate(part.map(f => f.point), model, phase, onPhase && (values => { samples = values; }));
+      onPhase?.({ phase, start, end, samples });
+      return { duration: (end - start) / 1000, ...metrics };
     }
     return {
       concentric: measure(eccentricFirst ? back : outward, 'concentric'),

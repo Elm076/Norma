@@ -172,7 +172,16 @@ meter::-webkit-meter-optimum-value { background: var(--meter-fill); border-radiu
 .score { background: #164b36; color: white; border-radius: 22px; padding: 28px }
 .score strong { font-size: clamp(32px, 10.4vw, 53px); letter-spacing: -.06em; color: var(--lime) }
 .score p { margin-top: 6px; line-height: 1.5 }
-#replay { max-height: 46vh; width: 100%; background: #101914; border-radius: 18px; margin-top: 14px }
+#replay, #renderCanvas { display: block; max-height: 54vh; width: 100%; object-fit: contain; background: #101914; border-radius: 18px; margin-top: 14px }
+#renderStatus { margin-top: 18px; font-size: 15px; font-weight: 600 }
+#renderProgress { width: 100%; height: 8px; display: block; margin-top: 8px; accent-color: var(--accent) }
+#videoPeaks h3 { margin: 14px 0 8px; font-size: 16px }
+#peakList { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 5px }
+#peakList button { flex: none; flex-direction: column; align-items: flex-start; gap: 4px; background: var(--surface); border-radius: 14px; padding: 10px 12px; border: 1px solid var(--border); font-size: 13px }
+#peakList .best { color: var(--green); background: var(--selected); border-color: var(--accent) }
+#peakList strong { font-size: 16px }
+#videoPanel .secondary { color: var(--green); height: 48px; font-size: 16px }
+#videoPanel .secondary:disabled { opacity: .7 }
 #videoNote, #repList p { font-size: 14px; color: var(--muted); line-height: 1.5; margin-top: 8px }
 #repList { margin-bottom: 24px }
 .rep { padding: 17px 0; border-bottom: 1px solid var(--border) }

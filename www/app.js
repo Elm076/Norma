@@ -5,7 +5,6 @@
   const number = value => String(value).replace('.', ',');
   const sections = ['setup', 'live', 'summary'];
   let session;
-  let replayUrl;
 
   function show(section) {
     for (const id of sections) byId(id).hidden = id !== section;
@@ -193,6 +192,7 @@
     try {
       const frame = s.demo ? FormaDemo.frame(s.exercise, s.goal, elapsed) : s.capture.read(time);
       s.overlay.draw(frame, time, s.capture?.mirrored);
+      if (s.running) s.capture?.recording?.draw(elapsed);
       if (frame) {
         s.lastFrame = time;
         analyze(s, frame, time);
@@ -219,12 +219,20 @@
     byId('flip').hidden = true;
     byId('stop').hidden = false;
     byId('clock').hidden = false;
-    const recording = !s.demo && s.capture.startRecording();
+    const mode = s.details.hold ? 'Isometría' : s.details.observe ? 'Medición libre' : null;
+    const recording = !s.demo && s.capture.startRecording(byId('skeleton'), mode);
+    if (recording) {
+      s.started = performance.now();
+      if (!mode) {
+        s.timeline = new FormaVideo.Timeline(s.started);
+        s.coach.onPhase = (number, part) => s.timeline.add(number, part);
+      }
+    }
     byId('status').classList.toggle('recording', recording);
     byId('status').textContent = s.demo ? 'Demo' : recording ? 'Grabando' : 'En directo';
     byId('liveNote').textContent = s.demo ? (s.details.observe ? 'Ejemplo de medición del ángulo' :
       s.details.hold ? 'Simulación de una serie isométrica' : 'Simulación de 3 repeticiones') :
-      recording ? 'Vídeo sin audio · Máximo 3 min' : 'Grabación no disponible. Análisis en directo sin guardar vídeo.';
+      recording ? 'Vídeo con esqueleto · Sin audio · Máximo 3 min' : 'Grabación no disponible. Análisis en directo sin guardar vídeo.';
     if (s.details.hold || s.details.observe) displaySample(s, null);
     setHint('Serie iniciada', s.details.start);
   }
@@ -402,38 +410,23 @@
     s.finishing = true;
     cancelAnimationFrame(s.animation);
     byId('stop').disabled = true;
+    const duration = Math.max(1, performance.now() - s.started);
     const video = await s.capture?.close();
     session = null;
     showResults(s);
-    byId('replay').hidden = !video;
-    byId('download').hidden = !video || native;
-    if (video) {
-      replayUrl = URL.createObjectURL(video);
-      byId('replay').src = replayUrl;
-      byId('download').href = replayUrl;
-      byId('download').download = 'forma-' + Date.now() + (video.type.includes('mp4') ? '.mp4' : '.webm');
-    }
-    const videoHint = native ? 'La reproducción está disponible hasta iniciar otra serie.' :
-      'Descarga el vídeo antes de iniciar otra serie.';
     let demoHint = 'Movimiento simulado con cambio de variante en la segunda repetición.';
     if (s.details.observe) demoHint = 'Ángulos simulados para ilustrar la medición.';
     else if (s.details.hold) demoHint = 'Simulación de una elevación lateral sostenida.';
     else if (s.details.range) demoHint = s.goal === 0 ?
       'La segunda repetición simulada tiene menos recorrido.' : 'La segunda repetición simulada es más rápida.';
-    const note = video ? videoHint : s.demo ? demoHint : 'No se generó un vídeo.';
-    byId('videoNote').textContent = [message, note].filter(Boolean).join(' ');
+    const note = video ? '' : s.demo ? demoHint : 'No se generó un vídeo.';
     show('summary');
+    FormaReplay.show(video, s.timeline, duration, [message, note].filter(Boolean).join(' '));
+    s.coach.onPhase = s.timeline = null;
   }
 
   function reset() {
-    if (replayUrl) {
-      byId('replay').pause();
-      byId('replay').removeAttribute('src');
-      byId('replay').load();
-      byId('download').removeAttribute('href');
-      URL.revokeObjectURL(replayUrl);
-      replayUrl = null;
-    }
+    FormaReplay.reset();
     show('setup');
   }
 

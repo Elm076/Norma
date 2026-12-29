@@ -25,9 +25,7 @@ globalThis.FormaCapture = (() => {
     }
   }
 
-  function canRecord() {
-    return typeof MediaRecorder !== 'undefined';
-  }
+  const { canRecord } = FormaVideo;
 
   function stopTracks(stream) {
     stream?.getTracks().forEach(track => track.stop());
@@ -94,32 +92,11 @@ globalThis.FormaCapture = (() => {
       };
     }
 
-    startRecording() {
-      if (!canRecord()) return false;
-      const chunks = [];
+    startRecording(skeleton, mode) {
+      if (!canRecord() || !this.video.videoWidth) return false;
       try {
-        const mimeType = ['video/mp4', 'video/webm;codecs=vp8', 'video/webm']
-          .find(type => MediaRecorder.isTypeSupported?.(type));
-        const recorder = new MediaRecorder(this.stream, {
-          ...(mimeType && { mimeType }), videoBitsPerSecond: 2500000,
-        });
-        recorder.ondataavailable = event => {
-          if (event.data.size) chunks.push(event.data);
-        };
-        let failed = false;
-        const finished = new Promise(resolve => {
-          recorder.onstop = () => {
-            const type = recorder.mimeType || chunks[0]?.type;
-            resolve(chunks.length && !failed ? new Blob(chunks, { type }) : null);
-          };
-          recorder.onerror = () => {
-            failed = true;
-            resolve(null);
-            this.onInterrupt('Se interrumpió la grabación.');
-          };
-        });
-        recorder.start(1000);
-        this.recording = { recorder, finished };
+        this.recording = FormaVideo.camera(this.video, skeleton, this.mirrored, mode,
+          () => this.onInterrupt('Se interrumpió la grabación.'));
         return true;
       } catch {
         return false;
@@ -128,24 +105,14 @@ globalThis.FormaCapture = (() => {
 
     async close() {
       this.closed = true;
-      const recording = this.recording;
+      const clip = this.recording?.stop();
       this.recording = null;
-      if (recording?.recorder.state === 'recording') recording.recorder.stop();
       stopTracks(this.stream);
       this.stream = null;
       this.video.srcObject = null;
       this.detector?.close();
       this.detector = null;
-      if (!recording) return null;
-      let timeout;
-      try {
-        return await Promise.race([
-          recording.finished,
-          new Promise(resolve => { timeout = setTimeout(() => resolve(null), 5000); }),
-        ]);
-      } finally {
-        clearTimeout(timeout);
-      }
+      return clip ?? null;
     }
   }
 
