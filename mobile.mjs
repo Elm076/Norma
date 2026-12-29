@@ -16,7 +16,9 @@ async function bundle() {
   await cp('www', 'dist', { recursive: true });
   const initialRoutines = 'dist/hevy-initial.js';
   await rm(initialRoutines, { force: true });
-  const importFile = process.env.FORMA_HEVY_ROUTINES_FILE;
+  const localRoutines = 'rutinas-hevy.local.json';
+  const importFile = process.env.FORMA_HEVY_ROUTINES_FILE ??
+    (existsSync(localRoutines) ? localRoutines : '');
   if (importFile) {
     const routines = JSON.parse(await readFile(importFile, 'utf8'));
     const indexPath = 'dist/index.html';

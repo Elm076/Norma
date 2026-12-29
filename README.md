@@ -57,7 +57,9 @@ En **Mis rutinas**, pulsa **Importar Hevy** y selecciona un JSON con las rutinas
 
 Abre el editor de una rutina para añadir o cambiar las **Notas del ejercicio**. Al seleccionar un ejercicio en la rutina activa, puedes leer sus notas y consultar las series originales de Hevy. **Peso inicial** es el valor que se carga para preparar el análisis de la serie.
 
-Una compilación personal puede incluir un archivo local mediante `FORMA_HEVY_ROUTINES_FILE=/ruta/rutinas-hevy.json npm run android` o su equivalente con `npm run ios`. Forma importa esas rutinas al primer arranque. El archivo queda dentro de esa compilación, que se debe distribuir solo a su destinatario.
+Guarda el archivo como `rutinas-hevy.local.json` en la raíz de la app, junto a `package.json`, para incluirlo al ejecutar `npm run android` o `npm run ios`. Git ignora ese archivo. Forma importa las rutinas una vez por instalación, conservando las que ya estén guardadas.
+
+Para usar otro archivo, indica su ruta en `FORMA_HEVY_ROUTINES_FILE`. Para preparar una compilación destinada a otras personas, ejecuta `FORMA_HEVY_ROUTINES_FILE= npm run android` o su equivalente en iOS. Así el paquete se genera sin datos personales.
 
 ## Prueba con cámara
 
