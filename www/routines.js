@@ -3,15 +3,61 @@ globalThis.FormaRoutines = (() => {
   const storageKey = 'forma.routines.v1';
   const activeKey = 'forma.routines.active.v1';
   const initialImportKey = 'forma.routines.hevy-initial.v1';
+  const logsKey = 'forma.routines.logs.v1';
+  const draftsKey = 'forma.routines.drafts.v1';
   const maxNameLength = 60;
   const maxSets = 20;
   const maxKg = 999;
+  const maxReps = 999;
   const maxNotesLength = 4000;
+  const maxLogsPerRoutine = 50;
+  const rirOptions = [
+    { value: '0', label: 'Fallo' },
+    { value: '1', label: '1' },
+    { value: '2', label: '2' },
+    { value: '3', label: '3' },
+    { value: '4', label: '4' },
+    { value: '5', label: '5' },
+    { value: '6', label: '6' },
+  ];
+  const validRir = new Set(rirOptions.map(option => option.value));
 
   const clone = value => JSON.parse(JSON.stringify(value));
   const round2 = value => Math.round(value * 100) / 100;
   const formatNum = value => String(round2(value)).replace('.', ',');
   const notesText = value => typeof value === 'string' ? value.trim() : '';
+
+  function exerciseSlotKey(items, index) {
+    const target = items[index]?.exercise;
+    if (!target) return '';
+    let occurrence = 0;
+    for (let i = 0; i < index; i++) {
+      if (items[i]?.exercise === target) occurrence++;
+    }
+    return target + '#' + occurrence;
+  }
+
+  function parseReps(raw) {
+    const text = String(raw ?? '').trim();
+    if (!text) return null;
+    if (!/^\d+$/.test(text)) return NaN;
+    const value = Number(text);
+    return value >= 1 && value <= maxReps ? value : NaN;
+  }
+
+  function parseLoggedKg(raw) {
+    if (raw === null || raw === undefined) return null;
+    const text = String(raw).trim().replace(',', '.');
+    if (!text) return null;
+    if (!/^\d*(\.\d{0,2})?$/.test(text)) return NaN;
+    const value = Number(text);
+    return Number.isFinite(value) && value >= 0 && value <= maxKg ? round2(value) : NaN;
+  }
+
+  function sanitizeRir(raw) {
+    const text = String(raw ?? '').trim();
+    return validRir.has(text) ? text : '';
+  }
 
   function itemDetails(raw) {
     const plan = FormaHevyRoutines.normalizePlan(raw.plan);
@@ -120,6 +166,8 @@ globalThis.FormaRoutines = (() => {
   function createStore(storage = globalThis.localStorage, exercises = globalThis.FormaExercises) {
     let routines = [];
     let activeId = null;
+    let drafts = {};
+    let logs = {};
 
     function readRaw(key) {
       try { return storage?.getItem(key) ?? null; } catch { return null; }
@@ -133,6 +181,17 @@ globalThis.FormaRoutines = (() => {
         return true;
       } catch {
         return false;
+      }
+    }
+
+    function readJsonObject(key) {
+      const raw = readRaw(key);
+      if (!raw) return {};
+      try {
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch {
+        return {};
       }
     }
 
@@ -157,6 +216,8 @@ globalThis.FormaRoutines = (() => {
       }
       const savedActive = readRaw(activeKey);
       activeId = routines.some(r => r.id === savedActive) ? savedActive : null;
+      drafts = readJsonObject(draftsKey);
+      logs = readJsonObject(logsKey);
       return list();
     }
 
@@ -211,7 +272,128 @@ globalThis.FormaRoutines = (() => {
       }
       routines = next;
       if (activeId === id) setActiveId(null);
+      if (Object.hasOwn(drafts, id)) {
+        delete drafts[id];
+        writeRaw(draftsKey, JSON.stringify(drafts));
+      }
+      if (Object.hasOwn(logs, id)) {
+        delete logs[id];
+        writeRaw(logsKey, JSON.stringify(logs));
+      }
       return { ok: true };
+    }
+
+    function updateItemNotes(routineId, itemIndex, rawNotes) {
+      const idx = routines.findIndex(r => r.id === routineId);
+      if (idx < 0 || !routines[idx].items[itemIndex]) return { ok: false, error: 'Ejercicio no encontrado.' };
+      const cleanNotes = typeof rawNotes === 'string' ? rawNotes.slice(0, maxNotesLength) : '';
+      const next = routines.map((routine, rIdx) => {
+        if (rIdx !== idx) return routine;
+        return {
+          ...routine,
+          updatedAt: Date.now(),
+          items: routine.items.map((item, iIdx) => (
+            iIdx === itemIndex ? { ...item, notes: cleanNotes } : item
+          )),
+        };
+      });
+      if (!writeRaw(storageKey, JSON.stringify(next))) {
+        return { ok: false, error: 'No se pudo guardar el comentario en el dispositivo.' };
+      }
+      routines = next;
+      return { ok: true };
+    }
+
+    function getDraftSet(routineId, slotKey, setIndex) {
+      const entry = drafts?.[routineId]?.[slotKey]?.[setIndex];
+      return {
+        reps: typeof entry?.reps === 'string' ? entry.reps : '',
+        kg: typeof entry?.kg === 'string' ? entry.kg : '',
+        rir: sanitizeRir(entry?.rir),
+      };
+    }
+
+    function updateDraftSet(routineId, slotKey, setIndex, patch) {
+      if (!routineId || !slotKey || setIndex < 0 || setIndex >= maxSets) return false;
+      const nextDrafts = clone(drafts);
+      if (!nextDrafts[routineId] || typeof nextDrafts[routineId] !== 'object') nextDrafts[routineId] = {};
+      if (!Array.isArray(nextDrafts[routineId][slotKey])) nextDrafts[routineId][slotKey] = [];
+      const current = getDraftSet(routineId, slotKey, setIndex);
+      nextDrafts[routineId][slotKey][setIndex] = {
+        reps: patch.reps !== undefined ? String(patch.reps).slice(0, 4) : current.reps,
+        kg: patch.kg !== undefined ? String(patch.kg).slice(0, 6) : current.kg,
+        rir: patch.rir !== undefined ? sanitizeRir(patch.rir) : current.rir,
+      };
+      if (!writeRaw(draftsKey, JSON.stringify(nextDrafts))) return false;
+      drafts = nextDrafts;
+      return true;
+    }
+
+    function getLastWorkout(routineId) {
+      const listForRoutine = logs?.[routineId];
+      if (!Array.isArray(listForRoutine) || !listForRoutine.length) return null;
+      return clone(listForRoutine[0]);
+    }
+
+    function getPreviousSet(routineId, slotKey, setIndex) {
+      const last = logs?.[routineId]?.[0];
+      const entry = last?.setsBySlot?.[slotKey]?.[setIndex];
+      if (!entry || typeof entry !== 'object') return null;
+      return {
+        reps: typeof entry.reps === 'number' && Number.isFinite(entry.reps) ? entry.reps : null,
+        kg: typeof entry.kg === 'number' && Number.isFinite(entry.kg) ? entry.kg : null,
+        rir: sanitizeRir(entry.rir),
+      };
+    }
+
+    function saveWorkout(routineId) {
+      const routine = routines.find(r => r.id === routineId);
+      if (!routine) return { ok: false, error: 'Rutina no encontrada.' };
+      const setsBySlot = {};
+      let recordedCount = 0;
+
+      for (let i = 0; i < routine.items.length; i++) {
+        const item = routine.items[i];
+        const details = exercises?.[item.exercise];
+        const slotKey = exerciseSlotKey(routine.items, i);
+        const rows = [];
+        for (let s = 0; s < item.sets; s++) {
+          const entry = getDraftSet(routineId, slotKey, s);
+          const reps = parseReps(entry.reps);
+          if (Number.isNaN(reps)) {
+            return { ok: false, error: 'Revisa las repeticiones en ' + (details?.name || 'el ejercicio') + ' (serie ' + (s + 1) + ').' };
+          }
+          const kg = parseLoggedKg(entry.kg);
+          if (Number.isNaN(kg)) {
+            return { ok: false, error: 'Revisa el peso en ' + (details?.name || 'el ejercicio') + ' (serie ' + (s + 1) + ').' };
+          }
+          const rir = sanitizeRir(entry.rir);
+          if (reps !== null || kg !== null) recordedCount++;
+          rows.push({ reps, kg, rir });
+        }
+        setsBySlot[slotKey] = rows;
+      }
+
+      if (!recordedCount) {
+        return { ok: false, error: 'Introduce al menos una serie (repeticiones o peso) antes de guardar el entreno.' };
+      }
+
+      const workout = { id: makeId(), routineId, savedAt: Date.now(), setsBySlot };
+      const existingLogs = Array.isArray(logs[routineId]) ? logs[routineId] : [];
+      const nextLogs = {
+        ...logs,
+        [routineId]: [workout, ...existingLogs].slice(0, maxLogsPerRoutine),
+      };
+      const nextDrafts = clone(drafts);
+      delete nextDrafts[routineId];
+
+      if (!writeRaw(logsKey, JSON.stringify(nextLogs))) {
+        return { ok: false, error: 'No se pudo guardar el entrenamiento en el dispositivo.' };
+      }
+      writeRaw(draftsKey, JSON.stringify(nextDrafts));
+      logs = nextLogs;
+      drafts = nextDrafts;
+      return { ok: true, workout: clone(workout), recordedSets: recordedCount };
     }
 
     function importHevy(data) {
@@ -248,7 +430,10 @@ globalThis.FormaRoutines = (() => {
     }
 
     load();
-    return { load, list, get, save, remove, importHevy, importInitialHevy, getActiveId, setActiveId };
+    return {
+      load, list, get, save, remove, importHevy, importInitialHevy, getActiveId, setActiveId,
+      updateItemNotes, getDraftSet, updateDraftSet, getLastWorkout, getPreviousSet, saveWorkout,
+    };
   }
 
   function itemSummary(item, exercises) {
@@ -283,6 +468,8 @@ globalThis.FormaRoutines = (() => {
     const activePanel = byId('activeRoutine');
     const activeName = byId('activeRoutineName');
     const activeSteps = byId('activeRoutineSteps');
+    const saveWorkoutBtn = byId('saveWorkout');
+    const workoutSaveStatus = byId('workoutSaveStatus');
     const importButton = byId('importHevy');
     const hevyFile = byId('hevyFile');
     const importStatus = byId('hevyImportStatus');
@@ -300,12 +487,34 @@ globalThis.FormaRoutines = (() => {
     const editorTitle = byId('routineEditorTitle');
 
     let activeItemIndex = -1;
+    let expandedItemIndex = -1;
     let draft = null;
     let confirmDelete = false;
+    let workoutFeedback = null;
 
     function showError(message = '') {
       errorEl.hidden = !message;
       errorEl.textContent = message;
+    }
+
+    function setWorkoutStatus(message = '', warn = false) {
+      workoutFeedback = message ? { message, warn } : null;
+      if (!workoutSaveStatus) return;
+      workoutSaveStatus.hidden = !message;
+      workoutSaveStatus.textContent = message;
+      workoutSaveStatus.classList.toggle('warn', warn);
+    }
+
+    function itemForAnalysis(routine, index) {
+      const item = routine?.items?.[index];
+      if (!item) return null;
+      const slotKey = exerciseSlotKey(routine.items, index);
+      let latestKg = null;
+      for (let s = 0; s < item.sets; s++) {
+        const parsed = parseLoggedKg(store.getDraftSet(routine.id, slotKey, s).kg);
+        if (parsed !== null && !Number.isNaN(parsed)) latestKg = parsed;
+      }
+      return latestKg !== null ? { ...item, kg: latestKg } : item;
     }
 
     function applyItem(routine, index, openAnalysis = false) {
@@ -313,8 +522,9 @@ globalThis.FormaRoutines = (() => {
       if (!item) return;
       store.setActiveId(routine.id);
       activeItemIndex = index;
-      if (openAnalysis && onAnalyze) onAnalyze(item);
-      else onApply(item);
+      const payload = openAnalysis ? itemForAnalysis(routine, index) : item;
+      if (openAnalysis && onAnalyze) onAnalyze(payload);
+      else onApply(payload);
       render();
     }
 
@@ -336,46 +546,168 @@ globalThis.FormaRoutines = (() => {
       return visual;
     }
 
-    function buildStepExtra(item) {
-      if (!item?.notes && !item?.plan) return null;
-      const extra = document.createElement('div');
-      extra.className = 'routine-step-extra';
-      if (item.notes) {
-        const notes = document.createElement('p');
-        notes.className = 'routine-notes';
-        notes.textContent = item.notes;
-        extra.append(notes);
+    function buildExercisePanel(active, item, index, details) {
+      const slotKey = exerciseSlotKey(active.items, index);
+      const panel = document.createElement('div');
+      panel.className = 'routine-step-panel';
+
+      // 1. Comentario del usuario del ejercicio
+      const commentBox = document.createElement('label');
+      commentBox.className = 'step-comment-box';
+      const commentLabel = document.createElement('span');
+      commentLabel.className = 'step-comment-label';
+      commentLabel.textContent = 'Comentario del ejercicio';
+      const commentInput = document.createElement('textarea');
+      commentInput.className = 'step-comment-input';
+      const lineCount = item.notes ? item.notes.split('\n').length : 1;
+      commentInput.rows = Math.min(4, Math.max(2, lineCount));
+      commentInput.maxLength = maxNotesLength;
+      commentInput.placeholder = 'Sin comentarios. Toca para añadir notas de agarre, postura o sensaciones…';
+      commentInput.setAttribute('aria-label', 'Comentario de ' + details.name);
+      commentInput.value = item.notes ?? '';
+      commentInput.oninput = () => {
+        item.notes = commentInput.value;
+        store.updateItemNotes(active.id, index, commentInput.value);
+      };
+      commentBox.append(commentLabel, commentInput);
+      panel.append(commentBox);
+
+      // 2. Franjas horizontales para cada serie del ejercicio
+      const setsTable = document.createElement('div');
+      setsTable.className = 'sets-table';
+      setsTable.setAttribute('role', 'group');
+      setsTable.setAttribute('aria-label', 'Series de ' + details.name);
+
+      const header = document.createElement('div');
+      header.className = 'set-row set-row-head';
+      header.setAttribute('aria-hidden', 'true');
+      const cols = [
+        ['Serie', 'Número de serie del ejercicio'],
+        ['Rep. ant.', 'Repeticiones en el entreno anterior'],
+        ['Kg ant.', 'Peso en el entreno anterior'],
+        ['Reps', 'Repeticiones realizadas'],
+        ['Peso', 'Peso en kilogramos'],
+        ['RIR', 'Repeticiones en recámara'],
+      ];
+      for (const [text, tip] of cols) {
+        const span = document.createElement('span');
+        span.textContent = text;
+        span.title = tip;
+        header.append(span);
       }
+      setsTable.append(header);
+
+      for (let s = 0; s < item.sets; s++) {
+        const setNum = s + 1;
+        const prev = store.getPreviousSet(active.id, slotKey, s);
+        const current = store.getDraftSet(active.id, slotKey, s);
+
+        const strip = document.createElement('div');
+        strip.className = 'set-row';
+
+        // Número de serie (relativo al ejercicio)
+        const numCell = document.createElement('span');
+        numCell.className = 'set-index';
+        numCell.textContent = String(setNum);
+        numCell.setAttribute('aria-label', 'Serie ' + setNum);
+
+        // Repeticiones del entreno anterior ('-' si no hay registro previo)
+        const prevReps = document.createElement('span');
+        prevReps.className = 'set-prev';
+        prevReps.dataset.field = 'prev-reps';
+        prevReps.textContent = prev?.reps != null ? String(prev.reps) : '-';
+        prevReps.setAttribute('aria-label', 'Repeticiones anteriores serie ' + setNum);
+
+        // Peso del entreno anterior ('-' si no hay registro previo)
+        const prevKg = document.createElement('span');
+        prevKg.className = 'set-prev';
+        prevKg.dataset.field = 'prev-kg';
+        prevKg.textContent = prev?.kg != null ? formatNum(prev.kg) : '-';
+        prevKg.setAttribute('aria-label', 'Peso anterior serie ' + setNum);
+
+        // Número de repeticiones (manual por teclado)
+        const repsInput = document.createElement('input');
+        repsInput.type = 'text';
+        repsInput.inputMode = 'numeric';
+        repsInput.maxLength = 3;
+        repsInput.autocomplete = 'off';
+        repsInput.className = 'set-input';
+        repsInput.placeholder = '0';
+        repsInput.value = current.reps;
+        repsInput.setAttribute('aria-label', 'Repeticiones serie ' + setNum + ' de ' + details.name);
+        repsInput.oninput = () => {
+          store.updateDraftSet(active.id, slotKey, s, { reps: repsInput.value });
+          if (workoutFeedback) setWorkoutStatus('');
+        };
+
+        // Peso (manual por teclado)
+        const kgInput = document.createElement('input');
+        kgInput.type = 'text';
+        kgInput.inputMode = 'decimal';
+        kgInput.maxLength = 6;
+        kgInput.autocomplete = 'off';
+        kgInput.className = 'set-input';
+        kgInput.placeholder = item.kg > 0 ? formatNum(item.kg) : '0';
+        kgInput.value = current.kg;
+        kgInput.setAttribute('aria-label', 'Peso en kg serie ' + setNum + ' de ' + details.name);
+        kgInput.oninput = () => {
+          store.updateDraftSet(active.id, slotKey, s, { kg: kgInput.value });
+          if (workoutFeedback) setWorkoutStatus('');
+        };
+
+        // RIR (desplegable desde "Fallo" hasta "6")
+        const rirSelect = document.createElement('select');
+        rirSelect.className = 'set-select';
+        rirSelect.setAttribute('aria-label', 'RIR serie ' + setNum + ' de ' + details.name);
+        rirSelect.add(new Option('—', ''));
+        for (const opt of rirOptions) {
+          rirSelect.add(new Option(opt.label, opt.value));
+        }
+        rirSelect.value = current.rir;
+        rirSelect.onchange = () => {
+          store.updateDraftSet(active.id, slotKey, s, { rir: rirSelect.value });
+          if (workoutFeedback) setWorkoutStatus('');
+        };
+
+        strip.append(numCell, prevReps, prevKg, repsInput, kgInput, rirSelect);
+        setsTable.append(strip);
+      }
+      panel.append(setsTable);
+
       if (item.plan) {
-        const details = document.createElement('details');
+        const planDetails = document.createElement('details');
+        planDetails.className = 'step-hevy-plan';
         const summary = document.createElement('summary');
         const rest = item.plan.restSeconds;
-        summary.textContent = 'Series de Hevy' + (rest ? ' · ' + rest + ' s de descanso' : '');
+        summary.textContent = 'Plan importado de Hevy' + (rest ? ' · ' + rest + ' s de descanso' : '');
         const list = document.createElement('ol');
         for (const set of item.plan.sets) {
           const row = document.createElement('li');
           row.textContent = setSummary(set);
           list.append(row);
         }
-        details.append(summary, list);
-        extra.append(details);
+        planDetails.append(summary, list);
+        panel.append(planDetails);
       }
-      return extra;
+
+      return panel;
     }
 
     function renderActive(routines) {
       const active = routines.find(r => r.id === store.getActiveId());
       activePanel.hidden = !active;
       if (!active) return null;
+      if (expandedItemIndex >= active.items.length) expandedItemIndex = -1;
       activeName.textContent = active.name;
       activeSteps.dataset.routine = active.id;
       activeSteps.replaceChildren();
       active.items.forEach((item, index) => {
         const details = exercises[item.exercise];
         if (!details) return;
+        const isExpanded = index === expandedItemIndex;
         const isCurrent = index === activeItemIndex;
         const card = document.createElement('div');
-        card.className = 'routine-step-card';
+        card.className = 'routine-step-card' + (isExpanded ? ' expanded' : '');
         card.setAttribute('aria-current', isCurrent ? 'true' : 'false');
 
         const row = document.createElement('div');
@@ -385,6 +717,7 @@ globalThis.FormaRoutines = (() => {
         btn.type = 'button';
         btn.className = 'routine-step';
         btn.setAttribute('aria-current', isCurrent ? 'true' : 'false');
+        btn.setAttribute('aria-expanded', String(isExpanded));
         const visual = makeStepVisual(item.exercise, index, 'routine-step-thumb');
         const body = document.createElement('span');
         body.className = 'step-body';
@@ -393,27 +726,65 @@ globalThis.FormaRoutines = (() => {
         const meta = document.createElement('small');
         meta.textContent = itemSummary(item, exercises);
         body.append(title, meta);
-        btn.append(visual, body);
-        btn.onclick = () => applyItem(active, index, false);
+        const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        chevron.setAttribute('class', 'step-chevron');
+        chevron.setAttribute('aria-hidden', 'true');
+        const chevUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        chevUse.setAttribute('href', '#chevron');
+        chevron.append(chevUse);
+        btn.append(visual, body, chevron);
+        btn.onclick = () => {
+          if (expandedItemIndex === index) {
+            expandedItemIndex = -1;
+            render();
+          } else {
+            expandedItemIndex = index;
+            applyItem(active, index, false);
+          }
+        };
 
         const analyzeBtn = document.createElement('button');
         analyzeBtn.type = 'button';
         analyzeBtn.className = 'routine-step-go';
         analyzeBtn.setAttribute('aria-label', 'Analizar ' + details.name);
         analyzeBtn.innerHTML = '<svg aria-hidden="true"><use href="#camera"/></svg><span>Analizar</span>';
-        analyzeBtn.onclick = () => applyItem(active, index, true);
+        analyzeBtn.onclick = () => {
+          expandedItemIndex = index;
+          applyItem(active, index, true);
+        };
 
         row.append(btn, analyzeBtn);
         card.append(row);
 
-        const extra = buildStepExtra(item);
-        if (extra) card.append(extra);
+        if (isExpanded) {
+          card.append(buildExercisePanel(active, item, index, details));
+        }
         activeSteps.append(card);
       });
+      if (saveWorkoutBtn) {
+        saveWorkoutBtn.onclick = () => {
+          const result = store.saveWorkout(active.id);
+          if (!result.ok) {
+            setWorkoutStatus(result.error, true);
+            return;
+          }
+          setWorkoutStatus('Entreno guardado · Ya aparece como referencia en el entreno anterior.');
+          render();
+        };
+      }
+      if (workoutFeedback) {
+        workoutSaveStatus.hidden = false;
+        workoutSaveStatus.textContent = workoutFeedback.message;
+        workoutSaveStatus.classList.toggle('warn', workoutFeedback.warn);
+      } else if (workoutSaveStatus) {
+        workoutSaveStatus.hidden = true;
+      }
       byId('editActiveRoutine').onclick = () => openEditor(active);
       byId('closeActiveRoutine').onclick = () => {
         store.setActiveId(null);
         activeItemIndex = -1;
+        expandedItemIndex = -1;
+        setWorkoutStatus('');
         render();
       };
       return active;
@@ -452,11 +823,14 @@ globalThis.FormaRoutines = (() => {
 
         mainBtn.append(title, stats, preview);
         mainBtn.onclick = () => {
+          setWorkoutStatus('');
           if (store.getActiveId() === routine.id) {
             store.setActiveId(null);
             activeItemIndex = -1;
+            expandedItemIndex = -1;
             render();
           } else {
+            expandedItemIndex = -1;
             applyItem(routine, 0, false);
             activePanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
@@ -749,9 +1123,12 @@ globalThis.FormaRoutines = (() => {
     dialog.onclose = () => resetDeleteState();
 
     window.addEventListener('storage', event => {
-      if (event.key === storageKey || event.key === activeKey || event.key === null) {
+      if (event.key === storageKey || event.key === activeKey || event.key === logsKey || event.key === draftsKey || event.key === null) {
         store.load();
-        if (!store.getActiveId()) activeItemIndex = -1;
+        if (!store.getActiveId()) {
+          activeItemIndex = -1;
+          expandedItemIndex = -1;
+        }
         render();
       }
     });
@@ -768,5 +1145,5 @@ globalThis.FormaRoutines = (() => {
     };
   }
 
-  return { createStore, validateDraft, mount, storageKey, activeKey };
+  return { createStore, validateDraft, mount, exerciseSlotKey, rirOptions, storageKey, activeKey, logsKey, draftsKey };
 })();

@@ -203,3 +203,58 @@ test('la importación incluida con una instalación solo se aplica una vez', () 
   assert.equal(reloaded.importInitialHevy(data), undefined);
   assert.deepEqual(reloaded.list(), []);
 });
+
+test('registra series por ejercicio, guarda entrenos y recupera el entreno anterior con RIR de Fallo a 6', () => {
+  assert.deepEqual(
+    FormaRoutines.rirOptions.map(o => o.label),
+    ['Fallo', '1', '2', '3', '4', '5', '6'],
+  );
+  const storage = memoryStorage();
+  const store = FormaRoutines.createStore(storage, FormaExercises);
+  const { routine } = store.save({
+    name: 'Empuje',
+    items: [
+      { exercise: 'bench', goal: 0, sets: 3, kg: 80, notes: 'Pausa en el pecho' },
+      { exercise: 'dip', goal: 0, sets: 2, kg: 10 },
+    ],
+  });
+  const benchSlot = FormaRoutines.exerciseSlotKey(routine.items, 0);
+  const dipSlot = FormaRoutines.exerciseSlotKey(routine.items, 1);
+
+  // Sin entrenos previos registrados: no hay registro anterior (la UI muestra "-").
+  assert.equal(store.getLastWorkout(routine.id), null);
+  assert.equal(store.getPreviousSet(routine.id, benchSlot, 0), null);
+  assert.equal(store.saveWorkout(routine.id).ok, false);
+
+  // Rellena las series manualmente y actualiza el comentario del ejercicio.
+  assert.equal(store.updateItemNotes(routine.id, 0, 'Pausa de 1 s abajo').ok, true);
+  assert.equal(store.updateDraftSet(routine.id, benchSlot, 0, { reps: '10', kg: '80', rir: '2' }), true);
+  assert.equal(store.updateDraftSet(routine.id, benchSlot, 1, { reps: '8', kg: '82,5', rir: '0' }), true);
+  assert.equal(store.updateDraftSet(routine.id, dipSlot, 0, { reps: '12', kg: '10', rir: '6' }), true);
+
+  // El borrador y el comentario persisten tras recargar la app.
+  const midReload = FormaRoutines.createStore(storage, FormaExercises);
+  assert.equal(midReload.get(routine.id).items[0].notes, 'Pausa de 1 s abajo');
+  assert.deepEqual(midReload.getDraftSet(routine.id, benchSlot, 1), { reps: '8', kg: '82,5', rir: '0' });
+
+  // Valida errores de formato antes de guardar.
+  midReload.updateDraftSet(routine.id, benchSlot, 2, { reps: 'abc' });
+  assert.equal(midReload.saveWorkout(routine.id).ok, false);
+  midReload.updateDraftSet(routine.id, benchSlot, 2, { reps: '' });
+
+  // Guarda el entreno y comprueba que pasa a ser el entreno anterior y limpia el borrador.
+  const saved = midReload.saveWorkout(routine.id);
+  assert.equal(saved.ok, true);
+  assert.equal(saved.recordedSets, 3);
+
+  const nextSession = FormaRoutines.createStore(storage, FormaExercises);
+  assert.deepEqual(nextSession.getPreviousSet(routine.id, benchSlot, 0), { reps: 10, kg: 80, rir: '2' });
+  assert.deepEqual(nextSession.getPreviousSet(routine.id, benchSlot, 1), { reps: 8, kg: 82.5, rir: '0' });
+  assert.deepEqual(nextSession.getPreviousSet(routine.id, benchSlot, 2), { reps: null, kg: null, rir: '' });
+  assert.deepEqual(nextSession.getPreviousSet(routine.id, dipSlot, 0), { reps: 12, kg: 10, rir: '6' });
+  assert.deepEqual(nextSession.getDraftSet(routine.id, benchSlot, 0), { reps: '', kg: '', rir: '' });
+
+  // Al eliminar la rutina también se limpian sus borradores y registros previos.
+  assert.equal(nextSession.remove(routine.id).ok, true);
+  assert.equal(nextSession.getLastWorkout(routine.id), null);
+});
