@@ -11,15 +11,7 @@ globalThis.FormaRoutines = (() => {
   const maxKg = 999;
   const maxReps = 999;
   const maxNotesLength = 4000;
-  const rirOptions = [
-    { value: '0', label: 'Fallo' },
-    { value: '1', label: '1' },
-    { value: '2', label: '2' },
-    { value: '3', label: '3' },
-    { value: '4', label: '4' },
-    { value: '5', label: '5' },
-    { value: '6', label: '6' },
-  ];
+  const rirOptions = Array.from({ length: 11 }, (_, i) => ({ value: String(i), label: i ? String(i) : 'Fallo' }));
   const validRir = new Set(rirOptions.map(option => option.value));
 
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -558,7 +550,7 @@ globalThis.FormaRoutines = (() => {
     return values.join(' · ') || 'Sin objetivo registrado';
   }
 
-  function mount({ picker, onApply, onAnalyze, onChange, onFinished, exercises = globalThis.FormaExercises }) {
+  function mount({ picker, onApply, onAnalyze, onChange, onFinished, onReturn, beforeExit, exercises = globalThis.FormaExercises }) {
     const byId = id => document.getElementById(id);
     const store = createStore(undefined, exercises);
     const listEl = byId('routineList');
@@ -654,12 +646,16 @@ globalThis.FormaRoutines = (() => {
     const journal = FormaWorkoutHistory.mount({ store, exercises, makeStepVisual, buildHevyPlan });
     const training = FormaWorkoutView.mount({
       store, exercises, picker, makeStepVisual, fitNote, journal,
-      onAnalyze(item, index) {
+      beforeExit,
+      onAnalyze(item, index, rowId) {
         activeItemIndex = index;
-        onAnalyze(item);
+        onAnalyze(item, rowId);
         updateChrome();
       },
-      onResume(id) { openDetail(id, false); },
+      onResume(id) {
+        onReturn();
+        openDetail(id, false);
+      },
       onEnd(saved) {
         activeItemIndex = -1;
         if (saved) {
@@ -668,8 +664,9 @@ globalThis.FormaRoutines = (() => {
           result.textContent = 'Entrenamiento guardado · ' + FormaWorkoutHistory.series(saved.count);
           result.hidden = false;
         }
-        back();
-        if (saved) onFinished();
+        if (detail) back();
+        else render();
+        onFinished(saved);
       },
     });
 
@@ -701,6 +698,11 @@ globalThis.FormaRoutines = (() => {
       render();
       window.scrollTo(0, 0);
       (preview ? backButton : byId('workoutBack')).focus({ preventScroll: true });
+      if (!preview && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        workoutPanel.querySelector('.workout-body').animate([
+          { opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' },
+        ], { duration: 330, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
       if (preview && from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const panel = activePanel.querySelector('.active-routine');
         const to = panel.getBoundingClientRect();
@@ -855,8 +857,7 @@ globalThis.FormaRoutines = (() => {
     }
 
     function updateChrome(routines = store.list()) {
-      const active = store.getSession() || routines.find(r => r.id === store.getActiveId()) || null;
-      onChange?.({ active, activeIndex: activeItemIndex, count: routines.length });
+      onChange?.({ count: routines.length });
     }
 
     function render() {
@@ -1181,8 +1182,13 @@ globalThis.FormaRoutines = (() => {
     return {
       back,
       refreshWeek: journal.refreshWeek,
-      openActive() {
+      targets: training.targets,
+      attach: training.attach,
+      setEffort: training.setEffort,
+      active: training.active,
+      openActive(rowId) {
         openDetail(store.getActiveId(), false);
+        if (rowId) requestAnimationFrame(() => training.reveal(rowId));
       },
       clearActiveItem() {
         if (activeItemIndex !== -1) {

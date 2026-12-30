@@ -5,6 +5,9 @@ import '../www/exercises.js';
 import '../www/performance.js';
 import '../www/hevy-routines.js';
 import '../www/workout.js';
+import '../www/workout-insights.js';
+import '../www/workout-media.js';
+import '../www/search.js';
 import '../www/workout-storage.js';
 import '../www/routines.js';
 
@@ -352,4 +355,134 @@ test('un ejercicio importado por tiempo permite completar la serie sin inventar 
   assert.equal(workout.items[0].sets[0].seconds, 55);
   assert.equal(workout.items[0].sets[0].rm, null);
   assert.equal(workout.recordCount, 0);
+});
+
+test('omitir cancela el aviso incluso en pausa y conserva el descanso de la siguiente serie', () => {
+  const { session, item, store, reload } = fixture();
+  complete(session, item, 0);
+  W.togglePause(session, 3000);
+  W.skipRest(session);
+  W.skipRest(session);
+  assert.equal(session.rest, null);
+  store.persistSession(session);
+  assert.equal(reload().getSession().rest, null);
+  W.togglePause(session, 4000);
+  assert.equal(W.expireRest(session, 99000), false);
+  complete(session, item, 1, {}, 100000);
+  assert.equal(W.remaining(session, 100000), 90000);
+});
+
+test('la marca pertenece a la serie que superó el récord en orden de ejecución', () => {
+  const { session, item, store, reload } = fixture();
+  const prior = { bench: { kg: 55, rm: 67, volume: 360 } };
+  const last = complete(session, item, 2, { kg: '60', reps: '6' });
+  complete(session, item, 0, { kg: '65', reps: '2' });
+  complete(session, item, 1, { kg: '65', reps: '2' });
+  const result = W.summarize(session, prior);
+  const rows = result.setsBySlot[item.slot];
+  assert.deepEqual(rows[2].records, { kg: 60, rm: 72 });
+  assert.deepEqual(rows[0].records, { kg: 65 });
+  assert.equal(rows[1].records, undefined);
+  assert.deepEqual(result.records.bench, { kg: 65, rm: 72 });
+  W.toggleSet(session, item, last);
+  const after = W.summarize(session, prior);
+  assert.deepEqual(after.setsBySlot[item.slot][0].records, { kg: 65, rm: 69.33 });
+  assert.ok(store.finishSession(session).ok);
+  assert.equal(reload().getHistory()[0].items[0].sets[0].records.kg, 65);
+});
+
+test('vincula el análisis por identidad de sesión, ejercicio y serie pese a cambios de orden', () => {
+  const { session, item, store, reload } = fixture();
+  const media = FormaWorkoutMedia;
+  const row = item.rows[1];
+  const target = { sessionId: session.id, exercise: item.exercise, slot: item.slot, rowId: row.id };
+  const rep = {
+    notes: [], duration: 3, angle: 80, metric: 1.6,
+    performance: {
+      concentric: { duration: 1, span: 900, speed: { mean: 0.3, max: 0.6 }, force: { mean: 500, max: 600 } },
+      eccentric: { duration: 2, span: 1900, speed: { mean: 0.25, max: 0.4 } },
+    },
+  };
+  const analysis = media.snapshot({
+    exercise: 'bench', goal: 1, kg: 55.5, bodyKg: 0, ratio: 0,
+    coach: { reps: [rep] }, timeline: { peaks: [{ rep: 1, time: 2310, acceleration: 0.5 }] },
+  }, 4000);
+  const other = W.addExercise(session, { exercise: 'bench', kg: 20, sets: 1 }, store);
+  W.remove(session, item, item.rows[0]);
+  assert.equal(media.link(session, { ...target, slot: other.slot }, analysis), false);
+  assert.equal(media.link(session, { ...target, sessionId: 'old' }, analysis), false);
+  assert.equal(media.link(session, target, { ...analysis, exercise: 'curl' }), false);
+  assert.ok(media.link(session, target, analysis));
+  assert.equal(media.link(session, target, analysis), false);
+  assert.equal(other.rows[0].analysis, undefined);
+  assert.equal(row.analysis.video, undefined);
+  assert.equal(row.reps, '1');
+  assert.equal(row.kg, '55,5');
+  assert.equal(media.locate(session, target).number, 1);
+  row.analysis.video = 'id/clip';
+  assert.ok(W.toggleSet(session, item, row).ok);
+  store.persistSession(session);
+  const restored = reload().getSession();
+  assert.equal(media.locate(restored, target).row.analysis.video, 'id/clip');
+  assert.ok(store.finishSession(restored).ok);
+  const set = reload().getHistory()[0].items[0].sets[0];
+  assert.equal(set.goal, 1);
+  assert.equal(set.analysis.stats.concentric.force.max, 600);
+  assert.equal(set.analysis.stats.eccentric.speed.mean, 0.25);
+  assert.equal(set.analysis.peaks[0].time, 2310);
+  assert.equal(set.analysis.video, 'id/clip');
+  assert.equal(set.number, 1);
+});
+
+test('una grabación no sustituye los datos de una serie ya marcada ni se guarda al descartar', () => {
+  const { session, item, store, reload } = fixture();
+  const row = complete(session, item, 0);
+  const target = { sessionId: session.id, rowId: row.id, slot: item.slot, exercise: item.exercise };
+  assert.ok(FormaWorkoutMedia.link(session, target, { exercise: 'bench', kg: 10, stats: { count: 8 } }));
+  assert.equal(row.kg, '60');
+  assert.equal(row.reps, '6');
+  assert.ok(store.discardSession(session).ok);
+  assert.equal(reload().getHistory().length, 0);
+});
+
+test('reparte las series de ejercicios compuestos entre grupos sin contar dos veces el principal', () => {
+  const { distribution, groups } = FormaInsights;
+  for (const id of Object.keys(FormaExercises)) {
+    const muscles = groups(id, 0);
+    assert.equal(muscles[0], FormaExercises[id].muscle);
+    assert.equal(new Set(muscles).size, muscles.length);
+    assert.ok(muscles.every(key => FormaSearch.muscles[key]));
+  }
+  const bench = distribution([{ items: [{ exercise: 'bench', sets: [{}, {}] }] }]);
+  assert.deepEqual(bench, [
+    { key: 'chest', count: 2, percent: 50 },
+    { key: 'shoulders', count: 1, percent: 25 },
+    { key: 'triceps', count: 1, percent: 25 },
+  ]);
+  assert.equal(groups('bench', 1)[0], 'triceps');
+  assert.equal(groups('squat', 1)[0], 'glutes');
+  const mixed = distribution([{ items: [
+    { exercise: 'pullup', sets: [{}, {}] }, { exercise: 'curl', sets: [{}] },
+  ] }]);
+  assert.equal(mixed.find(m => m.key === 'biceps').count, 2);
+  assert.equal(mixed.find(m => m.key === 'lats').count, 2);
+  assert.equal(mixed.reduce((sum, m) => sum + Math.round(10 * m.percent), 0), 1000);
+  assert.deepEqual(distribution([]), []);
+});
+
+test('el resumen distingue siete días, mes, año y total sin inventar tiempo antiguo', () => {
+  const now = +new Date(2026, 5, 12, 14);
+  const dates = [[2026, 5, 12], [2026, 5, 6], [2026, 5, 5], [2026, 0, 1], [2025, 11, 31]];
+  const workouts = dates.map((date, index) => ({
+    at: +new Date(...date), durationMs: index < 4 ? 3600000 : undefined,
+    items: [{ exercise: 'bench', sets: [{ goal: 1 }] }],
+  }));
+  for (const [range, count] of [['week', 2], ['month', 3], ['year', 4], ['all', 5]]) {
+    const result = FormaInsights.period(workouts, range, now);
+    assert.equal(result.recent.length, count);
+    assert.equal(result.duration, Math.min(4, count) * 3600000);
+    assert.equal(result.muscles[0].key, 'triceps');
+    assert.equal(result.muscles[0].count, count);
+  }
+  assert.equal(FormaInsights.period([workouts[4]], 'all', now).duration, null);
 });

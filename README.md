@@ -69,14 +69,28 @@ Para usar otro archivo, indica su ruta en `FORMA_HEVY_ROUTINES_FILE`. Para prepa
 
 ## Entrenamiento en directo
 
-El cronómetro empieza al pulsar **Comenzar entrenamiento**. La franja superior muestra el tiempo y el número de series completadas. La tarjeta inicial incluye el volumen, los récords y un botón para pausar y reanudar ambos relojes. Puedes volver a la lista, consultar otra rutina o pasar al análisis con la cámara. **Continuar** recupera la sesión activa, incluso tras volver a abrir la app.
+El cronómetro empieza al pulsar **Comenzar entrenamiento**. La franja superior muestra el tiempo y el número de series completadas. La tarjeta inicial incluye el volumen, los récords y un botón para pausar y reanudar ambos relojes. Puedes volver a la lista, consultar otra rutina o pasar al análisis con la cámara. En las demás pantallas, una franja fija muestra el nombre de la rutina, el tiempo en directo y las series hechas. Pulsa el nombre para volver, incluso tras reabrir la app. A su lado están los botones de pausa, finalización y descarte.
 
 - Ajusta los kilos, repeticiones y RIR de una serie y toca su marca de la derecha. Vuelve a tocarla para corregir datos. Las series de Hevy programadas exclusivamente por tiempo admiten segundos.
 - Desliza una serie a la izquierda o toca su número para eliminarla. Puedes deshacer la eliminación. Añadir o quitar series y ejercicios durante el entrenamiento conserva la plantilla original. Los comentarios de la sesión quedan en el historial.
-- Ajusta el próximo descanso del ejercicio en pasos de 15 segundos. Si ya hay un descanso en marcha, los botones de la barra inferior cambian solo la cuenta actual. Al llegar a cero se reproduce un aviso mediante Web Audio. Si el sistema suspende la app o silencia el dispositivo, el sonido puede no oírse. Un ejercicio sin descanso no programa aviso.
-- **Finalizar entrenamiento** guarda las series marcadas. Si hay series pendientes se pide confirmación. **Descartar entrenamiento** elimina la sesión en curso tras confirmar y conserva los entrenamientos anteriores.
+- Ajusta el próximo descanso del ejercicio en pasos de 15 segundos. Si ya hay un descanso en marcha, los botones de la barra inferior cambian solo la cuenta actual. Al llegar a cero se reproduce un aviso mediante Web Audio. Si el sistema suspende la app o silencia el dispositivo, el sonido puede no oírse. Un ejercicio sin descanso no programa aviso. **Omitir** cancela la cuenta actual y su aviso, conservando el tiempo del próximo descanso. También puedes omitirlo desde la franja fija.
+- **Finalizar entrenamiento** guarda las series marcadas. **Descartar entrenamiento** elimina la sesión en curso y sus vídeos vinculados. Ambas acciones requieren dos confirmaciones desde cualquier pantalla. Si hay una grabación en marcha, primero termina la serie para revisarla.
+
+### Vídeos y análisis del entrenamiento
+
+Pulsa la cámara de una serie para grabarla. La cámara de la cabecera del ejercicio selecciona la primera serie disponible. También puedes entrar desde **Analizar técnica** y elegir una fila en **Vincular al entrenamiento**. Si prefieres analizar por separado, selecciona **Sin vincular al entrenamiento**. Las demos están excluidas.
+
+Al finalizar la grabación, Forma vincula las métricas disponibles a esa fila y rellena el peso y las repeticiones detectadas si estaba pendiente. Puedes revisar estos datos y ajustar el RIR antes de marcar la serie. Las series ya marcadas mantienen sus valores. Pulsa **Guardar vídeo con la serie** para conservar la versión anotada en IndexedDB. Puedes pedirlo durante la preparación y cancelar la petición mientras se prepara. Mantén la app abierta hasta que se confirme el guardado. La exportación a un archivo externo es independiente.
+
+Pulsa **Volver a la serie**, revisa el resultado y marca la serie como completada. Solo las filas marcadas y sus análisis pasan al historial al finalizar. Los botones de análisis y reproducción de cada fila abren el detalle tanto durante el entrenamiento como en el historial. Incluye la velocidad en ambas fases, la fuerza y la aceleración concéntricas cuando se pueden estimar, y el detalle por repetición. Si guardaste el vídeo, puedes saltar a los picos de aceleración.
 
 ### Historial y marcas personales
+
+El resumen de **Inicio** muestra los últimos siete días, el mes o año natural en curso o todo el historial. Suma el tiempo registrado sin pausas. Despliega **Grupos trabajados** para ver el reparto. También aparece al abrir cualquier entrenamiento.
+
+El reparto estima el volumen por grupos a partir de las series marcadas. Cada serie cuenta como 1 para el músculo principal y 0,5 para cada secundario. El porcentaje usa la suma de estas contribuciones, mientras que el contador general cuenta cada serie una vez. Por ejemplo, dos series de press de banca con objetivo pectoral aportan 2 a pecho, 1 a hombros y 1 a tríceps. Los grupos secundarios proceden de las plantillas públicas de Hevy, sin repetir músculos al agrupar variantes. Los ejercicios personalizados usan movimientos equivalentes. En press de banca y sentadilla se respeta el objetivo muscular elegido. Es una estimación del volumen programado por grupo, independiente de las fuerzas que estima la cámara.
+
+Un récord activa un sonido breve y un aviso de dos segundos. El trofeo de la fila abre los valores superados en esa serie. Si vuelves a batir la misma marca en otro intento, ambos trofeos conservan su propio resultado y el resumen muestra el mejor. Puedes deslizar hacia la izquierda para eliminar una fila con trofeo.
 
 En **Inicio**, usa la lupa para filtrar por rutina o ejercicio. Pulsa un entrenamiento para consultar sus series. Al tocar un ejercicio puedes comparar sus marcas y revisar todas las fechas en que lo registraste. Durante una sesión, el campo **1RM** abre la misma consulta y muestra el máximo histórico estimado de ese ejercicio. Si todavía no hay una estimación, muestra un guion.
 
@@ -84,7 +98,7 @@ El volumen suma los kilos registrados multiplicados por las repeticiones. Forma 
 
 Los datos se guardan solo en el dispositivo. En Android e iOS, Forma copia las rutinas, borradores e historial anteriores de `localStorage` a IndexedDB al abrir la nueva versión por primera vez. Al finalizar, guarda el historial y cierra la sesión activa en una sola transacción. Si falla la escritura, puedes reintentarlo. La versión web sigue utilizando `localStorage`.
 
-Cada entrenamiento conserva su nombre y sus datos al cambiar o borrar la rutina. Los entrenamientos antiguos sin cronómetro se muestran sin duración. Borrar los datos de la app o del sitio elimina los registros. Las series guardadas desde la cámara mantienen su historial propio de métricas.
+Cada entrenamiento conserva su nombre y sus datos al cambiar o borrar la rutina. Los entrenamientos antiguos sin cronómetro se muestran sin duración. Borrar los datos de la app o del sitio elimina los registros. El comparador de la cámara mantiene su propio historial de métricas.
 
 ## Prueba con cámara
 
@@ -105,7 +119,7 @@ En ejercicios dinámicos, al cerrar cada repetición se conservan temporalmente 
 - Cada pico de aceleración concéntrica en m/s² permanece visible hasta el siguiente o hasta el final del vídeo. El máximo de la serie se destaca en verde. Las tarjetas bajo el vídeo conservan la hora del pico, la velocidad y, si está disponible, la fuerza en ese mismo instante. Los máximos de velocidad y fuerza pueden ocurrir en otros momentos.
 - Pulsa una tarjeta para reproducir desde 0,4 s antes del pico. Puedes pausar, desplazarte por el vídeo o elegir **0,5×** para revisarlo a cámara lenta. El archivo se guarda a velocidad normal.
 - En la web, **Descargar vídeo anotado** guarda el MP4 o WebM compatible con el navegador. En Android, **Guardar vídeo anotado** escribe en `Documentos/Forma`. En iOS y cuando Android no permite escribir ahí, [Forma abre el menú del sistema](https://capacitorjs.com/docs/v8/apis/share) para elegir destino. Elige **Guardar en Archivos** en iOS.
-- **Guardar serie** guarda las métricas por separado. El historial excluye los vídeos y las muestras por fotograma. La cámara, el análisis y la composición funcionan en el dispositivo.
+- **Guardar serie** guarda otra copia de las métricas en el comparador, que excluye vídeos y muestras por fotograma. La cámara, el análisis y la composición funcionan en el dispositivo.
 
 ## Rendimiento y progresión
 
@@ -120,9 +134,9 @@ La guía de cada ejercicio dinámico indica qué fase va primero. Forma muestra 
 
 Las pausas detectadas en el cambio de sentido se contabilizan aparte. Si hay pocas muestras o baja visibilidad, el resumen muestra un guion en el dato afectado. El desglose indica el motivo. El momento por lado en N·m de press y sentadilla sigue indicando el pico del ciclo completo.
 
-Al finalizar una serie dinámica, indica las **repeticiones en reserva (RIR)** de 0 a 10. Cero significa que no podrías completar otra repetición. Si omites el RIR puedes revisar la cinemática y el vídeo. El 1RM y el guardado de series dinámicas requieren que elijas un valor.
+Al finalizar una serie dinámica, indica las **repeticiones en reserva (RIR)** de 0 a 10. Cero significa que no podrías completar otra repetición. Si omites el RIR puedes revisar la cinemática y el vídeo. En el comparador de la cámara el cálculo de 1RM y el guardado independiente requieren un valor. En el entrenamiento el RIR es opcional.
 
-Pulsa **Guardar serie** para conservar el resumen y las métricas por fase de cada repetición en este dispositivo. **Ver series anteriores** muestra hasta 20 registros por ejercicio, objetivo y relación de polea, con una gráfica a partir de dos estimaciones de 1RM. Usa **Ver por repetición** para desplegar los datos individuales. Elige otra serie en **Comparar con** para ver el cambio en kilos y porcentaje. Las series guardadas antes del desglose conservan el 1RM y se identifican como registros sin fases. El historial usa `localStorage`, se pierde al borrar los datos de la app y excluye vídeo y coordenadas. Las demos solo se comparan entre sí en memoria hasta recargar la app.
+Pulsa **Guardar serie** para conservar el resumen y las métricas por fase de cada repetición en este dispositivo. **Ver series anteriores** muestra hasta 20 registros por ejercicio, objetivo y relación de polea, con una gráfica a partir de dos estimaciones de 1RM. Usa **Ver por repetición** para desplegar los datos individuales. Elige otra serie en **Comparar con** para ver el cambio en kilos y porcentaje. Las series guardadas antes del desglose conservan el 1RM y se identifican como registros sin fases. El comparador usa `localStorage`, se pierde al borrar los datos de la app y excluye vídeo y coordenadas. Las demos solo se comparan entre sí en memoria hasta recargar la app.
 
 El **1RM estimado** usa una adaptación de Epley. Forma aproxima las repeticiones posibles sumando el RIR a las repeticiones detectadas y calcula `masa × (1 + (repeticiones + RIR) / 30)`. Para una única repetición sin reserva conserva la masa levantada. Como ejemplo, 60 kg × 6 con RIR 2 dan 76 kg. Una serie de 70 kg × 4 con RIR 1 da 81,7 kg, una diferencia de +7,5 %. [Fórmula de Epley y concepto de RIR](https://thecsca.ca/selecting-appropriate-training-load/).
 

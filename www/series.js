@@ -206,10 +206,11 @@ globalThis.FormaSeries = (() => {
     el('effort').hidden = hold;
     el('rmLabel').textContent = s.details.load === 'system' ? '1RM total estimado' :
       ['machine', 'pulley'].includes(s.details.load) ? '1RM en el equipo' : '1RM estimado';
-    rir.value = '';
+    rir.value = s.target?.rir ?? '';
     rir.disabled = false;
-    save.textContent = demo ? 'Guardar demo temporal' : 'Guardar serie';
+    save.textContent = demo ? 'Guardar demo temporal' : s.target ? 'Guardar también en el comparador' : 'Guardar serie';
     const storageHint = demo ? 'La demo solo se compara con otras demos hasta cerrar la app.' :
+      s.target ? 'El comparador guarda una copia de las métricas por separado.' :
       'Se guardan las últimas 20 series de este objetivo en el dispositivo, sin vídeo.';
 
     function update() {
@@ -224,7 +225,9 @@ globalThis.FormaSeries = (() => {
       if (record.matches < record.count) warnings.push('Incluye las repeticiones marcadas para revisar.');
       el('rmDetail').textContent = warnings.join(' ');
       save.disabled = rir.disabled || (!hold && record.rir == null);
-      el('saveStatus').textContent = !hold && record.rir == null ? 'Indica el RIR para guardar esta serie.' : storageHint;
+      el('saveStatus').textContent = !hold && record.rir == null ?
+        (s.target ? 'El RIR es opcional en el entrenamiento. Para guardar una copia en el comparador, elige un valor.' :
+          'Indica el RIR para guardar esta serie.') : storageHint;
       const before = history[select.value];
       if (before) {
         el('difference').textContent = comparison(record, before);
@@ -292,5 +295,5 @@ globalThis.FormaSeries = (() => {
 
   el('closeHistory').onclick = () => el('history').close();
   el('pulleyRatio').onchange = refreshHistory;
-  return { configure, loadLabel, repText, show, refreshHistory };
+  return { configure, loadLabel, repText, phaseText, show, refreshHistory };
 })();

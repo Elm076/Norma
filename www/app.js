@@ -7,6 +7,9 @@
   const tabs = { home: 'homeView', routines: 'routinesView', profile: 'profileView' };
   const navButtons = [...document.querySelectorAll('#bottomNav [data-tab]')];
   let session;
+  let savingClip = false;
+  let targets = [];
+  let linkedRow;
 
   function show(section) {
     for (const id of sections) byId(id).hidden = id !== section;
@@ -25,7 +28,7 @@
   }
 
   function switchTab(tab) {
-    if (session) return;
+    if (session || savingClip) return;
     if (!byId('summary').hidden) FormaReplay.reset();
     show(tabs[tab] || 'homeView');
   }
@@ -111,6 +114,7 @@
     }
     byId('criteria').textContent = criteria(exercise, details);
     FormaSeries.configure(details);
+    configureTargets();
     error('');
   }
 
@@ -304,6 +308,7 @@
     const ratio = details.load === 'pulley' ? Number(byId('pulleyRatio').value) : 0;
     const s = {
       exercise, goal, kg, bodyKg, ratio, demo, details, facing: 'environment',
+      target: !demo && targets.find(target => target.rowId === byId('targetSet').value),
       overlay: new FormaOverlay(byId('skeleton'), exercise, demo),
       coach: new Analyzer(exercise, goal, kg, bodyKg, ratio),
       resultUntil: 0, running: false, finishing: false,
@@ -429,6 +434,8 @@
     byId('stop').disabled = true;
     const duration = Math.max(1, performance.now() - s.started);
     const video = await s.capture?.close();
+    const analysis = s.target && FormaWorkoutMedia.snapshot(s, duration);
+    const attached = analysis && await routines.attach(s.target, analysis);
     session = null;
     showResults(s);
     let demoHint = 'Movimiento simulado con cambio de variante en la segunda repetición.';
@@ -438,12 +445,75 @@
       'La segunda repetición simulada tiene menos recorrido.' : 'La segunda repetición simulada es más rápida.';
     const note = video ? '' : s.demo ? demoHint : 'No se generó un vídeo.';
     show('summary');
-    FormaReplay.show(video, s.timeline, duration, [message, note].filter(Boolean).join(' '));
+    linkedRow = attached ? s.target.rowId : null;
+    byId('rir').oninput = attached ? event => routines.setEffort(s.target, event.target.value) : null;
+    byId('linkedResult').hidden = !analysis;
+    if (analysis) {
+      byId('linkedName').textContent = s.details.name + ' · Serie ' + s.target.number;
+      byId('linkedStatus').textContent = attached ?
+        'Análisis vinculado.' + (s.target.done ? '' : ' Revisa los datos y marca la serie al volver para incluirla en el historial.') :
+        'No se pudo vincular el análisis. Comprueba el espacio disponible y la serie seleccionada.';
+      byId('backToSet').onclick = () => returnToWorkout(linkedRow);
+    }
+    const handlers = attached && video ? offerVideo(s.target, analysis) : undefined;
+    FormaReplay.show(video, s.timeline, duration, [message, note].filter(Boolean).join(' '), handlers);
     s.coach.onPhase = s.timeline = null;
   }
 
+  function offerVideo(target, analysis) {
+    const button = byId('attachVideo');
+    const status = byId('clipStatus');
+    let clip;
+    button.hidden = button.disabled = false;
+    button.textContent = 'Guardar vídeo con la serie';
+    status.hidden = true;
+    function waiting(active) {
+      savingClip = active;
+      byId('backToSet').disabled = byId('again').disabled = active;
+      button.textContent = active ? 'Cancelar guardado' : 'Guardar vídeo con la serie';
+      status.hidden = !active;
+      status.textContent = active ? 'Mantén la app abierta. El vídeo se guardará cuando termine de prepararse.' : '';
+    }
+    button.onclick = async () => {
+      if (!clip) {
+        waiting(!savingClip);
+        return;
+      }
+      waiting(true);
+      button.disabled = true;
+      button.textContent = 'Guardando vídeo…';
+      status.hidden = true;
+      try {
+        if (!await routines.attach(target, analysis, clip)) throw Error();
+        waiting(false);
+        button.textContent = 'Vídeo guardado en la serie';
+        byId('videoNote').textContent = 'Vídeo anotado guardado solo en este dispositivo.';
+        button.onclick = null;
+      } catch {
+        waiting(false);
+        button.disabled = false;
+        button.textContent = 'Reintentar guardado';
+        status.hidden = false;
+        status.textContent = 'No se pudo guardar el vídeo. Comprueba el espacio disponible. El análisis sigue vinculado.';
+      }
+    };
+    return {
+      ready(video) {
+        clip = video;
+        if (savingClip) button.click();
+      },
+      failed() {
+        waiting(false);
+        status.textContent = 'Se interrumpió el vídeo. Pulsa «Reintentar vídeo» antes de guardarlo.';
+        status.hidden = false;
+      },
+    };
+  }
+
   function reset() {
+    if (savingClip) return;
     FormaReplay.reset();
+    configureTargets();
     show('setup');
   }
 
@@ -472,24 +542,7 @@
     FormaSeries.refreshHistory();
     error('');
   }
-  function updateRoutineChrome({ active, activeIndex, count }) {
-    const homeBanner = byId('homeWorkoutBanner');
-    homeBanner.hidden = !active;
-    const state = active?.pausedAt != null ? 'Entrenamiento en pausa' : 'Entrenamiento activo';
-    if (active) {
-      homeBanner.querySelector('small').textContent = state;
-      homeBanner.querySelector('strong').textContent = active.name;
-    }
-    const banner = byId('activeRoutineBanner');
-    const bannerText = byId('activeRoutineBannerText');
-    if (banner && bannerText) {
-      banner.hidden = !active;
-      if (active) {
-        banner.querySelector('small').textContent = state;
-        const step = activeIndex >= 0 && activeIndex < active.items.length ? ` · ${activeIndex + 1}/${active.items.length}` : '';
-        bannerText.textContent = active.name + step;
-      }
-    }
+  function updateRoutineChrome({ count }) {
     const stats = byId('profileRoutineStats');
     if (stats) {
       stats.textContent = count === 0
@@ -503,12 +556,56 @@
   for (const btn of navButtons) {
     btn.onclick = () => switchTab(btn.dataset.tab);
   }
-  byId('openAnalysis').onclick = () => show('setup');
-  byId('homeRoutines').onclick = () => switchTab('routines');
-  byId('activeRoutineBanner').onclick = byId('homeWorkoutBanner').onclick = () => {
+  function configureTargets(preferred) {
+    const field = byId('targetSet');
+    const exercise = byId('exercise').value;
+    targets = routines?.targets(exercise) ?? [];
+    byId('cameraTarget').hidden = !routines?.active();
+    field.replaceChildren(...targets.map(t => new Option('Ejercicio ' + t.position + ' · Serie ' + t.number +
+      (t.done ? ' · Hecha' : '') + ' · ' + (t.kg || '0') + ' kg', t.rowId)));
+    field.add(new Option('Sin vincular al entrenamiento', ''));
+    field.value = preferred || targets.find(t => !t.done)?.rowId || '';
+    byId('targetHint').textContent = targets.length ?
+      'La grabación vincula las métricas automáticamente. Podrás guardar el vídeo al terminar. Las demos son temporales.' :
+      'No hay series disponibles para este ejercicio. Puedes añadir una desde el entrenamiento.';
+    field.onchange = () => {
+      const t = targets.find(t => t.rowId === field.value);
+      if (!t) return;
+      byId('kg').value = t.kg;
+      byId('bodyKg').value = t.bodyKg ? number(t.bodyKg) : '';
+      byId('pulleyRatio').value = String(t.ratio || 0);
+      document.querySelector('input[name="goal"][value="' + t.goal + '"]').checked = true;
+      guide();
+      FormaSeries.refreshHistory();
+    };
+    if (field.value) field.onchange();
+  }
+
+  function beforeExit() {
+    if (savingClip || session?.finishing) return false;
+    if (session?.running) {
+      const dialog = byId('workoutConfirm');
+      byId('workoutConfirmTitle').textContent = 'Hay una serie en curso';
+      byId('workoutConfirmText').textContent = 'Finaliza la serie para revisar el análisis y elegir si guardas el vídeo antes de salir.';
+      const accept = byId('workoutAccept');
+      accept.textContent = 'Finalizar serie';
+      accept.className = 'workout-blue';
+      accept.onclick = () => { dialog.close(); finish(); };
+      dialog.showModal();
+      return false;
+    }
+    if (session) interrupt(session, '');
+    return true;
+  }
+
+  function returnToWorkout(rowId) {
+    if (!beforeExit()) return;
     switchTab('routines');
-    routines.openActive();
-  };
+    routines.openActive(rowId);
+  }
+  byId('openAnalysis').onclick = () => { configureTargets(); show('setup'); };
+  byId('homeRoutines').onclick = () => switchTab('routines');
+  byId('returnWorkout').onclick = () => returnToWorkout(byId('summary').hidden ? null : linkedRow);
   document.querySelector('.goals').onchange = () => {
     if (exercises[selected].hold || exercises[selected].observe) guide();
     FormaSeries.refreshHistory();
@@ -556,11 +653,20 @@
   if (storageReady) routines = FormaRoutines.mount({
     picker,
     onApply: applyRoutineItem,
-    onAnalyze(item) {
+    onAnalyze(item, rowId) {
       applyRoutineItem(item);
+      configureTargets(rowId);
       show('setup');
     },
-    onFinished() { switchTab('home'); },
+    beforeExit,
+    onReturn() { switchTab('routines'); },
+    onFinished(saved) {
+      switchTab(saved ? 'home' : 'routines');
+      if (saved && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        byId('homeView').animate([{ opacity: 0, transform: 'translateY(-14px)' },
+          { opacity: 1, transform: 'none' }], { duration: 360, easing: 'ease-out' });
+      }
+    },
     onChange: updateRoutineChrome,
     exercises,
   });

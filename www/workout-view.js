@@ -43,14 +43,30 @@ globalThis.FormaWorkoutView = (() => {
       scheduled = { tone, volume, end, id: rest.rowId };
     }
 
-    return { unlock, sync, release() { scheduled = null; } };
+    function reward() {
+      unlock();
+      if (!context) return;
+      const start = context.currentTime;
+      const ping = context.createOscillator();
+      const gain = context.createGain();
+      ping.frequency.setValueAtTime(740, start);
+      ping.frequency.exponentialRampToValueAtTime(1470, start + 0.095);
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.18, start + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+      ping.connect(gain).connect(context.destination);
+      ping.start(start);
+      ping.stop(start + 0.56);
+    }
+
+    return { unlock, sync, reward, release() { scheduled = null; } };
   }
 
   function enableSwipe(strip, remove) {
     const row = strip.querySelector('.set-row');
     let drag;
     strip.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || strip.closest('fieldset').disabled) return;
+      if (!event.isPrimary || event.button !== 0 || strip.closest('.paused')) return;
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, swiping: false };
     });
     strip.addEventListener('pointermove', event => {
@@ -83,7 +99,7 @@ globalThis.FormaWorkoutView = (() => {
     strip.addEventListener('lostpointercapture', end);
   }
 
-  function mount({ store, exercises, picker, makeStepVisual, fitNote, journal, onAnalyze, onResume, onEnd }) {
+  function mount({ store, exercises, picker, makeStepVisual, fitNote, journal, onAnalyze, onResume, onEnd, beforeExit }) {
     const view = byId('workoutView');
     const list = byId('workoutExercises');
     const dock = byId('workoutDock');
@@ -94,7 +110,35 @@ globalThis.FormaWorkoutView = (() => {
     const undo = notice.querySelector('button');
     const confirm = byId('workoutConfirm');
     const audio = restSound();
+    const ongoing = byId('ongoing');
+    const toast = byId('awardToast');
+    const media = FormaWorkoutMedia;
+    let toastTimer;
+    const controls = new WeakMap();
     let session, bests, ticker, messageTimeout, ending = false;
+
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--ongoing-height', ongoing.offsetHeight + 'px');
+    }).observe(ongoing);
+
+    function celebrate(item, records) {
+      audio.reward();
+      clearTimeout(toastTimer);
+      toast.querySelector('b').textContent = Object.keys(records).length > 1 ? '¡Nuevos récords!' : '¡Récord personal!';
+      toast.querySelector(':scope > div > span').textContent = exercises[item.exercise].name;
+      toast.querySelector('small').textContent = FormaWorkoutHistory.marksText(records);
+      toast.hidden = false;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        toast.getAnimations().forEach(animation => animation.cancel());
+        toast.animate([
+          { opacity: 0, transform: 'translateY(-14px) scale(.96)' },
+          { opacity: 1, transform: 'none', offset: 0.12 },
+          { opacity: 1, transform: 'none', offset: 0.86 },
+          { opacity: 0, transform: 'translateY(-8px)' },
+        ], { duration: 2000, easing: 'ease-out', fill: 'forwards' });
+      }
+      toastTimer = setTimeout(() => { toast.hidden = true; }, 2000);
+    }
 
     // Algunos teclados reducen la ventana completa y otros solo su parte visible.
     const bar = view.querySelector('.workout-bar');
@@ -173,26 +217,34 @@ globalThis.FormaWorkoutView = (() => {
       if (!session || ending) return;
       const now = Date.now();
       const time = W.clock(W.elapsed(session, now));
-      if (time !== byId('workoutClock').textContent) {
-        byId('workoutClock').textContent = byId('workoutElapsed').textContent = time;
+      if (time !== byId('ongoingTime').textContent || time !== byId('workoutClock').textContent) {
+        byId('workoutClock').textContent = byId('workoutElapsed').textContent = byId('ongoingTime').textContent = time;
       }
       if (W.expireRest(session, now)) {
         audio.release();
         save();
         message('Descanso terminado');
       }
-      restPanel.hidden = !session.rest;
+      restPanel.hidden = byId('ongoingRest').hidden = !session.rest;
       if (!session.rest) return;
       const left = W.remaining(session, now);
       const ratio = Math.min(1, left / session.rest.duration);
       const countdown = W.clock(left, true);
-      if (byId('restRemaining').textContent !== countdown) byId('restRemaining').textContent = countdown;
+      if (byId('restRemaining').textContent !== countdown) {
+        byId('restRemaining').textContent = byId('ongoingRest').querySelector('b').textContent = countdown;
+      }
       restBar.firstElementChild.style.transform = 'scaleX(' + ratio + ')';
       restBar.setAttribute('aria-valuenow', String(Math.ceil(ratio * 100)));
     }
 
     function updateTicker() {
       clearInterval(ticker);
+      ongoing.hidden = !session;
+      if (session) {
+        byId('ongoingName').textContent = session.name;
+        stats();
+        showPause();
+      }
       audio.sync(session);
       tick();
       if (session && session.pausedAt == null) ticker = setInterval(tick, 100);
@@ -238,15 +290,20 @@ globalThis.FormaWorkoutView = (() => {
     async function end(discard) {
       if (ending || !session) return;
       ending = true;
-      view.inert = true;
+      view.inert = ongoing.inert = true;
       audio.sync(null);
       const result = await store.commit(discard ? store.discardSession(session) : store.finishSession(session));
+      if (result.ok && session.hasVideos) await media.prune(session.id, result.workout).catch(() => {
+        console.warn('No se pudieron eliminar los vídeos descartados.');
+      });
       ending = false;
-      view.inert = false;
+      view.inert = ongoing.inert = false;
       if (!result.ok) {
         updateTicker();
+        onResume(session.routineId);
         return message(result.error);
       }
+      toast.hidden = true;
       session = null;
       updateTicker();
       message('');
@@ -254,32 +311,57 @@ globalThis.FormaWorkoutView = (() => {
       onEnd(result.workout);
     }
 
-    byId('discardWorkout').onclick = () => {
-      ask('¿Descartar entrenamiento?', 'Se perderán las series de esta sesión. La rutina y el historial se conservarán.',
-        'Descartar', () => end(true), true);
-    };
-    byId('finishWorkout').onclick = () => {
+    function requestEnd(discard) {
+      if (!session || ending || !beforeExit()) return;
       const { count, total } = W.summarize(session, bests);
-      if (count && count < total) {
-        ask('¿Finalizar entrenamiento?', 'Has completado ' + count + ' de ' + total +
-          ' series. Solo se guardarán las series marcadas.', 'Guardar y finalizar', () => end(false));
-      } else end(false);
-    };
+      if (!discard && !count) {
+        ask('No hay series completadas', 'Marca al menos una serie como realizada antes de finalizar.',
+          'Volver al entrenamiento', () => onResume(session.routineId));
+        return;
+      }
+      const action = discard ? 'Descartar' : 'Finalizar';
+      const pending = session.items.some(item => item.rows.some(row => !row.done && row.analysis));
+      const warning = pending ? ' Hay grabaciones en series pendientes que se perderán.' : '';
+      ask('¿' + action + ' entrenamiento?', session.name + ' · ' + count + ' de ' + series(total) +
+        (discard ? '. Se eliminará esta sesión.' : '. Solo se guardarán las series marcadas.' + warning),
+        'Continuar', () => {
+          ask(discard ? '¿Confirmas que quieres descartarlo?' : '¿Guardar y cerrar la sesión?',
+            discard ? 'Perderás las series, métricas y vídeos de este entrenamiento. Esta acción es irreversible.' :
+              'Se guardarán ' + series(count) + ' en tu historial.' + warning,
+            discard ? 'Sí, descartar' : 'Sí, finalizar', () => end(discard), discard);
+        }, discard);
+    }
+    byId('discardWorkout').onclick = byId('ongoingDiscard').onclick = () => requestEnd(true);
+    byId('finishWorkout').onclick = byId('ongoingFinish').onclick = () => requestEnd(false);
 
     function showPause() {
       const paused = session.pausedAt != null;
       view.classList.toggle('paused', paused);
-      list.disabled = byId('addWorkoutExercise').disabled = paused;
+      ongoing.classList.toggle('paused', paused);
+      byId('ongoingName').textContent = (paused ? 'En pausa · ' : '') + session.name;
+      byId('addWorkoutExercise').disabled = paused;
+      // Durante una pausa siguen disponibles las marcas y los vídeos guardados.
+      for (const field of list.querySelectorAll('button, input, select, textarea')) {
+        if (field.matches('.award-button, .set-insight, .set-camera.analyzed, .exercise-history')) continue;
+        if (paused && !field.disabled) {
+          field.disabled = true;
+          field.dataset.paused = 'true';
+        } else if (!paused && field.dataset.paused) {
+          field.disabled = false;
+          delete field.dataset.paused;
+        }
+      }
       byId('restLess').disabled = byId('restMore').disabled = paused;
       byId('restLabel').textContent = paused ? 'Descanso en pausa' : 'Descanso';
       byId('workoutState').textContent = paused ? 'Entrenamiento en pausa' : 'Entrenamiento en curso';
-      pause.setAttribute('aria-label', paused ? 'Reanudar entrenamiento' : 'Pausar entrenamiento');
-      pause.querySelector('use').setAttribute('href', paused ? '#play' : '#pause');
+      for (const button of [pause, byId('ongoingPause')]) {
+        button.setAttribute('aria-label', paused ? 'Reanudar entrenamiento' : 'Pausar entrenamiento');
+        button.querySelector('use').setAttribute('href', paused ? '#play' : '#pause');
+      }
     }
-    pause.onclick = () => {
+    pause.onclick = byId('ongoingPause').onclick = () => {
       if (session.rest) audio.unlock();
       W.togglePause(session);
-      showPause();
       save();
       updateTicker();
     };
@@ -292,10 +374,19 @@ globalThis.FormaWorkoutView = (() => {
     }
     byId('restLess').onclick = () => adjustCurrent(-15);
     byId('restMore').onclick = () => adjustCurrent(15);
+    byId('skipRest').onclick = byId('ongoingRest').querySelector('button').onclick = () => {
+      W.skipRest(session);
+      save();
+      tick();
+    };
 
     function stats() {
       const summary = W.summarize(session, bests);
-      byId('workoutCount').textContent = summary.count + '/' + series(summary.total);
+      byId('ongoingCount').textContent = byId('workoutCount').textContent = summary.count + '/' + series(summary.total);
+      for (const item of session.items) {
+        const sets = summary.setsBySlot[item.slot] ?? [];
+        item.rows.forEach((row, i) => controls.get(row)?.update(sets.find(set => set.number === i + 1)));
+      }
       byId('workoutCompleted').textContent = summary.count;
       byId('workoutVolume').textContent = kg(summary.volume);
       const records = byId('workoutRecords');
@@ -321,6 +412,16 @@ globalThis.FormaWorkoutView = (() => {
       render();
     }
 
+    function analyzeRow(item, candidate) {
+      if (!candidate) {
+        message('Añade otra serie para grabar una nueva toma.');
+        return;
+      }
+      const load = Number(candidate.kg.replace(',', '.'));
+      onAnalyze({ ...item, kg: Number.isFinite(load) && load >= 0 && load <= 999 ? load : item.kg },
+        session.items.indexOf(item), candidate.id);
+    }
+
     function buildRow(item, data, index) {
       const wrap = instantiate('workoutSet');
       const strip = wrap.querySelector('.set-row');
@@ -334,8 +435,38 @@ globalThis.FormaWorkoutView = (() => {
       prev.setAttribute('aria-label', 'Anterior · ' + prev.textContent);
       number.textContent = index + 1;
       number.setAttribute('aria-label', 'Eliminar ' + name);
-      number.onclick = () => ask('¿Eliminar serie?', 'Se quitará la ' + name + ' de esta sesión.',
+      const removeRow = () => ask('¿Eliminar serie?', 'Se quitará la ' + name + ' de esta sesión.',
         'Eliminar', () => remove(item, data), true);
+      wrap.dataset.row = data.id;
+      const camera = wrap.querySelector('.set-camera');
+      const showDetails = () => FormaWorkoutHistory.showSet(item.exercise, { number: index + 1, analysis: data.analysis, records: control.records });
+      const control = {
+        update(set) {
+          control.records = set?.records;
+          const won = !!control.records;
+          number.classList.toggle('award-button', won);
+          number.setAttribute('aria-label', (won ? 'Ver récords de la ' : 'Eliminar ') + name);
+          number.onclick = won ? showDetails : removeRow;
+          if (won) number.innerHTML = '<svg aria-hidden="true"><use href="#trophy"/></svg>';
+          else number.textContent = index + 1;
+          camera.classList.toggle('analyzed', !!data.analysis);
+          camera.setAttribute('aria-label', (data.analysis ? 'Ver análisis de la ' : 'Grabar ') + name);
+          camera.querySelector('use').setAttribute('href', data.analysis?.video ? '#play' : data.analysis ? '#tempo' : '#camera');
+        },
+      };
+      controls.set(data, control);
+      camera.onclick = () => data.analysis ? showDetails() : analyzeRow(item, data);
+      if (data.analysis) {
+        const info = document.createElement('button');
+        info.type = 'button';
+        info.className = 'set-insight';
+        const part = data.analysis.stats.concentric;
+        const metrics = [data.analysis.video ? 'Vídeo y métricas' : 'Ver análisis',
+          part.force && Math.round(part.force.max) + ' N', part.speed && kg(part.speed.max) + ' m/s'];
+        info.textContent = metrics.filter(Boolean).join(' · ') + '  ›';
+        info.onclick = showDetails;
+        wrap.append(info);
+      }
       enableSwipe(wrap, () => remove(item, data));
 
       const rir = wrap.querySelector('[name="rir"]');
@@ -392,6 +523,7 @@ globalThis.FormaWorkoutView = (() => {
         reflect();
         save();
         stats();
+        if (data.done && control.records) celebrate(item, control.records);
       };
       reflect();
       return wrap;
@@ -405,11 +537,8 @@ globalThis.FormaWorkoutView = (() => {
       card.querySelector('small').textContent = details.goals?.[item.goal] || details.group;
       const analyze = card.querySelector('.routine-step-go');
       analyze.setAttribute('aria-label', 'Analizar ' + details.name);
-      analyze.onclick = () => {
-        const candidate = item.rows.find(row => !row.done) ?? item.rows.at(-1);
-        const load = Number(candidate?.kg?.replace(',', '.'));
-        onAnalyze({ ...item, kg: Number.isFinite(load) && load >= 0 && load <= 999 ? load : item.kg }, index);
-      };
+      analyze.onclick = () => analyzeRow(item, item.rows.find(row => !row.done && !row.analysis) ??
+        item.rows.find(row => !row.analysis));
       const notes = card.querySelector('textarea');
       notes.value = item.notes ?? '';
       notes.setAttribute('aria-label', 'Comentario de ' + details.name);
@@ -476,12 +605,67 @@ globalThis.FormaWorkoutView = (() => {
       if (!session) return;
       byId('workoutTitle').textContent = session.name;
       list.replaceChildren(...session.items.map(buildExercise));
-      showPause();
       stats();
+      showPause();
+    }
+
+    function targets(exercise) {
+      if (!session) return [];
+      return session.items.flatMap((item, index) => {
+        if (item.exercise !== exercise) return [];
+        return item.rows.flatMap((row, i) => row.analysis ? [] : [{
+          sessionId: session.id, exercise, rowId: row.id, slot: item.slot, number: i + 1,
+          position: index + 1, done: row.done, kg: row.kg, rir: row.rir, goal: item.goal, ratio: item.ratio, bodyKg: item.bodyKg,
+        }]);
+      });
+    }
+
+    async function attach(target, analysis, clip) {
+      const found = media.locate(session, target);
+      if (!found || ending || store.getSession()?.id !== session.id) return false;
+      const { row } = found;
+      const previous = { ...row };
+      if (clip) {
+        if (row.analysis?.at !== analysis.at || row.analysis.video) return false;
+        const key = await media.save(session.id, row.id, clip);
+        if (media.locate(session, target)?.row !== row || ending) {
+          await media.remove(key);
+          return false;
+        }
+        row.analysis = { ...row.analysis, video: key };
+        session.hasVideos = true;
+      } else if (!media.link(session, target, analysis)) return false;
+      const result = await store.commit({ ok: save() });
+      if (!result.ok) {
+        if (clip) await media.remove(row.analysis.video);
+        delete row.analysis;
+        Object.assign(row, previous);
+        return false;
+      }
+      render();
+      return true;
+    }
+
+    function setEffort(target, rir) {
+      const { row } = media.locate(session, target) ?? {};
+      if (ending || !row?.analysis || row.done || row.seconds != null) return;
+      row.rir = rir;
+      save();
+      render();
+    }
+
+    function reveal(rowId) {
+      const node = [...list.querySelectorAll('.set-swipe')].find(el => el.dataset.row === rowId);
+      if (node) {
+        node.scrollIntoView({ block: 'center' });
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          node.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 460 });
+        }
+      }
     }
 
     reload();
-    return { begin, reload, render };
+    return { begin, reload, render, targets, attach, setEffort, reveal, active: () => !!session };
   }
 
   return { mount };

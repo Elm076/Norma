@@ -2,10 +2,7 @@ globalThis.FormaReplay = (() => {
   const el = id => document.getElementById(id);
   const player = el('replay');
   const viewer = el('viewer');
-  const toggle = el('togglePlay');
   const seek = el('seek');
-  const rates = el('rates').querySelectorAll('button');
-  const expand = el('expandReplay');
   const save = el('saveVideo');
   const retry = el('retryVideo');
   const download = el('download');
@@ -14,59 +11,88 @@ globalThis.FormaReplay = (() => {
   let plugins;
 
   // Los controles quedan fuera de la imagen para no tapar las métricas.
-  function syncPlay() {
-    toggle.setAttribute('aria-label', player.paused ? 'Reproducir' : 'Pausar');
-    toggle.querySelector('use').setAttribute('href', player.paused ? '#play' : '#pause');
-  }
+  function bindPlayer(viewer, getItem, note) {
+    const player = viewer.querySelector('video');
+    const toggle = viewer.querySelector('.togglePlay');
+    const seek = viewer.querySelector('.seek');
+    const rates = viewer.querySelectorAll('[data-rate]');
+    const expand = viewer.querySelector('.expandReplay');
 
-  function syncPosition() {
-    if (!current?.url) return;
-    const time = player.currentTime;
-    // Algunos contenedores WebM no declaran la duración al abrir el archivo.
-    seek.max = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : current.seconds;
-    seek.value = time;
-    seek.setAttribute('aria-valuetext', FormaVideo.stamp(time * 1000));
-    const active = current.markers.findLast(button => Number(button.dataset.time) <= time);
-    if (active !== current.active) {
-      current.active?.removeAttribute('aria-current');
-      active?.setAttribute('aria-current', 'true');
-      current.active = active;
+    function syncPlay() {
+      toggle.setAttribute('aria-label', player.paused ? 'Reproducir' : 'Pausar');
+      toggle.querySelector('use').setAttribute('href', player.paused ? '#play' : '#pause');
     }
-  }
 
-  function syncRate() {
-    for (const button of rates) {
-      button.setAttribute('aria-pressed', String(Number(button.dataset.rate) === player.playbackRate));
+    function syncPosition() {
+      const current = getItem();
+      if (!current) return;
+      const time = player.currentTime;
+      // Algunos contenedores WebM no declaran la duración al abrir el archivo.
+      seek.max = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : current.seconds;
+      seek.value = time;
+      seek.setAttribute('aria-valuetext', FormaVideo.stamp(time * 1000));
+      const active = current.markers.findLast(button => Number(button.dataset.time) <= time);
+      if (active !== current.active) {
+        current.active?.removeAttribute('aria-current');
+        active?.setAttribute('aria-current', 'true');
+        current.active = active;
+      }
     }
-  }
 
-  function play() {
-    player.play().catch(error => {
-      if (error.name !== 'AbortError') note.textContent = 'No se pudo reproducir el vídeo. Puedes guardarlo para verlo en otro reproductor.';
+    function syncRate() {
+      for (const button of rates) {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.rate) === player.playbackRate));
+      }
+    }
+
+    function play() {
+      player.play().catch(error => {
+        if (error.name === 'AbortError') return;
+        note.hidden = false;
+        note.textContent = 'No se pudo reproducir el vídeo en este dispositivo.';
+      });
+    }
+
+    toggle.onclick = player.onclick = () => player.paused ? play() : player.pause();
+    player.onplay = player.onpause = syncPlay;
+    player.ontimeupdate = player.onseeked = player.ondurationchange = syncPosition;
+    seek.oninput = () => { player.currentTime = seek.valueAsNumber; };
+    for (const button of rates) button.onclick = () => { player.playbackRate = Number(button.dataset.rate); };
+    player.onratechange = syncRate;
+
+    const fullViewer = document.fullscreenEnabled && viewer.requestFullscreen;
+    expand.hidden = !fullViewer && !player.webkitEnterFullscreen;
+    expand.onclick = async () => {
+      try {
+        if (document.fullscreenElement === viewer) await document.exitFullscreen();
+        else if (fullViewer) await viewer.requestFullscreen();
+        else player.webkitEnterFullscreen();
+      } catch {
+        note.hidden = false;
+        note.textContent = 'Pantalla completa no disponible en este dispositivo.';
+      }
+    };
+    viewer.addEventListener('fullscreenchange', () => {
+      expand.setAttribute('aria-label', document.fullscreenElement === viewer ? 'Salir de pantalla completa' : 'Pantalla completa');
     });
+
+    return { syncPlay, syncPosition, syncRate, play };
   }
 
-  toggle.onclick = player.onclick = () => player.paused ? play() : player.pause();
-  player.onplay = player.onpause = syncPlay;
-  player.ontimeupdate = player.onseeked = player.ondurationchange = syncPosition;
-  seek.oninput = () => { player.currentTime = seek.valueAsNumber; };
-  for (const button of rates) button.onclick = () => { player.playbackRate = Number(button.dataset.rate); };
-  player.onratechange = syncRate;
+  const template = viewer.cloneNode(true);
+  for (const element of [template, ...template.querySelectorAll('[id]')]) element.removeAttribute('id');
+  const { syncPlay, syncPosition, syncRate, play } = bindPlayer(viewer, () => current?.url && current, note);
 
-  const fullViewer = document.fullscreenEnabled && viewer.requestFullscreen;
-  expand.hidden = !fullViewer && !player.webkitEnterFullscreen;
-  expand.onclick = async () => {
-    try {
-      if (document.fullscreenElement === viewer) await document.exitFullscreen();
-      else if (fullViewer) await viewer.requestFullscreen();
-      else player.webkitEnterFullscreen();
-    } catch {
-      note.textContent = 'Pantalla completa no disponible en este dispositivo.';
-    }
-  };
-  document.addEventListener('fullscreenchange', () => {
-    expand.setAttribute('aria-label', document.fullscreenElement === viewer ? 'Salir de pantalla completa' : 'Pantalla completa');
-  });
+  function savedPlayer(duration, message) {
+    const panel = template.cloneNode(true);
+    panel.classList.add('set-player');
+    const video = panel.querySelector('video');
+    video.classList.add('set-video');
+    video.hidden = false;
+    const item = { seconds: duration / 1000, markers: [] };
+    const controls = bindPlayer(panel, () => item, message);
+    return { panel, video, play: controls.play };
+  }
 
   function base64(blob) {
     return new Promise((resolve, reject) => {
@@ -168,11 +194,12 @@ globalThis.FormaReplay = (() => {
     player.src = url;
     viewer.hidden = player.hidden = false;
     item.markers = showPeaks(timeline);
+    item.ready?.(video);
     syncPosition();
     const name = 'forma-' + Date.now() + (video.type.includes('mp4') ? '.mp4' : '.webm');
     if (FormaCapture.native) {
       save.hidden = save.disabled = false;
-      save.textContent = 'Guardar vídeo anotado';
+      save.textContent = item.ready ? 'Exportar una copia del vídeo' : 'Guardar vídeo anotado';
       save.onclick = () => saveNative(item, video, name);
     } else {
       download.href = url;
@@ -203,6 +230,7 @@ globalThis.FormaReplay = (() => {
       if (current === item && !controller.signal.aborted) ready(item, video, timeline);
     } catch {
       if (current !== item) return;
+      item.failed?.();
       note.textContent = 'Se interrumpió la preparación del vídeo. Tu análisis sigue disponible.';
       retry.hidden = false;
       retry.onclick = () => compose(item, clip, timeline, duration);
@@ -212,8 +240,8 @@ globalThis.FormaReplay = (() => {
     }
   }
 
-  function show(clip, timeline, duration, message) {
-    const item = { message, seconds: duration / 1000 };
+  function show(clip, timeline, duration, message, handlers) {
+    const item = { message, seconds: duration / 1000, ...handlers };
     current = item;
     el('videoPanel').hidden = !clip;
     if (!clip) {
@@ -236,6 +264,8 @@ globalThis.FormaReplay = (() => {
       URL.revokeObjectURL(item.url);
     }
     download.removeAttribute('href');
+    el('attachVideo').onclick = null;
+    el('attachVideo').hidden = el('clipStatus').hidden = true;
     save.onclick = retry.onclick = null;
     viewer.hidden = player.hidden = save.hidden = retry.hidden = download.hidden = true;
     seek.value = 0;
@@ -249,5 +279,5 @@ globalThis.FormaReplay = (() => {
   const interrupt = () => current?.controller?.abort();
   document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
   window.addEventListener('pagehide', interrupt);
-  return { show, reset };
+  return { show, reset, savedPlayer };
 })();

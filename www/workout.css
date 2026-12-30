@@ -71,8 +71,6 @@
 #workoutResult { margin-bottom: 12px }
 #storageIssue { margin-top: 16px; line-height: 1.5 }
 #retryStorage { margin-top: 14px }
-#homeWorkoutBanner .banner-icon { color: var(--training-link); background: var(--training-soft) }
-#homeWorkoutBanner .banner-action { background: var(--training-blue); color: white }
 #weekOverview { margin-top: 18px }
 .week-heading, .history-heading, .history-entry-top, .workout-intro-head, .workout-exercise-head,
 .exercise-tools, #workoutNotice, .rest-controls {
@@ -501,4 +499,152 @@ main:has(#routinesView:not([hidden]) #workoutView:not([hidden])) { padding: 0; w
   #workoutDock { padding-bottom: calc(4px + env(safe-area-inset-bottom)) }
   #workoutDock .workout-actions { padding-top: 5px }
   .workout-actions button { min-height: 40px; padding-block: 5px }
+}
+
+/* Seguimiento del entrenamiento mientras se consulta otra pantalla. */
+#ongoing {
+  position: sticky;
+  top: 0;
+  z-index: 31;
+  background: #182a44;
+  color: #f7fbff;
+  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+}
+body:has(#routinesView:not([hidden]) #workoutView:not([hidden])) > #ongoing { display: none }
+body:has(#ongoing:not([hidden])) header { top: var(--ongoing-height); padding-top: 0 }
+@media (min-width: 821px) {
+  body:has(#ongoing:not([hidden])) #setup .hero { top: calc(var(--ongoing-height) + 82px) }
+}
+.ongoing-inner, #ongoingRest {
+  display: flex;
+  gap: 7px;
+  max-width: 820px;
+  margin: auto;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.ongoing-inner { min-height: 65px }
+#returnWorkout { flex: 1; text-align: left; min-width: 0; justify-content: flex-start; min-height: 56px }
+.pulse { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #62efba; box-shadow: 0 0 0 4px #62efba14 }
+.paused .pulse { background: #ffcd72; box-shadow: 0 0 0 4px #ffcd7214 }
+.ongoing-text { min-width: 0; display: grid; gap: 3px }
+.ongoing-text b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ongoing-text > span { font-size: 12px; color: #c6dbfb; font-weight: 540 }
+.ongoing-inner > button:not(#returnWorkout) { width: 40px; height: 40px; border-radius: 13px; background: #ffffff19 }
+.ongoing-inner #ongoingFinish { color: #a3d2ff }
+.ongoing-inner #ongoingDiscard { color: #ffa8af }
+#ongoingRest { border-top: 1px solid #ffffff25; justify-content: space-between; font-size: 13px }
+#ongoingRest button { color: #c6dbfb; padding: 10px 6px }
+#restPanel .rest-controls { gap: 6px }
+#restPanel .rest-controls button { min-width: clamp(58px, 17vw, 78px); font-size: 14px }
+#restPanel #skipRest { background: transparent; color: var(--ink-secondary); font-size: 13px }
+#restPanel .rest-controls div { min-width: 72px }
+
+/* Actividad por periodo. */
+#periodOptions { display: grid; grid-template-columns: 1.24fr 1fr 1fr 1fr; gap: 2px; padding: 4px; background: var(--inset); border-radius: 14px; margin-bottom: 15px }
+#periodOptions button { font-size: 13px; color: var(--muted); border-radius: 10px; height: 34px }
+#periodOptions [aria-pressed=true] { color: var(--ink); background: var(--surface); box-shadow: 0 1px 5px #0001 }
+#trainingHours, .mark-detail, .muscle-chart summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 580;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  padding-top: 12px;
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+#trainingHours strong, .mark-detail b { margin-left: auto; font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums }
+#trainingHours svg { color: var(--training-link); width: 17px }
+#missingDuration, .muscle-chart p, .capture-info, #clipStatus, .video-state { margin: 10px 0 0; line-height: 1.48; font-size: 12px; color: var(--muted) }
+.muscle-chart summary { cursor: pointer; min-height: 45px }
+.muscle-chart summary::-webkit-details-marker { display: none }
+.muscle-chart summary::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(45deg); margin: 0 4px }
+.muscle-chart[open] summary::after { transform: rotate(225deg) }
+.muscle-preview { display: flex; align-items: center; margin-left: auto; font-size: 12px; color: var(--training-link); gap: 3px }
+.muscle-preview .muscle-figure { width: 19px }
+.muscle-chart h3 { margin-top: 18px; font-size: 15px }
+.muscle-line { display: grid; grid-template-columns: minmax(0, 1fr) auto 55px; gap: 6px; align-items: center; margin-top: 14px; font-size: 13px }
+.muscle-line b { font-weight: 580 }
+.muscle-line strong { text-align: right; color: var(--training-link); font-variant-numeric: tabular-nums }
+.muscle-line small { font-size: 12px; color: var(--muted) }
+.muscle-track { grid-column: 1 / -1; height: 5px; background: var(--inset); border-radius: 6px }
+.muscle-track span { display: block; height: 100%; background: var(--training-blue); border-radius: inherit }
+
+/* Análisis y marcas por serie. */
+#awardToast {
+  position: fixed;
+  inset: calc(66px + env(safe-area-inset-top)) 12px auto;
+  margin: auto;
+  max-width: 385px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px;
+  border-radius: 19px;
+  color: #fff;
+  background: linear-gradient(115deg, #292524, #191b24 62%);
+  border: 1px solid #ffdb932f;
+  box-shadow: 0 9px 28px #0003;
+  pointer-events: none;
+}
+.award-symbol { display: grid; place-items: center; width: 47px; height: 47px; flex-shrink: 0; color: #ffe2a1; background: #ffcd641c; border-radius: 50%; border: 1px solid #ffda7c3d }
+.award-symbol svg { width: 25px; height: 25px }
+#awardToast div { display: grid; gap: 3px; font-size: 14px }
+#awardToast b { color: #ffda90; font-size: 15px }
+#awardToast small { font-size: 12px; line-height: 1.4; color: #e2e4ed }
+#workoutExercises .set-row { grid-template-columns: 30px minmax(0,1.14fr) minmax(0,1.15fr) minmax(0,.92fr) minmax(0,.76fr) 40px 40px; gap: 4px }
+.set-camera { border-radius: 10px; height: 40px; color: var(--muted) }
+.set-camera svg, .award-button svg { width: 18px; height: 18px }
+.set-camera.analyzed { color: var(--training-link); background: var(--training-soft) }
+.award-button { color: var(--training-gold); border-radius: 10px; background: var(--warning-bg); height: 34px; min-width: 27px; margin: auto }
+.logged-sets .award-button, .logged-sets .metrics-link { margin: auto; padding: 3px 8px }
+.logged-sets .award-button svg { color: var(--training-gold); width: 17px; height: 17px }
+.mark-detail, .gold-heading { color: var(--training-gold) }
+#setDetails .dialog-heading h2 { overflow-wrap: anywhere }
+#setDetails .round { flex: none }
+#setContent h3 { font-size: 15px; margin-top: 18px }
+#setContent small { font-size: 12px; color: var(--muted) }
+#workoutHistory .dialog-heading, #setDetails .dialog-heading {
+  position: sticky;
+  top: -22px;
+  margin: -22px -22px 0;
+  padding: 16px 22px 9px;
+  z-index: 2;
+  background: var(--surface);
+}
+.set-player { margin-top: 14px; scroll-margin-top: 92px }
+.set-player .set-video { max-height: 47dvh }
+.set-player .playback { gap: 3px; padding: 4px }
+.set-player .rates button { min-width: 34px; padding-inline: 4px }
+.analysis-table td:first-child, .analysis-table th:first-child { text-align: left }
+.analysis-rep { padding: 13px 0; border-top: 1px solid var(--border); font-size: 13px }
+.analysis-rep:first-of-type { margin-top: 16px }
+.analysis-rep summary { cursor: pointer; font-weight: 600 }
+.analysis-rep p { font-size: 13px; line-height: 1.55; white-space: pre-line; margin-top: 8px }
+.set-insight, .metrics-link { font-size: 12px; min-height: 36px; font-weight: 620; color: var(--training-link) }
+.set-insight { width: 100%; background: var(--training-soft); font-variant-numeric: tabular-nums }
+#attachVideo, #backToSet { width: 100%; margin-top: 12px }
+#cameraTarget { display: grid; gap: 9px; font-size: 14px; font-weight: 630 }
+#cameraTarget select { background: var(--inset); border-radius: 10px; padding: 12px 9px; width: 100%; min-width: 0 }
+#targetHint, #linkedStatus { color: var(--muted); font-size: 13px; font-weight: 450; line-height: 1.45 }
+#linkedResult { margin-bottom: 18px }
+#linkedStatus { margin-top: 6px }
+@media (max-width: 420px) {
+  #workoutExercises .set-row { grid-template-columns: 27px minmax(0,1.1fr) minmax(0,1.17fr) minmax(0,.87fr) minmax(0,.71fr) 34px 35px; gap: 3px }
+  .set-row-head { font-size: 9px }
+  .set-prev { font-size: 11px }
+}
+@media (max-width: 365px) {
+  #workoutExercises .set-row { grid-template-columns: 26px minmax(0,1.08fr) minmax(0,1.2fr) minmax(0,.85fr) minmax(0,.72fr) 32px 32px; gap: 2px }
+  .set-row-head { font-size: 8px }
+  .set-done svg { width: 28px; height: 28px }
+  .muscle-preview .muscle-figure { width: 15px }
+  .ongoing-inner > button:not(#returnWorkout) { width: 36px }
+  .ongoing-text > span { font-size: 11px }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  body:has(#ongoing:not([hidden])) #monitor { height: calc(94dvh - var(--ongoing-height)) }
 }

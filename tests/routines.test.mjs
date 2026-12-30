@@ -204,10 +204,10 @@ test('la importación incluida con una instalación solo se aplica una vez', () 
   assert.deepEqual(reloaded.list(), []);
 });
 
-test('registra series por ejercicio, guarda entrenos y recupera el entreno anterior con RIR de Fallo a 6', () => {
+test('registra series por ejercicio, guarda entrenos y recupera el entreno anterior con RIR de Fallo a 10', () => {
   assert.deepEqual(
     FormaRoutines.rirOptions.map(o => o.label),
-    ['Fallo', '1', '2', '3', '4', '5', '6'],
+    ['Fallo', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
   );
   const storage = memoryStorage();
   const store = FormaRoutines.createStore(storage, FormaExercises);

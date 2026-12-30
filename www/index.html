@@ -29,6 +29,8 @@
   <script defer src="hevy-routines.js"></script>
   <script defer src="workout.js"></script>
   <script defer src="workout-storage.js"></script>
+  <script defer src="workout-insights.js"></script>
+  <script defer src="workout-media.js"></script>
   <script defer src="workout-history.js"></script>
   <script defer src="workout-view.js"></script>
   <script defer src="routines.js"></script>
@@ -105,6 +107,21 @@
     </symbol>
   </svg>
 
+  <aside id="ongoing" aria-label="Entrenamiento en curso" hidden>
+    <div class="ongoing-inner">
+      <button id="returnWorkout" type="button" aria-label="Volver al entrenamiento">
+        <span class="pulse"></span>
+        <span class="ongoing-text"><b id="ongoingName"></b>
+          <span><span id="ongoingTime" role="timer">00:00</span> · <span id="ongoingCount"></span></span>
+        </span>
+      </button>
+      <button id="ongoingPause" type="button" aria-label="Pausar entrenamiento"><svg><use href="#pause"/></svg></button>
+      <button id="ongoingFinish" type="button" aria-label="Finalizar entrenamiento"><svg><use href="#tick"/></svg></button>
+      <button id="ongoingDiscard" type="button" aria-label="Descartar entrenamiento"><svg><use href="#trash"/></svg></button>
+    </div>
+    <div id="ongoingRest" hidden><span>Descanso · <b></b></span><button type="button">Omitir</button></div>
+  </aside>
+
   <header>
     <div class="header-inner">
       <div class="brand">
@@ -125,21 +142,25 @@
         <p>No se pudo abrir el almacenamiento de entrenamientos. Comprueba el espacio disponible y vuelve a intentarlo.</p>
         <button type="button" class="workout-blue" id="retryStorage">Volver a intentar</button>
       </div>
-      <button id="homeWorkoutBanner" type="button" class="active-routine-banner" hidden>
-        <span class="banner-icon" aria-hidden="true"><svg><use href="#tempo"/></svg></span>
-        <span class="banner-copy"><small>Entrenamiento activo</small><strong></strong></span>
-        <span class="banner-action">Continuar</span>
-      </button>
       <p id="workoutResult" class="workout-save-status" role="status" hidden></p>
       <h1 id="homeTitle">Mis entrenamientos</h1>
-      <section id="weekOverview" class="workout-block" aria-label="Actividad de los últimos siete días">
-        <div class="week-heading"><h2>Últimos 7 días</h2><span id="weekRange"></span></div>
+      <section id="weekOverview" class="workout-block" aria-label="Actividad del periodo">
+        <div id="periodOptions" role="group" aria-label="Periodo de actividad">
+          <button data-period="week" aria-pressed="true">Semana</button>
+          <button data-period="month" aria-pressed="false">Mes</button>
+          <button data-period="year" aria-pressed="false">Año</button>
+          <button data-period="all" aria-pressed="false">Total</button>
+        </div>
+        <div class="week-heading"><h2 id="periodTitle">Últimos 7 días</h2><span id="weekRange"></span></div>
         <ol id="weekDays"></ol>
         <div class="workout-stats">
           <div><strong id="weekSessions">0</strong><small>Entrenos</small></div>
           <div><strong id="weekSets">0</strong><small>Series</small></div>
           <div><strong id="weekVolume">0</strong><small>Kg movidos</small></div>
         </div>
+        <div id="trainingHours"><svg aria-hidden="true"><use href="#tempo"/></svg>Tiempo acumulado<strong></strong></div>
+        <p id="missingDuration" hidden>Los entrenos sin duración registrada quedan fuera del tiempo acumulado.</p>
+        <div id="periodMuscles"></div>
       </section>
       <div class="history-heading">
         <h2>Historial</h2><span id="workoutTotal" class="count-pill">0</span>
@@ -158,15 +179,6 @@
     </section>
 
     <section id="setup" class="split" hidden>
-      <button id="activeRoutineBanner" type="button" class="active-routine-banner" hidden>
-        <span class="banner-icon" aria-hidden="true"><svg><use href="#material-dumbbell"/></svg></span>
-        <span class="banner-copy">
-          <small>Entrenamiento activo</small>
-          <strong id="activeRoutineBannerText"></strong>
-        </span>
-        <span class="banner-action">Continuar</span>
-      </button>
-
       <div class="page-head">
         <h1>Analiza tu técnica</h1>
         <p class="page-sub">Selecciona ejercicio, intención y carga antes de grabar.</p>
@@ -259,6 +271,11 @@
           </div>
         </div>
 
+        <label id="cameraTarget" class="workout-block" hidden>
+          <span>Vincular al entrenamiento</span>
+          <select id="targetSet" aria-label="Serie que se va a grabar"></select>
+          <small id="targetHint"></small>
+        </label>
         <p id="error" role="alert" hidden></p>
 
         <div class="actions">
@@ -344,6 +361,7 @@
             <div class="rest-controls">
               <button type="button" id="restLess" aria-label="Quitar 15 segundos al descanso actual">−15 s</button>
               <div><small id="restLabel">Descanso</small><strong id="restRemaining" role="timer"></strong></div>
+              <button type="button" id="skipRest">Omitir</button>
               <button type="button" id="restMore" aria-label="Añadir 15 segundos al descanso actual">+15 s</button>
             </div>
             <div id="restProgress" role="progressbar" aria-label="Descanso restante" aria-valuemin="0" aria-valuemax="100"><div></div></div>
@@ -438,6 +456,13 @@
         <p id="summaryInfo"></p>
       </div>
 
+      <div id="linkedResult" class="workout-block" hidden>
+        <strong id="linkedName"></strong>
+        <p id="linkedStatus" role="status"></p>
+        <button type="button" id="attachVideo" class="workout-blue" hidden>Guardar vídeo con la serie</button>
+        <p id="clipStatus" role="status" hidden></p>
+        <button id="backToSet" type="button" class="workout-light">Volver a la serie</button>
+      </div>
       <div class="results">
         <div class="results-main">
           <div class="score"><strong id="score"></strong><p id="verdict"></p></div>
@@ -448,16 +473,16 @@
               <progress id="renderProgress" aria-labelledby="renderLabel" max="100" value="0"></progress>
             </div>
             <canvas id="renderCanvas" hidden aria-label="Composición del vídeo anotado"></canvas>
-            <div id="viewer" hidden>
-              <video id="replay" muted playsinline aria-label="Vídeo anotado de la serie" hidden></video>
-              <div id="playback">
-                <button id="togglePlay" aria-label="Reproducir"><svg aria-hidden="true"><use href="#play"/></svg></button>
-                <input id="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Posición del vídeo">
-                <div id="rates" role="group" aria-label="Velocidad de reproducción">
+            <div id="viewer" class="viewer" hidden>
+              <video id="replay" class="replay" muted playsinline aria-label="Vídeo anotado de la serie" hidden></video>
+              <div id="playback" class="playback">
+                <button id="togglePlay" class="togglePlay" aria-label="Reproducir"><svg aria-hidden="true"><use href="#play"/></svg></button>
+                <input id="seek" class="seek" type="range" min="0" max="1" value="0" step="0.01" aria-label="Posición del vídeo">
+                <div id="rates" class="rates" role="group" aria-label="Velocidad de reproducción">
                   <button data-rate="0.5" aria-pressed="false" aria-label="Media velocidad">0,5×</button>
                   <button data-rate="1" aria-pressed="true" aria-label="Velocidad normal">1×</button>
                 </div>
-                <button id="expandReplay" aria-label="Pantalla completa"><svg aria-hidden="true"><use href="#fullscreen"/></svg></button>
+                <button id="expandReplay" class="expandReplay" aria-label="Pantalla completa"><svg aria-hidden="true"><use href="#fullscreen"/></svg></button>
               </div>
             </div>
             <div id="videoPeaks" hidden>
@@ -669,7 +694,7 @@
       </div>
       <div class="sets-table">
         <div class="set-row set-row-head" aria-hidden="true">
-          <span>Serie</span><span>Anterior</span><span>kg</span><span>Reps</span><span>RIR</span><span>Hecha</span>
+          <span>Serie</span><span>Anterior</span><span>kg</span><span>Reps</span><span>RIR</span><span>Vídeo</span><span>Hecha</span>
         </div>
         <div class="workout-rows"></div>
       </div>
@@ -689,11 +714,23 @@
         <input type="text" class="set-input" name="kg" inputmode="decimal" maxlength="6" autocomplete="off" placeholder="0">
         <input type="text" class="set-input" name="reps" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="–">
         <select name="rir" class="set-select"><option value="">–</option></select>
+        <button type="button" class="set-camera"><svg aria-hidden="true"><use href="#camera"/></svg></button>
         <button type="button" class="set-done" aria-pressed="false"><svg aria-hidden="true"><use href="#tick"/></svg></button>
       </div>
     </div>
   </template>
 
+  <div id="awardToast" role="status" hidden>
+    <span class="award-symbol"><svg aria-hidden="true"><use href="#trophy"/></svg></span>
+    <div><b>¡Récord personal!</b><span></span><small></small></div>
+  </div>
+  <dialog id="setDetails" aria-labelledby="setDetailsTitle">
+    <div class="dialog-heading">
+      <h2 id="setDetailsTitle"></h2>
+      <button type="button" class="round" aria-label="Cerrar detalle"><svg><use href="#close"/></svg></button>
+    </div>
+    <div id="setContent"></div>
+  </dialog>
   <dialog id="workoutConfirm" aria-labelledby="workoutConfirmTitle" aria-describedby="workoutConfirmText">
     <div class="dialog-heading"><h2 id="workoutConfirmTitle"></h2></div>
     <p id="workoutConfirmText"></p>
@@ -717,8 +754,11 @@
     <p>Introduce el peso y las repeticiones. Toca la marca de la derecha para completar la serie. Vuelve a tocarla para corregir los datos. Solo se guardan las series marcadas.</p>
     <p>Desliza una serie a la izquierda para quitarla o toca su número. Puedes deshacerlo. Los cambios de series, ejercicios y descansos solo afectan a esta sesión.</p>
     <h3>Descanso</h3>
-    <p>Ajusta el próximo descanso en el ejercicio y el que está en curso en la barra inferior. Cada toque suma o resta 15 segundos. Al llegar a cero suena un aviso. Elige «Sin descanso» en el ejercicio para desactivarlo. La pausa detiene ambos relojes.</p>
+    <p>Ajusta el próximo descanso en el ejercicio y el que está en curso en la barra inferior. Cada toque suma o resta 15 segundos. Pulsa «Omitir» para terminar solo el descanso actual en silencio. Al llegar a cero suena un aviso. Elige «Sin descanso» en el ejercicio para desactivarlo. La pausa detiene ambos relojes.</p>
+    <h3>Grabar una serie</h3>
+    <p>Pulsa la cámara de la fila. Al terminar se vinculan las métricas. Elige «Guardar vídeo con la serie» si quieres conservarlo. Al volver, revisa los datos y marca la serie. Puedes abrir el análisis desde la misma fila o en el historial.</p>
     <h3>Marcas por ejercicio</h3>
+    <p>El trofeo sustituye al número en las series con récord. Tócalo para consultar las marcas. Para quitar una serie con trofeo, deslízala a la izquierda.</p>
     <p>Los kilos movidos son la suma de peso por repeticiones. Se comparan el mayor peso por repetición, el volumen de una serie y el 1RM de cada ejercicio con tus entrenamientos guardados.</p>
     <p>El 1RM se estima con los kilos, las repeticiones y las repeticiones en reserva (RIR). Si no indicas RIR, se usa cero. Toca el 1RM de un ejercicio para consultar tus mejores marcas y las series anteriores.</p>
   </dialog>

@@ -46,6 +46,10 @@ globalThis.FormaWorkout = (() => {
     return true;
   }
 
+  function skipRest(session) {
+    session.rest = null;
+  }
+
   function addSet(item, defaults = {}) {
     const last = item.rows.at(-1);
     const row = {
@@ -124,7 +128,7 @@ globalThis.FormaWorkout = (() => {
       return { error: 'Indica de 1 a 999 repeticiones.', field: 'reps' };
     }
     const rir = row.rir ?? '';
-    if (rir !== '' && !/^[0-6]$/.test(String(rir))) return { error: 'Revisa el RIR.', field: 'rir' };
+    if (rir !== '' && !/^([0-9]|10)$/.test(String(rir))) return { error: 'Revisa el RIR.', field: 'rir' };
     const estimate = FormaPerformance.estimateMax(kg, reps, Number(rir));
     return { reps, kg, rir: String(rir), rm: estimate ? round(estimate) : null };
   }
@@ -133,11 +137,14 @@ globalThis.FormaWorkout = (() => {
     if (session.pausedAt != null) return { error: 'Reanuda el entrenamiento para modificar series.' };
     if (row.done) {
       row.done = false;
+      delete row.order;
       if (session.rest?.rowId === row.id) session.rest = null;
     } else {
       const result = measure(row);
       if (result.error) return result;
       row.done = true;
+      session.sequence = (session.sequence || 0) + 1;
+      row.order = session.sequence;
       session.rest = item.restSeconds > 0 ? {
         rowId: row.id, slot: item.slot, start: elapsed(session, now), duration: item.restSeconds * 1000,
       } : null;
@@ -215,18 +222,32 @@ globalThis.FormaWorkout = (() => {
 
   function summarize(session, previous = {}) {
     let count = 0, total = 0, volume = 0, recordCount = 0;
-    const bests = {}, records = {}, setsBySlot = {};
+    const bests = {}, records = {}, setsBySlot = {}, completed = [];
     for (const item of session.items) {
       total += item.rows.length;
       item.rows.forEach((row, index) => {
         if (!row.done) return;
         const entry = measure(row);
         if (entry.error) return;
-        (setsBySlot[item.slot] ??= []).push({ ...entry, number: index + 1 });
+        entry.number = index + 1;
+        if (row.analysis) entry.analysis = row.analysis;
+        if ((row.analysis?.goal ?? item.goal) === 1) entry.goal = 1;
+        (setsBySlot[item.slot] ??= []).push(entry);
+        completed.push({ entry, exercise: item.exercise, order: row.order ?? 0 });
         count++;
         if (entry.reps) volume += entry.kg * entry.reps;
-        updateBests(bests, item.exercise, entry);
       });
+    }
+    // Los récords consecutivos pertenecen a la serie en que se consiguieron, incluso fuera de orden.
+    completed.sort((a, b) => a.order - b.order);
+    for (const { exercise, entry } of completed) {
+      const before = { ...bests[exercise] };
+      updateBests(bests, exercise, entry);
+      for (const [key, value] of Object.entries(bests[exercise] || {})) {
+        if (value > Math.max(before[key] || 0, previous[exercise]?.[key] || 0)) {
+          (entry.records ??= {})[key] = value;
+        }
+      }
     }
     for (const [id, marks] of Object.entries(bests)) {
       for (const [key, value] of Object.entries(marks)) {
@@ -240,5 +261,5 @@ globalThis.FormaWorkout = (() => {
   }
 
   return { maxRestSeconds, start, readSession, elapsed, clock, togglePause, remaining, adjustRest,
-    expireRest, addSet, addExercise, remove, measure, toggleSet, history, timeline, summarize };
+    expireRest, skipRest, addSet, addExercise, remove, measure, toggleSet, history, timeline, summarize };
 })();
