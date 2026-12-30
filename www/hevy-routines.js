@@ -46,7 +46,7 @@ globalThis.FormaHevyRoutines = (() => {
         const byTitle = idsByTitle.get(normalizeTitle(title));
         const exercise = byTemplate ?? (byTitle?.size === 1 ? [...byTitle][0] : null);
         if (!exercise || !Object.hasOwn(exercises, exercise)) {
-          throw new Error('No se pudo identificar en Forma el ejercicio «' + (title || 'sin nombre') + '».');
+          throw new Error('No se pudo identificar en Norma el ejercicio «' + (title || 'sin nombre') + '».');
         }
         const pinned = Array.isArray(entry.pinned_notes) ? entry.pinned_notes.map(note => note?.content) : [];
         const notes = [...new Set([entry.notes, ...pinned]

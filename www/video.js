@@ -185,7 +185,7 @@ globalThis.FormaVideo = (() => {
     ctx.fillStyle = ink;
     ctx.fill(new Path2D('M12 2h28l-4 8H8Zm-5 12h25l-4 8H14L8 34H0Z'));
     ctx.restore();
-    text('FORMA', 72, 45, 24, white, 700);
+    text('NORMA', 72, 45, 24, white, 700);
     const phase = data.phase === 'concentric' ? 'Concéntrica' : 'Excéntrica';
     const title = data.rep ? 'Rep. ' + data.rep + '   ·   ' + phase : data.mode || '';
     text(title, w / 2 + 16, 45, 25, white, 600, 'center');

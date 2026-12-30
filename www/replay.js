@@ -128,7 +128,7 @@ globalThis.FormaReplay = (() => {
       }
       const { fs, share } = plugins;
       if (Capacitor.getPlatform() === 'android') {
-        const file = { path: 'Forma/' + name, directory: 'DOCUMENTS' };
+        const file = { path: 'Norma/' + name, directory: 'DOCUMENTS' };
         try {
           await write(fs, file, video);
           if (current === item) {
@@ -149,7 +149,7 @@ globalThis.FormaReplay = (() => {
       }
       const { uri } = await fs.getUri(file);
       if (current === item) note.textContent = 'Elige dónde guardar el vídeo en el menú del sistema.';
-      await share.share({ files: [uri], title: 'Forma', dialogTitle: 'Guardar vídeo anotado' });
+      await share.share({ files: [uri], title: 'Norma', dialogTitle: 'Guardar vídeo anotado' });
       if (current === item) note.textContent = 'Vídeo enviado al destino elegido.';
     } catch {
       if (current === item) note.textContent = 'Guardado cancelado o no disponible. Puedes volver a intentarlo.';
@@ -196,7 +196,7 @@ globalThis.FormaReplay = (() => {
     item.markers = showPeaks(timeline);
     item.ready?.(video);
     syncPosition();
-    const name = 'forma-' + Date.now() + (video.type.includes('mp4') ? '.mp4' : '.webm');
+    const name = 'norma-' + Date.now() + (video.type.includes('mp4') ? '.mp4' : '.webm');
     if (FormaCapture.native) {
       save.hidden = save.disabled = false;
       save.textContent = item.ready ? 'Exportar una copia del vídeo' : 'Guardar vídeo anotado';
@@ -219,7 +219,7 @@ globalThis.FormaReplay = (() => {
     retry.hidden = true;
     retry.onclick = null;
     status.hidden = canvas.hidden = false;
-    note.textContent = 'Mantén Forma abierta. La preparación tarda aproximadamente lo que dura la serie.';
+    note.textContent = 'Mantén Norma abierta. La preparación tarda aproximadamente lo que dura la serie.';
     const progress = percent => {
       el('renderLabel').textContent = 'Preparando vídeo · ' + percent + ' %';
       el('renderProgress').value = percent;

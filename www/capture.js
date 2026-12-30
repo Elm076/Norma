@@ -45,7 +45,7 @@ globalThis.FormaCapture = (() => {
 
     async open(facing) {
       if ((!native && !globalThis.isSecureContext) || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error('Abre Forma por HTTPS o en localhost para acceder a la cámara.');
+        throw new Error('Abre Norma por HTTPS o en localhost para acceder a la cámara.');
       }
       stopTracks(this.stream);
       this.stream = null;

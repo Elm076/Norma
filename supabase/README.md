@@ -1,4 +1,4 @@
-# Configuración de Supabase para Forma
+# Configuración de Supabase para Norma
 
 La aplicación está lista para funcionar en modo **Local-First** (como invitado sin cuenta) y conectarse a tu instancia de Supabase en cuanto pegues tus claves.
 
@@ -38,7 +38,7 @@ supabase functions deploy delete-account
 
 Esta función valida el JWT del usuario y elimina su registro en `auth.users`, borrando en cascada todos sus datos (`ON DELETE CASCADE`), requisito obligatorio de App Store y Google Play.
 
-## 4. Conectar las claves en Forma
+## 4. Conectar las claves en Norma
 
 Abre `forma/www/supabase-config.js` y rellena `url` y `anonKey` (disponibles en **Project Settings → API**):
 

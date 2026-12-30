@@ -1,4 +1,4 @@
-const cacheName = 'forma-v25';
+const cacheName = 'forma-v26';
 const shell = [
   './index.html', './style.css', './workout.css', './workout.js', './workout-storage.js',
   './workout-insights.js', './workout-media.js', './workout-history.js', './workout-view.js',

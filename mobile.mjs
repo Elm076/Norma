@@ -52,7 +52,7 @@ async function cameraPermission() {
   if (insertion < 0) throw new Error('Estructura de permisos desconocida en ' + file);
   const entry = android
     ? '<uses-permission android:name="android.permission.CAMERA" />\n    '
-    : '    <key>NSCameraUsageDescription</key>\n    <string>Forma usa la cámara para analizar y grabar tu serie en este dispositivo.</string>\n';
+    : '    <key>NSCameraUsageDescription</key>\n    <string>Norma usa la cámara para analizar y grabar tu serie en este dispositivo.</string>\n';
   await writeFile(file, xml.slice(0, insertion) + entry + xml.slice(insertion));
 }
 
@@ -111,8 +111,23 @@ async function iosPrivacyManifest() {
   await writeFile(projectPath, project.writeSync({ omitEmptyValues: true }));
 }
 
+async function syncAppName() {
+  const { appName } = JSON.parse(await readFile('capacitor.config.json', 'utf8'));
+  if (!appName) return;
+  if (platform === 'android') {
+    const file = 'android/app/src/main/res/values/strings.xml';
+    if (!existsSync(file)) return;
+    const xml = await readFile(file, 'utf8');
+    const updated = xml
+      .replace(/(<string name="app_name">)[^<]*(<\/string>)/, `$1${appName}$2`)
+      .replace(/(<string name="title_activity_main">)[^<]*(<\/string>)/, `$1${appName}$2`);
+    if (updated !== xml) await writeFile(file, updated);
+  }
+}
+
 await bundle();
 if (!existsSync(platform)) capacitor('add');
+await syncAppName();
 await cameraPermission();
 await oauthDeepLink();
 if (platform === 'ios') await iosPrivacyManifest();
