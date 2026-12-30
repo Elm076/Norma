@@ -920,3 +920,27 @@ body:has(#ongoing:not([hidden])) header { top: var(--ongoing-height); padding-to
   .history-edit-row .set-input,
   .history-edit-row .set-select { font-size: 14px; height: 36px }
 }
+
+.history-danger-zone {
+  padding-top: 14px;
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.history-delete-workout {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 13px;
+  font-size: 13.5px;
+  font-weight: 620;
+  gap: 7px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, transparent);
+}
+.history-delete-workout svg { width: 16px; height: 16px }
+@media (hover: hover) {
+  .history-delete-workout:hover {
+    background: color-mix(in srgb, var(--danger) 16%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+  }
+}

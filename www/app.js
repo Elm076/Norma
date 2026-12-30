@@ -13,8 +13,7 @@
 
   function show(section) {
     for (const id of sections) byId(id).hidden = id !== section;
-    byId('openAnalysis').hidden = section !== 'homeView';
-    byId('helpButton').hidden = section === 'live' || section === 'homeView';
+    byId('openAnalysis').hidden = section === 'live' || section === 'setup';
     byId('cancel').hidden = section !== 'live';
     byId('bottomNav').hidden = section === 'live';
     if (section !== 'homeView') byId('workoutResult').hidden = true;
@@ -583,6 +582,7 @@
       const dialog = byId('workoutConfirm');
       byId('workoutConfirmTitle').textContent = 'Hay una serie en curso';
       byId('workoutConfirmText').textContent = 'Finaliza la serie para revisar el análisis y elegir si guardas el vídeo antes de salir.';
+      byId('workoutCommentWrap').hidden = true;
       const accept = byId('workoutAccept');
       accept.textContent = 'Finalizar serie';
       accept.className = 'workout-blue';
@@ -599,14 +599,19 @@
     switchTab('routines');
     routines.openActive(rowId);
   }
-  byId('openAnalysis').onclick = () => { configureTargets(); show('setup'); };
+  byId('openAnalysis').onclick = () => {
+    if (session || savingClip || !beforeExit()) return;
+    if (!byId('summary').hidden) FormaReplay.reset();
+    configureTargets();
+    show('setup');
+  };
   byId('homeRoutines').onclick = () => switchTab('routines');
   byId('returnWorkout').onclick = () => returnToWorkout(byId('summary').hidden ? null : linkedRow);
   document.querySelector('.goals').onchange = () => {
     if (exercises[selected].hold || exercises[selected].observe) guide();
     FormaSeries.refreshHistory();
   };
-  byId('helpButton').onclick = byId('guide').onclick = () => byId('instructions').showModal();
+  byId('guide').onclick = () => byId('instructions').showModal();
   byId('dismiss').onclick = () => byId('instructions').close();
   byId('less').onclick = () => changeWeight(-2.5);
   byId('more').onclick = () => changeWeight(2.5);

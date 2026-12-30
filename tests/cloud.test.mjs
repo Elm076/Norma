@@ -561,4 +561,13 @@ test('comentario de entrenamiento y ediciones posteriores se sincronizan entre d
   // El vídeo sigue sin subirse al servidor, pero se conserva localmente en A.
   assert.equal(server.tables.workout_logs.get(w.id).payload.setsBySlot['bench#0'][0].analysis.video, undefined);
   assert.equal(routinesA.getHistory()[0].items[0].sets[0].analysis.video, 'local/video-1');
+
+  // Dispositivo A elimina el entreno del historial; el borrado lógico se propaga a B sin resucitarlo.
+  const deleted = routinesA.deleteWorkout(w.id);
+  assert.equal(deleted.ok, true);
+  assert.deepEqual(deleted.removedVideos, ['local/video-1']);
+  assert.equal((await deviceA.sync()).ok, true);
+  assert.equal(server.tables.workout_logs.get(w.id).deleted_at !== null, true);
+  assert.equal((await deviceB.sync()).ok, true);
+  assert.equal(routinesB.getHistory().length, 0);
 });

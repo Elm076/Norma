@@ -765,6 +765,91 @@ globalThis.FormaRoutines = (() => {
       return { ok: true, workout: clone(updated), removedVideos };
     }
 
+    function deleteWorkout(workoutId) {
+      if (!workoutId) return { ok: false, error: 'Entrenamiento no encontrado.' };
+      let targetRoutineId = null;
+      let targetIndex = -1;
+      for (const [routineId, entries] of Object.entries(logs)) {
+        if (!Array.isArray(entries)) continue;
+        const idx = entries.findIndex(w => w && w.deletedAt == null && w.id === workoutId);
+        if (idx >= 0) {
+          targetRoutineId = routineId;
+          targetIndex = idx;
+          break;
+        }
+      }
+      if (targetRoutineId == null || targetIndex < 0) {
+        return { ok: false, error: 'Entrenamiento no encontrado.' };
+      }
+
+      const nextLogs = clone(logs);
+      const target = nextLogs[targetRoutineId][targetIndex];
+      const removedVideos = [
+        ...new Set(Object.values(target.setsBySlot ?? {}).flat().map(row => row?.analysis?.video).filter(Boolean)),
+      ];
+      const affectedExercises = new Set(
+        Object.keys(target.setsBySlot ?? {}).map(slot => slot.replace(/#\d+$/, ''))
+      );
+      const deletedAt = Date.now();
+      const targetAt = target.startedAt ?? target.savedAt ?? 0;
+
+      // Borrado lógico (soft delete) para sincronización anti-zombi entre dispositivos.
+      target.deletedAt = deletedAt;
+      target.updatedAt = deletedAt;
+      target.pendingSync = true;
+
+      if (affectedExercises.size) {
+        const allActive = [];
+        for (const entries of Object.values(nextLogs)) {
+          if (!Array.isArray(entries)) continue;
+          for (const entry of entries) {
+            if (entry && entry.deletedAt == null && entry.setsBySlot) allActive.push(entry);
+          }
+        }
+        allActive.sort((a, b) => (a.startedAt ?? a.savedAt ?? 0) - (b.startedAt ?? b.savedAt ?? 0) || (a.savedAt ?? 0) - (b.savedAt ?? 0));
+        const runningBests = {};
+        for (const entry of allActive) {
+          const entryAt = entry.startedAt ?? entry.savedAt ?? 0;
+          const hasAffected = Object.keys(entry.setsBySlot).some(slot => affectedExercises.has(slot.replace(/#\d+$/, '')));
+          const isLater = hasAffected && (entryAt > targetAt || (entryAt === targetAt && (entry.savedAt ?? 0) >= (target.savedAt ?? 0)));
+          if (isLater && (entry.records !== undefined || entry.recordCount !== undefined)) {
+            const beforeSig = JSON.stringify({
+              records: entry.records ?? {},
+              recordCount: entry.recordCount ?? 0,
+              rowRecords: Object.values(entry.setsBySlot).map(rows => Array.isArray(rows) ? rows.map(r => r?.records ?? null) : []),
+            });
+            const evaluated = FormaWorkout.evaluateSets(entry.setsBySlot, runningBests);
+            entry.count = evaluated.count;
+            entry.volume = evaluated.volume;
+            entry.records = evaluated.records;
+            entry.recordCount = evaluated.recordCount;
+            const afterSig = JSON.stringify({
+              records: entry.records ?? {},
+              recordCount: entry.recordCount ?? 0,
+              rowRecords: Object.values(entry.setsBySlot).map(rows => Array.isArray(rows) ? rows.map(r => r?.records ?? null) : []),
+            });
+            if (beforeSig !== afterSig) {
+              entry.updatedAt = deletedAt;
+              entry.pendingSync = true;
+            }
+          }
+          for (const [slot, rows] of Object.entries(entry.setsBySlot)) {
+            if (!Array.isArray(rows)) continue;
+            const ex = slot.replace(/#\d+$/, '');
+            for (const row of rows) FormaWorkout.updateBests(runningBests, ex, row);
+          }
+        }
+      }
+
+      if (!writeRaw(logsKey, JSON.stringify(nextLogs))) {
+        return { ok: false, error: 'No se pudo eliminar el entrenamiento del dispositivo.' };
+      }
+      logs = nextLogs;
+      bests = null;
+      notify('workout');
+      return { ok: true, removedVideos };
+    }
+
     function discardSession(session) {
       if (!session || getSession()?.id !== session.id) {
         return { ok: false, error: 'Esta sesión ya no está activa.' };
@@ -1159,7 +1244,7 @@ globalThis.FormaRoutines = (() => {
     return {
       load, list, listAll, get, save, remove, commit, importHevy, importInitialHevy, getActiveId, setActiveId,
       updateItemNotes, getDraftSet, updateDraftSet, getLastWorkout, getPreviousSet, saveWorkout,
-      getBests, getHistory, getSession, persistSession, finishSession, discardSession, updateWorkout,
+      getBests, getHistory, getSession, persistSession, finishSession, discardSession, updateWorkout, deleteWorkout,
       subscribe, migrateForSync, getPendingRoutines, markRoutinesSynced, applyRemoteRoutines,
       getPendingWorkouts, markWorkoutsSynced, applyRemoteWorkouts, getPendingCount, clearUserData,
     };

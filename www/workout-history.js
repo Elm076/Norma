@@ -259,6 +259,72 @@ globalThis.FormaWorkoutHistory = (() => {
       editBtn.onclick = null;
     };
 
+    function askConfirm(title, text, action, onAccept, danger = false) {
+      const confirmDialog = byId('workoutConfirm');
+      byId('workoutConfirmTitle').textContent = title;
+      byId('workoutConfirmText').textContent = text;
+      const commentWrap = byId('workoutCommentWrap');
+      if (commentWrap) commentWrap.hidden = true;
+      const accept = byId('workoutAccept');
+      accept.textContent = action;
+      accept.className = danger ? 'workout-red' : 'workout-blue';
+      accept.onclick = () => {
+        confirmDialog.close();
+        onAccept();
+      };
+      confirmDialog.showModal();
+    }
+
+    async function executeDeleteWorkout(workout, onError) {
+      dialog.inert = true;
+      const result = await store.commit(store.deleteWorkout(workout.id));
+      dialog.inert = false;
+      if (!result.ok) {
+        onError?.(result.error);
+        return;
+      }
+      if (result.removedVideos?.length && globalThis.FormaWorkoutMedia?.remove) {
+        await Promise.allSettled(result.removedVideos.map(key => FormaWorkoutMedia.remove(key)));
+      }
+      dialog.close();
+      refresh();
+      onWorkoutUpdated?.();
+      const status = byId('workoutResult');
+      if (status) {
+        status.textContent = 'Entrenamiento eliminado del historial.';
+        status.hidden = false;
+      }
+    }
+
+    function requestDeleteWorkout(workout, onError) {
+      if (!workout?.id) return;
+      askConfirm(
+        '¿Eliminar entrenamiento?',
+        workout.name + ' · ' + fullDate.format(workout.at) + ' (' + series(workout.count) + '). Se quitará de tu historial y se actualizarán tus estadísticas y marcas.',
+        'Continuar',
+        () => {
+          askConfirm(
+            '¿Confirmas que quieres eliminarlo?',
+            'Esta acción eliminará «' + workout.name + '» de forma permanente junto con sus vídeos asociados y no se puede deshacer.',
+            'Sí, eliminar',
+            () => executeDeleteWorkout(workout, onError),
+            true
+          );
+        },
+        true
+      );
+    }
+
+    function deleteWorkoutButton(workout, onError) {
+      const box = node('div', 'history-danger-zone');
+      const btn = node('button', 'history-delete-workout');
+      btn.type = 'button';
+      btn.innerHTML = '<svg aria-hidden="true"><use href="#trash"/></svg>Eliminar entrenamiento';
+      btn.onclick = () => requestDeleteWorkout(workout, onError);
+      box.append(btn);
+      return box;
+    }
+
     function editWorkout(workout) {
       editBtn.hidden = true;
       editBtn.onclick = null;
@@ -372,6 +438,8 @@ globalThis.FormaWorkoutHistory = (() => {
         errorEl.hidden = !message;
         errorEl.textContent = message;
       }
+
+      form.append(deleteWorkoutButton(workout, showError));
 
       function renderExercises() {
         exercisesBox.replaceChildren();
@@ -600,6 +668,16 @@ globalThis.FormaWorkoutHistory = (() => {
         section.append(setTable(item.sets, item.exercise));
         content.append(section);
       });
+      if (workout.id) {
+        const detailError = node('p', 'history-edit-error');
+        detailError.setAttribute('role', 'alert');
+        detailError.hidden = true;
+        const showDetailError = msg => {
+          detailError.hidden = !msg;
+          detailError.textContent = msg;
+        };
+        content.append(detailError, deleteWorkoutButton(workout, showDetailError));
+      }
       show(workout.name);
       dialog.scrollTop = scroll;
     }

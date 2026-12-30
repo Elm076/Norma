@@ -619,3 +619,41 @@ test('editar un entrenamiento con ejercicios por tiempo valida segundos sin gene
   assert.equal(history.items[0].sets[0].rm, null);
   assert.equal(history.volume, 0);
 });
+
+test('eliminar un entrenamiento del historial aplica borrado lógico, devuelve vídeos huérfanos y recalcula récords posteriores', () => {
+  const { store, routine, session, reload } = fixture([
+    { exercise: 'bench', sets: 1, kg: 80 },
+    { exercise: 'curl', sets: 1, kg: 14 },
+  ]);
+  const [bench, curl] = session.items;
+  const b0 = complete(session, bench, 0, { kg: '80', reps: '6', rir: '0' }, 2000);
+  b0.analysis = { exercise: 'bench', goal: 0, video: 'clip/delete-bench', stats: { count: 6 } };
+  complete(session, curl, 0, { kg: '14', reps: '10', rir: '1' }, 3000);
+  const first = store.finishSession(session, 40000);
+  assert.equal(first.ok, true);
+
+  // Segundo entrenamiento posterior con menos peso (72,5 kg): inicialmente sin récords en banca.
+  const second = W.start(routine, store, 100000);
+  store.persistSession(second);
+  complete(second, second.items[0], 0, { kg: '72,5', reps: '6', rir: '0' }, 101000);
+  const savedSecond = store.finishSession(second, 150000);
+  assert.equal(savedSecond.ok, true);
+  assert.equal(savedSecond.workout.recordCount, 0);
+
+  // Eliminar el primer entreno.
+  const removed = store.deleteWorkout(first.workout.id);
+  assert.equal(removed.ok, true);
+  assert.deepEqual(removed.removedVideos, ['clip/delete-bench']);
+  // No permite eliminarlo dos veces.
+  assert.equal(store.deleteWorkout(first.workout.id).ok, false);
+
+  const after = reload();
+  const history = after.getHistory();
+  assert.equal(history.length, 1);
+  assert.equal(history[0].id, savedSecond.workout.id);
+  assert.equal(history[0].records.bench.kg, 72.5);
+  assert.equal(history[0].recordCount, 3);
+  assert.equal(after.getBests().bench.kg, 72.5);
+  assert.equal(after.getBests().curl, undefined);
+  assert.equal(after.getPendingWorkouts().some(w => w.id === first.workout.id && w.deletedAt != null), true);
+});
