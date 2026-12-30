@@ -180,10 +180,10 @@ globalThis.FormaVideo = (() => {
     ctx.scale(unit, unit);
     pill(24, 18, 36, 36, 10, white);
     ctx.save();
-    ctx.translate(31, 26);
-    ctx.scale(0.55, 0.55);
+    ctx.translate(30, 24);
+    ctx.scale(0.6, 0.6);
     ctx.fillStyle = ink;
-    ctx.fill(new Path2D('M12 2h28l-4 8H8Zm-5 12h25l-4 8H14L8 34H0Z'));
+    ctx.fill(new Path2D('M6 34V6h7.8l7 10.4-4.7 3.2-3-4.5V34H6Zm28-28v28h-7.8l-7-10.4 4.7-3.2 3 4.5V6H34Z'));
     ctx.restore();
     text('NORMA', 72, 45, 24, white, 700);
     const phase = data.phase === 'concentric' ? 'Concéntrica' : 'Excéntrica';

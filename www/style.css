@@ -161,8 +161,8 @@ header {
   box-shadow: var(--shadow-sm);
 }
 .brand-mark svg {
-  width: 16px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   stroke: none;
   fill: currentColor;
 }

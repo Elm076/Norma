@@ -125,9 +125,53 @@ async function syncAppName() {
   }
 }
 
+async function syncAndroidBrandIcon() {
+  if (platform !== 'android') return;
+  const resDir = 'android/app/src/main/res';
+  if (!existsSync(resDir)) return;
+  const bgFile = resDir + '/values/ic_launcher_background.xml';
+  await writeFile(bgFile, '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#111214</color>\n</resources>\n');
+  const fgDir = resDir + '/drawable';
+  await mkdir(fgDir, { recursive: true });
+  const fgXml = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
+    '    android:width="108dp"',
+    '    android:height="108dp"',
+    '    android:viewportWidth="108"',
+    '    android:viewportHeight="108">',
+    '    <group',
+    '        android:translateX="26"',
+    '        android:translateY="26"',
+    '        android:scaleX="1.4"',
+    '        android:scaleY="1.4">',
+    '        <path',
+    '            android:fillColor="#FFFFFF"',
+    '            android:pathData="M6,34V6h7.8l7,10.4l-4.7,3.2l-3,-4.5V34H6zM34,6v28h-7.8l-7,-10.4l4.7,-3.2l3,4.5V6H34z" />',
+    '    </group>',
+    '</vector>',
+    '',
+  ].join('\n');
+  await writeFile(fgDir + '/ic_launcher_foreground.xml', fgXml);
+  const adaptiveXml = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">',
+    '    <background android:drawable="@color/ic_launcher_background"/>',
+    '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>',
+    '    <monochrome android:drawable="@drawable/ic_launcher_foreground"/>',
+    '</adaptive-icon>',
+    '',
+  ].join('\n');
+  const anydpi = resDir + '/mipmap-anydpi-v26';
+  await mkdir(anydpi, { recursive: true });
+  await writeFile(anydpi + '/ic_launcher.xml', adaptiveXml);
+  await writeFile(anydpi + '/ic_launcher_round.xml', adaptiveXml);
+}
+
 await bundle();
 if (!existsSync(platform)) capacitor('add');
 await syncAppName();
+await syncAndroidBrandIcon();
 await cameraPermission();
 await oauthDeepLink();
 if (platform === 'ios') await iosPrivacyManifest();
