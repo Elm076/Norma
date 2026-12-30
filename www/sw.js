@@ -1,4 +1,4 @@
-const cacheName = 'forma-v20';
+const cacheName = 'forma-v21';
 const shell = [
   './index.html', './style.css', './app.js', './capture.js', './hevy.js', './exercises.js', './motion.js',
   './picker.js', './search.js', './performance.js', './series.js', './routines.js', './hevy-routines.js', './video.js', './replay.js',

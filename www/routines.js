@@ -700,12 +700,72 @@ globalThis.FormaRoutines = (() => {
       return panel;
     }
 
+    // Volver a la lista conserva el entreno activo y sus series en curso.
+    const backButton = byId('backToRoutines');
+    let detailId = null;
+    let listScroll = 0;
+    const web = !globalThis.Capacitor?.isNativePlatform();
+
+    function openActive(card = null) {
+      const id = store.getActiveId();
+      if (!id || detailId === id) return;
+      listScroll = window.scrollY;
+      const from = card?.getBoundingClientRect();
+      detailId = id;
+      if (web) history.pushState({ routineDetail: id }, '');
+      render();
+      window.scrollTo(0, 0);
+      backButton.focus({ preventScroll: true });
+      if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const panel = activePanel.querySelector('.active-routine');
+        const to = panel.getBoundingClientRect();
+        panel.animate([
+          { transformOrigin: 'top left', transform: `translate(${from.left-to.left}px,${from.top-to.top}px) scaleX(${from.width/to.width})`,
+            clipPath: `inset(0 0 calc(100% - ${from.height}px) 0 round 18px)` },
+          { transformOrigin: 'top left', transform: 'none', clipPath: 'inset(0 round 18px)' },
+        ], { duration: 260, easing: 'ease-out' });
+      }
+    }
+
+    function showList() {
+      const previous = detailId;
+      detailId = null;
+      render();
+      if (byId('routinesView').hidden) return;
+      const button = [...listEl.querySelectorAll('.routine-card-main')].find(el => el.value === previous);
+      (button || byId('newRoutine')).focus({ preventScroll: true });
+      window.scrollTo(0, listScroll);
+    }
+
+    function back() {
+      if (web && history.state?.routineDetail) history.back();
+      else showList();
+    }
+    backButton.onclick = back;
+    if (web) window.addEventListener('popstate', event => {
+      if (detailId) showList();
+      else if (event.state?.routineDetail === store.getActiveId()) {
+        detailId = event.state.routineDetail;
+        render();
+      }
+    });
+
+    function statsFor(routine) {
+      const sets = routine.items.reduce((sum, item) => sum + item.sets, 0);
+      return routine.items.length + (routine.items.length === 1 ? ' ejercicio' : ' ejercicios') +
+        ' · ' + sets + (sets === 1 ? ' serie' : ' series');
+    }
+
     function renderActive(routines) {
       const active = routines.find(r => r.id === store.getActiveId());
-      activePanel.hidden = !active;
-      if (!active) return null;
+      if (detailId !== active?.id) detailId = null;
+      activePanel.hidden = !detailId;
+      byId('routinesSection').hidden = !!detailId;
+      byId('routinesView').setAttribute('aria-labelledby', detailId ? 'activeRoutineName' : 'routinesTitle');
+      if (!detailId) return active || null;
       if (expandedItemIndex >= active.items.length) expandedItemIndex = -1;
       activeName.textContent = active.name;
+      byId('activeRoutineStats').textContent = statsFor(active);
       activeSteps.dataset.routine = active.id;
       activeSteps.replaceChildren();
       active.items.forEach((item, index) => {
@@ -792,7 +852,7 @@ globalThis.FormaRoutines = (() => {
         activeItemIndex = -1;
         expandedItemIndex = -1;
         setWorkoutStatus('');
-        render();
+        back();
       };
       return active;
     }
@@ -809,7 +869,6 @@ globalThis.FormaRoutines = (() => {
       for (const routine of routines) {
         const card = document.createElement('div');
         card.className = 'routine-card' + (routine.id === activeId ? ' active' : '');
-        const totalSets = routine.items.reduce((sum, item) => sum + item.sets, 0);
         const previewNames = routine.items
           .map(item => exercises[item.exercise]?.name)
           .filter(Boolean);
@@ -817,30 +876,27 @@ globalThis.FormaRoutines = (() => {
         const mainBtn = document.createElement('button');
         mainBtn.type = 'button';
         mainBtn.className = 'routine-card-main';
-        mainBtn.setAttribute('aria-pressed', routine.id === activeId ? 'true' : 'false');
+        mainBtn.value = routine.id;
+        if (routine.id === activeId) mainBtn.setAttribute('aria-current', 'true');
 
         const title = document.createElement('b');
         title.textContent = routine.name;
         const stats = document.createElement('span');
         stats.className = 'routine-card-stats';
-        stats.textContent = routine.items.length + (routine.items.length === 1 ? ' ejercicio' : ' ejercicios') +
-          ' · ' + totalSets + (totalSets === 1 ? ' serie' : ' series');
+        stats.textContent = statsFor(routine);
         const preview = document.createElement('small');
         preview.textContent = previewNames.join(' · ');
 
         mainBtn.append(title, stats, preview);
         mainBtn.onclick = () => {
-          setWorkoutStatus('');
-          if (store.getActiveId() === routine.id) {
-            store.setActiveId(null);
-            activeItemIndex = -1;
+          if (store.getActiveId() !== routine.id || activeItemIndex < 0) {
+            setWorkoutStatus('');
             expandedItemIndex = -1;
-            render();
-          } else {
-            expandedItemIndex = -1;
-            applyItem(routine, 0, false);
-            activePanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            store.setActiveId(routine.id);
+            activeItemIndex = 0;
+            onApply(routine.items[0]);
           }
+          openActive(card);
         };
 
         const editBtn = document.createElement('button');
@@ -1103,6 +1159,7 @@ globalThis.FormaRoutines = (() => {
       if (!draft.id || wasActive) {
         const nextIndex = wasActive ? Math.min(Math.max(0, activeItemIndex), result.routine.items.length - 1) : 0;
         applyItem(result.routine, nextIndex);
+        if (!draft.id) openActive();
       } else {
         render();
       }
@@ -1124,7 +1181,8 @@ globalThis.FormaRoutines = (() => {
       }
       if (!store.getActiveId()) activeItemIndex = -1;
       dialog.close();
-      render();
+      if (detailId) back();
+      else render();
     };
 
     dialog.onclose = () => resetDeleteState();
@@ -1142,6 +1200,8 @@ globalThis.FormaRoutines = (() => {
 
     render();
     return {
+      back,
+      openActive,
       clearActiveItem() {
         if (activeItemIndex !== -1) {
           activeItemIndex = -1;

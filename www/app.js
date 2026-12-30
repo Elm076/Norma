@@ -494,7 +494,10 @@
   for (const btn of navButtons) {
     btn.onclick = () => switchTab(btn.dataset.tab);
   }
-  byId('activeRoutineBanner').onclick = () => switchTab('routines');
+  byId('activeRoutineBanner').onclick = () => {
+    switchTab('routines');
+    routines.openActive();
+  };
   document.querySelector('.goals').onchange = () => {
     if (exercises[selected].hold || exercises[selected].observe) guide();
     FormaSeries.refreshHistory();
@@ -530,7 +533,17 @@
   });
   if (native) {
     // Android conserva el contraste de las barras del arranque al cambiar de tema.
-    import('./vendor/capacitor.js').then(({ SystemBars, SystemBarsStyle }) => {
+    import('./vendor/capacitor.js').then(({ SystemBars, SystemBarsStyle, registerPlugin }) => {
+      if (Capacitor.getPlatform() === 'android') {
+        const app = registerPlugin('App');
+        app.addListener('backButton', ({ canGoBack }) => {
+          const modal = document.activeElement?.closest('dialog[open]') || document.querySelector('dialog[open]');
+          if (modal) modal.close();
+          else if (!byId('routinesView').hidden && !byId('activeRoutine').hidden) routines.back();
+          else if (canGoBack) history.back();
+          else app.minimizeApp();
+        });
+      }
       const dark = window.matchMedia('(prefers-color-scheme: dark)');
       const syncBars = () => {
         const style = dark.matches ? SystemBarsStyle.Dark : SystemBarsStyle.Light;

@@ -245,11 +245,16 @@
           <p>Agrupa tus ejercicios habituales para cargar peso, objetivo y técnica en un toque.</p>
         </div>
         <div id="routineList" class="routine-list" hidden></div>
-        <div id="activeRoutine" class="active-routine" hidden>
+      </div>
+      <div id="activeRoutine" hidden>
+        <button id="backToRoutines" type="button">
+          <svg aria-hidden="true"><use href="#chevron"/></svg>Mis rutinas
+        </button>
+        <div class="active-routine">
           <div class="active-routine-head">
             <div>
-              <small>Ejercicios de la rutina</small>
-              <strong id="activeRoutineName"></strong>
+              <h1 id="activeRoutineName"></h1>
+              <span class="routine-card-stats" id="activeRoutineStats"></span>
             </div>
             <div class="active-routine-tools">
               <button id="editActiveRoutine" type="button" class="text-action">Editar</button>

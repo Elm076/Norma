@@ -1873,8 +1873,14 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .routine-edit svg { width: 16px; height: 16px }
 
+#backToRoutines {
+  min-height: 44px;
+  margin-bottom: 10px;
+  font-size: 15px;
+  color: var(--ink-secondary);
+}
+#backToRoutines svg { transform: rotate(90deg) }
 .active-routine {
-  margin-top: 18px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 20px;
@@ -1888,22 +1894,15 @@ html:has(dialog[open]) { overflow: hidden }
   gap: 12px;
   margin-bottom: 14px;
 }
-.active-routine-head small {
-  display: block;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.active-routine-head strong {
-  display: block;
-  font-size: 17px;
+.active-routine-head h1 {
+  font-size: 18px;
   font-weight: 680;
   letter-spacing: -.02em;
-  margin-top: 2px;
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
 }
 .active-routine-tools {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2713,11 +2712,11 @@ label[data-note]::after {
   .picker-summary, .picker-summary label { min-height: 34px }
 }
 
-@media (max-width: 440px) {
+@media (max-width: 480px) {
   .active-routine { padding: 12px 10px }
   .routine-step-panel { padding: 10px 8px }
   .set-row {
-    grid-template-columns: 30px 38px 40px minmax(44px, 1fr) minmax(48px, 1.1fr) minmax(64px, 1.25fr);
+    grid-template-columns: 30px 38px 40px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.25fr);
     gap: 5px;
     padding: 5px 6px;
   }
@@ -2729,6 +2728,11 @@ label[data-note]::after {
 }
 
 @media (max-width: 380px) {
+  .set-row {
+    grid-template-columns: 27px 30px 31px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr);
+    gap: 3px;
+    padding-inline: 3px;
+  }
   .filters button { padding-inline: 8px; gap: 4px }
   .muscle-card { font-size: 12px }
   .muscle-card .muscle-figure { width: 56px }
