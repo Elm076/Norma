@@ -1,10 +1,74 @@
 globalThis.FormaSeries = (() => {
   const { estimateMax, summarize } = FormaPerformance;
-  const el = id => document.getElementById(id);
+  const el = id => typeof document !== 'undefined' ? document.getElementById(id) : null;
   const number = (value, digits = 1) => value.toLocaleString('es-ES', { maximumFractionDigits: digits });
   const kg = value => number(value, 2) + ' kg';
   const date = time => new Date(time).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
   const demoRecords = new Map();
+  const seriesPrefix = 'forma.series.v1.';
+  const maxLocalSeriesPerKey = 50;
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const isUuid = value => typeof value === 'string' && uuidPattern.test(value);
+  const saveListeners = new Set();
+
+  function makeId() {
+    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => {
+      const n = Math.floor(Math.random() * 16);
+      return (ch === 'x' ? n : ((n & 0x3) | 0x8)).toString(16);
+    });
+  }
+
+  function storageKeys(storage = globalThis.localStorage) {
+    if (!storage) return [];
+    const keys = [];
+    if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (key?.startsWith(seriesPrefix)) keys.push(key);
+      }
+      return keys;
+    }
+    if (storage.data instanceof Map) {
+      for (const key of storage.data.keys()) {
+        if (key.startsWith(seriesPrefix)) keys.push(key);
+      }
+      return keys;
+    }
+    return Object.keys(storage).filter(key => key.startsWith(seriesPrefix));
+  }
+
+  function parseHistoryKey(key) {
+    if (!key?.startsWith(seriesPrefix)) return null;
+    const parts = key.slice(seriesPrefix.length).split('.');
+    if (parts.length < 3) return null;
+    const ratio = Number(parts.pop());
+    const goal = Number(parts.pop());
+    const exercise = parts.join('.');
+    if (!exercise || ![0, 1].includes(goal) || ![0, 0.5, 1].includes(ratio)) return null;
+    return { exercise, goal, ratio };
+  }
+
+  function normalizeSeriesRecord(r) {
+    if (!r || !Number.isFinite(r.at) || !Number.isFinite(r.kg) ||
+        !Number.isFinite(r.count) || !Number.isFinite(r.held) ||
+        (r.rm != null && !Number.isFinite(r.rm))) return null;
+    return {
+      ...r,
+      id: isUuid(r.id) ? r.id : makeId(),
+      updatedAt: Number.isFinite(r.updatedAt) ? r.updatedAt : r.at,
+      deletedAt: Number.isFinite(r.deletedAt) ? r.deletedAt : null,
+      pendingSync: Boolean(r.pendingSync),
+    };
+  }
+
+  function readRawRecords(key, storage = globalThis.localStorage) {
+    if (!storage) return [];
+    try {
+      const records = JSON.parse(storage.getItem(key) || '[]');
+      return Array.isArray(records) ? records.map(normalizeSeriesRecord).filter(Boolean) : [];
+    } catch { return []; }
+  }
 
   const loads = {
     free: ['Peso total', 'Carga externa', 'Suma la barra, los discos o ambas mancuernas. La fuerza vertical se estima sobre esa carga.'],
@@ -88,13 +152,9 @@ globalThis.FormaSeries = (() => {
     return ['forma.series.v1', exercise, goal, ratio].join('.');
   }
 
-  function read(key, demo) {
+  function read(key, demo, storage = globalThis.localStorage) {
     if (demo) return demoRecords.get(key) ?? [];
-    try {
-      const records = JSON.parse(localStorage.getItem(key) || '[]');
-      return Array.isArray(records) ? records.filter(r => Number.isFinite(r?.at) && Number.isFinite(r.kg) &&
-        Number.isFinite(r.count) && Number.isFinite(r.held) && (r.rm == null || Number.isFinite(r.rm))) : [];
-    } catch { return []; }
+    return readRawRecords(key, storage).filter(r => r.deletedAt == null);
   }
 
   function effortText(r) {
@@ -196,8 +256,10 @@ globalThis.FormaSeries = (() => {
     const select = el('compareWith');
     const save = el('saveSeries');
     const rir = el('rir');
+    const now = Date.now();
     const record = {
-      ...stats, at: Date.now(), kg: s.kg, bodyKg: s.bodyKg, held: s.coach.heldMs / 1000,
+      ...stats, id: makeId(), at: now, updatedAt: now, deletedAt: null, pendingSync: !demo,
+      kg: s.kg, bodyKg: s.bodyKg, held: s.coach.heldMs / 1000,
       repetitions: s.coach.reps.map(rep => rep.performance),
       best: s.coach.bestHoldMs / 1000, matches: s.coach.reps.filter(rep => !rep.notes.length).length,
     };
@@ -239,7 +301,7 @@ globalThis.FormaSeries = (() => {
     update();
     save.onclick = () => {
       if (save.disabled) return;
-      const records = [record, ...history].slice(0, 20);
+      const records = [record, ...history].slice(0, maxLocalSeriesPerKey);
       try {
         if (demo) demoRecords.set(key, records);
         else localStorage.setItem(key, JSON.stringify(records));
@@ -249,7 +311,12 @@ globalThis.FormaSeries = (() => {
       }
       rir.disabled = save.disabled = true;
       save.textContent = demo ? 'Demo guardada' : 'Serie guardada';
-      if (!demo) refreshHistory();
+      if (!demo) {
+        refreshHistory();
+        for (const listener of saveListeners) {
+          try { listener(record); } catch {}
+        }
+      }
     };
   }
 
@@ -293,7 +360,152 @@ globalThis.FormaSeries = (() => {
     setupComparison(s, stats);
   }
 
-  el('closeHistory').onclick = () => el('history').close();
-  el('pulleyRatio').onchange = refreshHistory;
-  return { configure, loadLabel, repText, phaseText, show, refreshHistory };
+  function exportForSync({ markAllPending = false, storage = globalThis.localStorage } = {}) {
+    const out = [];
+    for (const key of storageKeys(storage)) {
+      const meta = parseHistoryKey(key);
+      if (!meta) continue;
+      let raw;
+      try { raw = JSON.parse(storage.getItem(key) || '[]'); } catch { continue; }
+      if (!Array.isArray(raw)) continue;
+      let mutated = false;
+      const normalized = [];
+      for (const item of raw) {
+        const clean = normalizeSeriesRecord(item);
+        if (!clean) continue;
+        if (!isUuid(item.id) || !Number.isFinite(item.updatedAt)) mutated = true;
+        if (markAllPending && !clean.pendingSync) {
+          clean.pendingSync = true;
+          mutated = true;
+        }
+        normalized.push(clean);
+        if (clean.pendingSync) out.push({ ...meta, key, record: clean });
+      }
+      if (mutated) {
+        try { storage.setItem(key, JSON.stringify(normalized)); } catch {}
+      }
+    }
+    return out;
+  }
+
+  function markSynced(entries, storage = globalThis.localStorage) {
+    if (!Array.isArray(entries) || !entries.length) return;
+    const byId = new Map(entries.map(e => [e.id, e]));
+    for (const key of storageKeys(storage)) {
+      const records = readRawRecords(key, storage);
+      let changed = false;
+      const next = records.map(rec => {
+        const ack = byId.get(rec.id);
+        if (!ack) return rec;
+        changed = true;
+        return {
+          ...rec,
+          updatedAt: Number.isFinite(ack.serverUpdatedAt) ? ack.serverUpdatedAt : rec.updatedAt,
+          pendingSync: false,
+        };
+      });
+      if (changed) {
+        try { storage.setItem(key, JSON.stringify(next)); } catch {}
+      }
+    }
+  }
+
+  // Unión append-only sin duplicados por UUID (respeta borrados lógicos deleted_at).
+  function mergeRemote(remoteRows, storage = globalThis.localStorage) {
+    if (!Array.isArray(remoteRows) || !remoteRows.length || !storage) return { changed: false };
+    const grouped = new Map();
+    for (const row of remoteRows) {
+      if (!row?.id || !isUuid(row.id)) continue;
+      const exercise = row.exercise_id ?? row.exercise;
+      const goal = Number(row.goal);
+      const ratio = Number(row.pulley_ratio ?? row.ratio ?? 0);
+      if (!exercise || ![0, 1].includes(goal) || ![0, 0.5, 1].includes(ratio)) continue;
+      const key = historyKey(exercise, goal, ratio);
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(row);
+    }
+    let changed = false;
+    for (const [key, rows] of grouped) {
+      const byId = new Map(readRawRecords(key, storage).map(rec => [rec.id, rec]));
+      for (const row of rows) {
+        const performedAt = Number.isFinite(row.at) ? row.at : Date.parse(row.performed_at || '');
+        if (!Number.isFinite(performedAt)) continue;
+        const updatedAt = Number.isFinite(row.updatedAt) ? row.updatedAt : (Date.parse(row.updated_at || '') || performedAt);
+        const deletedAt = row.deletedAt ?? (row.deleted_at ? Date.parse(row.deleted_at) : null);
+        const metrics = row.metrics && typeof row.metrics === 'object' ? row.metrics : {};
+        const rec = {
+          id: row.id,
+          at: performedAt,
+          updatedAt,
+          deletedAt: Number.isFinite(deletedAt) ? deletedAt : null,
+          pendingSync: false,
+          kg: Number(row.kg ?? 0),
+          bodyKg: Number(row.body_kg ?? row.bodyKg ?? 0),
+          count: Number(row.reps_count ?? row.count ?? 0),
+          matches: Number(row.matches_count ?? row.matches ?? 0),
+          rir: row.rir == null ? null : Number(row.rir),
+          rm: row.estimated_1rm == null ? (row.rm ?? null) : Number(row.estimated_1rm),
+          held: Number(row.held_seconds ?? row.held ?? 0),
+          best: Number(row.best_hold_seconds ?? row.best ?? 0),
+          duration: metrics.duration ?? row.duration ?? 0,
+          tempo: metrics.tempo ?? row.tempo ?? 0,
+          pause: metrics.pause ?? row.pause ?? 0,
+          concentric: metrics.concentric ?? row.concentric ?? {},
+          eccentric: metrics.eccentric ?? row.eccentric ?? {},
+          repetitions: Array.isArray(metrics.repetitions) ? metrics.repetitions : (row.repetitions ?? []),
+        };
+        const prev = byId.get(rec.id);
+        if (!prev || updatedAt >= (prev.updatedAt ?? 0)) {
+          byId.set(rec.id, rec);
+          changed = true;
+        }
+      }
+      const merged = [...byId.values()]
+        .filter(rec => rec.deletedAt == null)
+        .sort((a, b) => b.at - a.at)
+        .slice(0, maxLocalSeriesPerKey);
+      try { storage.setItem(key, JSON.stringify(merged)); } catch {}
+    }
+    if (changed && el('exercise')) refreshHistory();
+    return { changed };
+  }
+
+  function countLocal(storage = globalThis.localStorage) {
+    let total = 0;
+    for (const key of storageKeys(storage)) {
+      total += read(key, false, storage).length;
+    }
+    return total;
+  }
+
+  function getPendingCount(storage = globalThis.localStorage) {
+    let total = 0;
+    for (const key of storageKeys(storage)) {
+      for (const rec of readRawRecords(key, storage)) {
+        if (rec.pendingSync) total++;
+      }
+    }
+    return total;
+  }
+
+  function clearLocal(storage = globalThis.localStorage) {
+    if (!storage) return;
+    for (const key of storageKeys(storage)) {
+      try { storage.removeItem(key); } catch {}
+    }
+    if (el('exercise')) refreshHistory();
+  }
+
+  function onSave(listener) {
+    if (typeof listener !== 'function') return () => {};
+    saveListeners.add(listener);
+    return () => saveListeners.delete(listener);
+  }
+
+  if (el('closeHistory')) el('closeHistory').onclick = () => el('history').close();
+  if (el('pulleyRatio')) el('pulleyRatio').onchange = refreshHistory;
+  return {
+    configure, loadLabel, repText, phaseText, show, refreshHistory,
+    historyKey, exportForSync, markSynced, mergeRemote, countLocal, getPendingCount, clearLocal, onSave,
+  };
 })();

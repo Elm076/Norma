@@ -19,6 +19,7 @@
     byId('bottomNav').hidden = section === 'live';
     if (section !== 'homeView') byId('workoutResult').hidden = true;
     if (section === 'homeView') routines?.refreshWeek();
+    if (section === 'profileView') profile?.refresh();
     const matchedTab = section === 'setup' ? 'home' : Object.keys(tabs).find(key => tabs[key] === section) || null;
     for (const btn of navButtons) {
       if (btn.dataset.tab === matchedTab) btn.setAttribute('aria-current', 'page');
@@ -518,6 +519,8 @@
   }
 
   let routines;
+  let cloud;
+  let profile;
   const picker = FormaPicker(() => {
     selectExercise();
     routines?.clearActiveItem();
@@ -542,15 +545,8 @@
     FormaSeries.refreshHistory();
     error('');
   }
-  function updateRoutineChrome({ count }) {
-    const stats = byId('profileRoutineStats');
-    if (stats) {
-      stats.textContent = count === 0
-        ? 'Aún no tienes rutinas guardadas en este dispositivo.'
-        : count === 1
-          ? '1 rutina guardada localmente en este dispositivo.'
-          : count + ' rutinas guardadas localmente en este dispositivo.';
-    }
+  function updateRoutineChrome() {
+    profile?.refresh();
   }
 
   for (const btn of navButtons) {
@@ -670,11 +666,41 @@
     onChange: updateRoutineChrome,
     exercises,
   });
+  cloud = FormaCloud.createClient({
+    config: () => globalThis.FormaSupabaseConfig,
+    routinesStore: routines?.store,
+    seriesApi: FormaSeries,
+    onRemoteChange() {
+      routines?.reloadAll();
+      FormaSeries.refreshHistory();
+    },
+  });
+  cloud.attachLifecycle();
+  profile = FormaProfile.mount({ cloud });
+  if (!native && typeof location !== 'undefined' && (location.search.includes('code=') || location.hash.includes('access_token=') || location.search.includes('error='))) {
+    cloud.handleAuthCallback(location.href).then(res => {
+      if (res.handled && typeof history !== 'undefined') {
+        history.replaceState(null, '', location.pathname);
+        show('profileView');
+      }
+    });
+  } else if (cloud.getSession()) {
+    cloud.sync({ reason: 'startup' });
+  }
   if (native) {
     // Android conserva el contraste de las barras del arranque al cambiar de tema.
     import('./vendor/capacitor.js').then(({ SystemBars, SystemBarsStyle, registerPlugin }) => {
+      const app = registerPlugin('App');
+      app.addListener('appUrlOpen', ({ url }) => {
+        if (!url) return;
+        cloud.handleAuthCallback(url).then(res => {
+          if (res.handled) show('profileView');
+        });
+      });
+      app.addListener('appStateChange', ({ isActive }) => {
+        if (isActive && cloud.getSession()) cloud.sync({ reason: 'appStateChange' });
+      });
       if (Capacitor.getPlatform() === 'android') {
-        const app = registerPlugin('App');
         app.addListener('backButton', ({ canGoBack }) => {
           const modal = document.activeElement?.closest('dialog[open]') || document.querySelector('dialog[open]');
           if (modal) modal.close();

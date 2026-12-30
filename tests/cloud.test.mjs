@@ -1,0 +1,486 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import '../www/hevy.js';
+import '../www/exercises.js';
+import '../www/performance.js';
+import '../www/hevy-routines.js';
+import '../www/workout.js';
+import '../www/series.js';
+import '../www/routines.js';
+import '../www/cloud.js';
+
+function memoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    get length() { return data.size; },
+    key(index) { return [...data.keys()][index] ?? null; },
+    getItem(key) { return data.has(key) ? data.get(key) : null; },
+    setItem(key, value) { data.set(key, String(value)); },
+    removeItem(key) { data.delete(key); },
+  };
+}
+
+// Servidor Supabase simulado en memoria (GoTrue Auth + PKCE + PostgREST + Edge Function delete-account).
+function createMockSupabase() {
+  let clock = Date.parse('2026-12-30T10:00:00.000Z');
+  const tick = () => {
+    clock += 1000;
+    return new Date(clock).toISOString();
+  };
+
+  const users = new Map(); // id -> { id, email, password, provider, user_metadata }
+  const tokens = new Map(); // accessToken -> userId
+  const refreshTokens = new Map(); // refreshToken -> userId
+  const pkceCodes = new Map(); // code -> { userId, challenge, provider }
+  const tables = {
+    profiles: new Map(), // user_id -> row
+    routines: new Map(), // id -> row
+    series_history: new Map(), // id -> row
+    workout_logs: new Map(), // id -> row
+  };
+  const calls = [];
+
+  function issueSession(user) {
+    const accessToken = 'tok-' + crypto.randomUUID();
+    const refreshToken = 'ref-' + crypto.randomUUID();
+    tokens.set(accessToken, user.id);
+    refreshTokens.set(refreshToken, user.id);
+    return {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      expires_in: 3600,
+      user: {
+        id: user.id,
+        email: user.email,
+        app_metadata: { provider: user.provider },
+        user_metadata: user.user_metadata,
+      },
+    };
+  }
+
+  function jsonResponse(status, data, serverIso = new Date(clock).toISOString()) {
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      headers: {
+        get(name) {
+          return name.toLowerCase() === 'date' ? new Date(serverIso).toUTCString() : null;
+        },
+      },
+      async text() { return data == null ? '' : JSON.stringify(data); },
+    };
+  }
+
+  function authUser(headers) {
+    const auth = headers?.Authorization || headers?.authorization || '';
+    const token = auth.replace(/^Bearer\s+/i, '');
+    const uid = tokens.get(token);
+    return uid ? users.get(uid) : null;
+  }
+
+  function seedUser({ id = crypto.randomUUID(), email = 'user@forma.app', password = 'secret123', provider = 'email', displayName = '' } = {}) {
+    const user = { id, email, password, provider, user_metadata: displayName ? { display_name: displayName } : {} };
+    users.set(id, user);
+    tables.profiles.set(id, { user_id: id, display_name: displayName || null, active_routine_id: null, updated_at: tick() });
+    return user;
+  }
+
+  function registerOAuthCode(code, user, challenge) {
+    pkceCodes.set(code, { userId: user.id, challenge, provider: user.provider });
+  }
+
+  async function fetchImpl(rawUrl, options = {}) {
+    const url = new URL(rawUrl);
+    const method = options.method || 'GET';
+    const body = options.body ? JSON.parse(options.body) : null;
+    calls.push({ method, path: url.pathname + url.search, body });
+
+    // --- GoTrue Auth ---
+    if (url.pathname === '/auth/v1/signup' && method === 'POST') {
+      const existing = [...users.values()].find(u => u.email === body.email);
+      if (existing) return jsonResponse(400, { msg: 'User already registered' });
+      const user = seedUser({ email: body.email, password: body.password, provider: 'email', displayName: body.data?.display_name || '' });
+      return jsonResponse(200, issueSession(user));
+    }
+    if (url.pathname === '/auth/v1/token' && method === 'POST') {
+      const grant = url.searchParams.get('grant_type');
+      if (grant === 'password') {
+        const user = [...users.values()].find(u => u.email === body.email && u.password === body.password);
+        if (!user) return jsonResponse(400, { error_description: 'Invalid login credentials' });
+        return jsonResponse(200, issueSession(user));
+      }
+      if (grant === 'refresh_token') {
+        const uid = refreshTokens.get(body.refresh_token);
+        const user = uid && users.get(uid);
+        if (!user) return jsonResponse(401, { error_description: 'Invalid refresh token' });
+        return jsonResponse(200, issueSession(user));
+      }
+      if (grant === 'pkce') {
+        const entry = pkceCodes.get(body.auth_code);
+        if (!entry) return jsonResponse(400, { error_description: 'Invalid auth code' });
+        const digest = crypto.createHash('sha256').update(body.code_verifier).digest('base64url');
+        if (digest !== entry.challenge) return jsonResponse(400, { error_description: 'Invalid code verifier' });
+        pkceCodes.delete(body.auth_code);
+        return jsonResponse(200, issueSession(users.get(entry.userId)));
+      }
+    }
+    if (url.pathname === '/auth/v1/logout' && method === 'POST') {
+      return jsonResponse(204, null);
+    }
+
+    // --- Edge Function delete-account ---
+    if (url.pathname === '/functions/v1/delete-account' && method === 'POST') {
+      const user = authUser(options.headers);
+      if (!user) return jsonResponse(401, { error: 'Unauthorized' });
+      users.delete(user.id);
+      tables.profiles.delete(user.id);
+      for (const tbl of ['routines', 'series_history', 'workout_logs']) {
+        for (const [key, row] of tables[tbl]) {
+          if (row.user_id === user.id) tables[tbl].delete(key);
+        }
+      }
+      return jsonResponse(200, { ok: true, deletedUserId: user.id });
+    }
+
+    // --- PostgREST tables (RLS por auth.uid() = user_id) ---
+    const restMatch = url.pathname.match(/^\/rest\/v1\/(profiles|routines|series_history|workout_logs)$/);
+    if (restMatch) {
+      const tableName = restMatch[1];
+      const user = authUser(options.headers);
+      if (!user) return jsonResponse(401, { message: 'JWT required' });
+      const table = tables[tableName];
+
+      if (method === 'POST') {
+        const rows = Array.isArray(body) ? body : [body];
+        const saved = [];
+        for (const row of rows) {
+          if (row.user_id !== user.id) return jsonResponse(403, { message: 'RLS violation' });
+          const serverNow = tick();
+          const key = tableName === 'profiles' ? row.user_id : row.id;
+          const stored = { ...row, updated_at: serverNow };
+          table.set(key, stored);
+          saved.push(stored);
+        }
+        return jsonResponse(201, saved, new Date(clock).toISOString());
+      }
+
+      if (method === 'GET') {
+        const updatedFilter = url.searchParams.get('updated_at');
+        const gtMs = updatedFilter?.startsWith('gt.') ? Date.parse(updatedFilter.slice(3)) : -Infinity;
+        const rows = [...table.values()]
+          .filter(row => row.user_id === user.id && Date.parse(row.updated_at) > gtMs)
+          .sort((a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at));
+        return jsonResponse(200, rows, new Date(clock).toISOString());
+      }
+    }
+
+    return jsonResponse(404, { error: 'Not found: ' + url.pathname });
+  }
+
+  return { fetchImpl, tables, users, calls, tick, seedUser, registerOAuthCode };
+}
+
+test('modo invitado sin configurar Supabase funciona en local y avisa limpiamente al intentar acceder', async () => {
+  const storage = memoryStorage();
+  const routines = FormaRoutines.createStore(storage, FormaExercises);
+  const client = FormaCloud.createClient({
+    config: { url: '', anonKey: '' },
+    storage,
+    routinesStore: routines,
+    seriesApi: FormaSeries,
+  });
+
+  assert.equal(client.isConfigured(), false);
+  assert.equal(client.getSession(), null);
+  assert.equal(routines.save({ name: 'Empuje local', items: [{ exercise: 'bench', sets: 3, kg: 60 }] }).ok, true);
+  assert.equal(client.getState().localCounts.routines, 1);
+
+  const loginAttempt = await client.signInWithEmail({ email: 'a@b.com', password: 'secret' });
+  assert.equal(loginAttempt.ok, false);
+  assert.match(loginAttempt.error, /supabase-config\.js/);
+
+  const oauthAttempt = await client.startOAuth('google');
+  assert.equal(oauthAttempt.ok, false);
+  assert.match(oauthAttempt.error, /supabase-config\.js/);
+});
+
+test('invitado → cuenta migra IDs heredados a UUID, fusiona nube + local sin vídeos y conserva deduplicación Hevy', async () => {
+  const server = createMockSupabase();
+  const storage = memoryStorage({
+    // Rutina heredada con ID rt-* y rutina importada de Hevy
+    [FormaRoutines.storageKey]: JSON.stringify([
+      { id: 'rt-legacy-1', name: 'Torso invitado', items: [{ exercise: 'bench', goal: 0, sets: 3, kg: 70 }], createdAt: 1000, updatedAt: 1000 },
+    ]),
+    // Historial de cámara heredado sin UUID
+    'forma.series.v1.bench.0.0': JSON.stringify([
+      { at: 1700000000000, kg: 70, bodyKg: 0, count: 8, matches: 8, rir: 2, rm: 93.3, held: 0, best: 0, duration: 22, tempo: 2.7, pause: 0, concentric: {}, eccentric: {}, repetitions: [] },
+    ]),
+  });
+
+  const routines = FormaRoutines.createStore(storage, FormaExercises);
+  assert.equal(routines.importHevy([{ id: 'hevy1', title: 'Hevy Push', exercises: [{ title: 'EMOM Fondos', exercise_template_id: 'custom', sets: [{ reps: 8 }] }] }]).ok, true);
+
+  // Guarda un entrenamiento con una referencia de vídeo local que NO debe subir a Supabase.
+  const hevyRoutine = routines.get('hevy-hevy1');
+  const workoutRes = routines.finishSession;
+  assert.ok(typeof workoutRes === 'function');
+  const session = {
+    id: crypto.randomUUID(),
+    routineId: hevyRoutine.id,
+    name: hevyRoutine.name,
+    startedAt: 1700000001000,
+    pausedAt: null,
+    pausedMs: 0,
+    rest: null,
+    occurrences: { dip: 1 },
+    items: [{
+      ...hevyRoutine.items[0],
+      slot: 'dip#0',
+      rows: [{ id: crypto.randomUUID(), done: true, kg: '10', reps: '8', rir: '1', order: 1, analysis: { score: 100, video: 'local-clip-id-123' } }],
+    }],
+  };
+  routines.persistSession(session);
+  assert.equal(routines.finishSession(session, 1700000060000).ok, true);
+
+  // Usuario que ya tenía una rutina y una serie previa en la nube.
+  const existingUser = server.seedUser({ email: 'adrian@forma.app', password: 'password123', displayName: 'Adrián' });
+  const remoteRoutineId = crypto.randomUUID();
+  const remoteSeriesId = crypto.randomUUID();
+  server.tables.routines.set(remoteRoutineId, {
+    id: remoteRoutineId,
+    user_id: existingUser.id,
+    name: 'Pierna en la nube',
+    items: [{ exercise: 'squat', goal: 0, sets: 4, kg: 100, bodyKg: 0, ratio: 0, notes: '', restSeconds: 90 }],
+    created_at: '2026-12-29T09:00:00.000Z',
+    updated_at: server.tick(),
+    deleted_at: null,
+  });
+  server.tables.series_history.set(remoteSeriesId, {
+    id: remoteSeriesId,
+    user_id: existingUser.id,
+    exercise_id: 'bench',
+    goal: 0,
+    pulley_ratio: 0,
+    performed_at: '2026-12-29T09:30:00.000Z',
+    kg: 80,
+    body_kg: 0,
+    reps_count: 6,
+    matches_count: 6,
+    rir: 1,
+    estimated_1rm: 98.7,
+    held_seconds: 0,
+    best_hold_seconds: 0,
+    metrics: { duration: 18, tempo: 3, pause: 0, concentric: {}, eccentric: {}, repetitions: [] },
+    updated_at: server.tick(),
+    deleted_at: null,
+  });
+
+  const client = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-demo-key' },
+    storage,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routines,
+    seriesApi: FormaSeries,
+  });
+
+  const login = await client.signInWithEmail({ email: 'adrian@forma.app', password: 'password123' });
+  assert.equal(login.ok, true);
+  assert.equal(client.getState().status, 'synced');
+  assert.equal(client.getPendingCount(), 0);
+
+  // Todas las rutinas locales tienen UUID válido y están fusionadas (2 locales + 1 remota = 3).
+  const mergedRoutines = routines.list();
+  assert.equal(mergedRoutines.length, 3);
+  assert.ok(mergedRoutines.every(r => FormaRoutines.isUuid(r.id)));
+  assert.equal(server.tables.routines.size, 3);
+
+  // Reimportar la misma rutina de Hevy NO crea duplicado pese a la migración a UUID.
+  const reimport = routines.importHevy([{ id: 'hevy1', title: 'Hevy Push', exercises: [{ title: 'EMOM Fondos', exercise_template_id: 'custom', sets: [{ reps: 8 }] }] }]);
+  assert.deepEqual(reimport, { ok: true, added: 0, existing: 1 });
+
+  // El historial de series se fusionó sin duplicados (1 local + 1 remota = 2).
+  assert.equal(FormaSeries.countLocal(storage), 2);
+  assert.equal(server.tables.series_history.size, 2);
+
+  // El entrenamiento subió a workout_logs SIN la referencia de vídeo local, pero en local se conserva.
+  assert.equal(server.tables.workout_logs.size, 1);
+  const uploadedWorkout = [...server.tables.workout_logs.values()][0];
+  assert.equal(uploadedWorkout.payload.setsBySlot['dip#0'][0].analysis.video, undefined);
+  const localWorkout = routines.getHistory()[0];
+  assert.equal(localWorkout.items[0].sets[0].analysis.video, 'local-clip-id-123');
+});
+
+test('OAuth PKCE S256 (Google nativo y Apple web) construye URL correcta e intercambia el código', async () => {
+  const server = createMockSupabase();
+  const googleUser = server.seedUser({ email: 'oauth@gmail.com', provider: 'google', displayName: 'Google Athlete' });
+  const storage = memoryStorage();
+  const routines = FormaRoutines.createStore(storage, FormaExercises);
+  let openedUrl = '';
+  let browserClosed = false;
+
+  const nativeClient = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key', redirectUrl: 'app.formagym.coach://auth-callback' },
+    storage,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routines,
+    seriesApi: FormaSeries,
+    isNative: () => true,
+    openExternalUrl: async url => { openedUrl = url; },
+    closeExternalUrl: async () => { browserClosed = true; },
+  });
+
+  const startRes = await nativeClient.startOAuth('google');
+  assert.equal(startRes.ok, true);
+  assert.equal(openedUrl, startRes.url);
+  const authUrl = new URL(openedUrl);
+  assert.equal(authUrl.pathname, '/auth/v1/authorize');
+  assert.equal(authUrl.searchParams.get('provider'), 'google');
+  assert.equal(authUrl.searchParams.get('redirect_to'), 'app.formagym.coach://auth-callback');
+  assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256');
+  const challenge = authUrl.searchParams.get('code_challenge');
+  assert.ok(challenge && challenge.length >= 40);
+
+  // Simula el retorno por deep link desde el navegador del sistema.
+  server.registerOAuthCode('code-google-999', googleUser, challenge);
+  const cb = await nativeClient.handleAuthCallback('app.formagym.coach://auth-callback?code=code-google-999');
+  assert.equal(cb.ok, true);
+  assert.equal(cb.handled, true);
+  assert.equal(browserClosed, true);
+  assert.equal(nativeClient.getSession().user.provider, 'google');
+  assert.equal(nativeClient.getSession().user.email, 'oauth@gmail.com');
+
+  // Verifica también el inicio OAuth con Apple en web.
+  let webOpened = '';
+  const webClient = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key', webRedirectUrl: 'https://forma.app/' },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => false,
+    openExternalUrl: async url => { webOpened = url; },
+  });
+  const appleRes = await webClient.startOAuth('apple');
+  assert.equal(appleRes.ok, true);
+  const appleUrl = new URL(webOpened);
+  assert.equal(appleUrl.searchParams.get('provider'), 'apple');
+  assert.equal(appleUrl.searchParams.get('redirect_to'), 'https://forma.app/');
+});
+
+test('sincronización offline, resolución LWW y borrado lógico anti-zombi entre dos dispositivos', async () => {
+  const server = createMockSupabase();
+  server.seedUser({ email: 'sync@forma.app', password: 'password123', displayName: 'Atleta' });
+
+  const storageA = memoryStorage();
+  const routinesA = FormaRoutines.createStore(storageA, FormaExercises);
+  let onlineA = true;
+  const deviceA = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key' },
+    storage: storageA,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routinesA,
+    seriesApi: FormaSeries,
+    isOnline: () => onlineA,
+  });
+
+  const storageB = memoryStorage();
+  const routinesB = FormaRoutines.createStore(storageB, FormaExercises);
+  const deviceB = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key' },
+    storage: storageB,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routinesB,
+    seriesApi: FormaSeries,
+    isOnline: () => true,
+  });
+
+  await deviceA.signInWithEmail({ email: 'sync@forma.app', password: 'password123' });
+  await deviceB.signInWithEmail({ email: 'sync@forma.app', password: 'password123' });
+
+  // Dispositivo A crea dos rutinas online y B las recibe.
+  const r1 = routinesA.save({ name: 'Empuje A', items: [{ exercise: 'bench', sets: 3, kg: 75 }] }).routine;
+  const r2 = routinesA.save({ name: 'Tirón A', items: [{ exercise: 'pulldown', sets: 3, kg: 60 }] }).routine;
+  assert.equal((await deviceA.sync()).ok, true);
+  assert.equal((await deviceB.sync()).ok, true);
+  assert.equal(routinesB.list().length, 2);
+
+  // Dispositivo A queda sin cobertura: edita r1 y borra r2 (soft delete).
+  onlineA = false;
+  routinesA.save({ ...r1, name: 'Empuje A · Pesado' });
+  routinesA.remove(r2.id);
+  const offlineSync = await deviceA.sync();
+  assert.equal(offlineSync.offline, true);
+  assert.equal(deviceA.getPendingCount(), 2);
+
+  // Dispositivo A recupera conexión y sincroniza; B recibe actualización y borrado sin efecto zombi.
+  onlineA = true;
+  assert.equal((await deviceA.sync()).ok, true);
+  assert.equal(deviceA.getPendingCount(), 0);
+  assert.equal(server.tables.routines.get(r2.id).deleted_at !== null, true);
+
+  assert.equal((await deviceB.sync()).ok, true);
+  assert.equal(routinesB.list().length, 1);
+  assert.equal(routinesB.get(r1.id).name, 'Empuje A · Pesado');
+  assert.equal(routinesB.get(r2.id), null);
+
+  // Renovación automática de token caducado antes de sincronizar.
+  const expiredAuth = JSON.parse(storageB.getItem(FormaCloud.authKey));
+  expiredAuth.expiresAt = Date.now() - 5000;
+  storageB.setItem(FormaCloud.authKey, JSON.stringify(expiredAuth));
+  const reloadedB = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key' },
+    storage: storageB,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routinesB,
+    seriesApi: FormaSeries,
+  });
+  assert.equal((await reloadedB.sync()).ok, true);
+  assert.notEqual(reloadedB.getSession().accessToken, expiredAuth.accessToken);
+});
+
+test('cierre de sesión avisa si hay cambios offline pendientes y eliminar cuenta borra en cascada y limpia local', async () => {
+  const server = createMockSupabase();
+  server.seedUser({ email: 'clean@forma.app', password: 'password123' });
+  const storage = memoryStorage();
+  const routines = FormaRoutines.createStore(storage, FormaExercises);
+  let online = true;
+  const client = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key' },
+    storage,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routines,
+    seriesApi: FormaSeries,
+    isOnline: () => online,
+  });
+
+  await client.signInWithEmail({ email: 'clean@forma.app', password: 'password123' });
+  routines.save({ name: 'Rutina sincronizada', items: [{ exercise: 'squat', sets: 3, kg: 90 }] });
+  await client.sync();
+
+  // Offline con un cambio nuevo: signOut sin force avisa y NO borra datos.
+  online = false;
+  routines.save({ name: 'Pendiente offline', items: [{ exercise: 'bench', sets: 3, kg: 60 }] });
+  const cautious = await client.signOut();
+  assert.equal(cautious.ok, false);
+  assert.equal(cautious.needsConfirmation, true);
+  assert.equal(cautious.pendingCount, 1);
+  assert.ok(client.getSession());
+  assert.equal(routines.list().length, 2);
+
+  // Al confirmar force: true cierra sesión y limpia datos locales para no mezclar usuarios.
+  const forced = await client.signOut({ force: true });
+  assert.equal(forced.ok, true);
+  assert.equal(client.getSession(), null);
+  assert.equal(routines.list().length, 0);
+
+  // Inicia sesión de nuevo y elimina cuenta definitivamente vía Edge Function delete-account.
+  online = true;
+  await client.signInWithEmail({ email: 'clean@forma.app', password: 'password123' });
+  assert.equal(routines.list().length, 1);
+  const del = await client.deleteAccount();
+  assert.equal(del.ok, true);
+  assert.equal(client.getSession(), null);
+  assert.equal(routines.list().length, 0);
+  assert.equal(server.users.size, 0);
+  assert.equal(server.tables.routines.size, 0);
+});

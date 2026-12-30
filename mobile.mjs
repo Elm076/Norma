@@ -56,6 +56,47 @@ async function cameraPermission() {
   await writeFile(file, xml.slice(0, insertion) + entry + xml.slice(insertion));
 }
 
+async function oauthDeepLink() {
+  const scheme = 'app.formagym.coach';
+  const android = platform === 'android';
+  const file = android ? 'android/app/src/main/AndroidManifest.xml' : 'ios/App/App/Info.plist';
+  const xml = await readFile(file, 'utf8');
+  if (xml.includes(scheme)) return;
+  if (android) {
+    const marker = '</activity>';
+    const insertion = xml.indexOf(marker);
+    if (insertion < 0) throw new Error('Estructura de actividad desconocida en ' + file);
+    const filter = [
+      '            <intent-filter>',
+      '                <action android:name="android.intent.action.VIEW" />',
+      '                <category android:name="android.intent.category.DEFAULT" />',
+      '                <category android:name="android.intent.category.BROWSABLE" />',
+      `                <data android:scheme="${scheme}" android:host="auth-callback" />`,
+      '            </intent-filter>',
+      '        ',
+    ].join('\n');
+    await writeFile(file, xml.slice(0, insertion) + filter + xml.slice(insertion));
+  } else {
+    const insertion = xml.lastIndexOf('</dict>');
+    if (insertion < 0) throw new Error('Estructura de URL Types desconocida en ' + file);
+    const urlTypes = [
+      '    <key>CFBundleURLTypes</key>',
+      '    <array>',
+      '        <dict>',
+      '            <key>CFBundleURLName</key>',
+      `            <string>${scheme}</string>`,
+      '            <key>CFBundleURLSchemes</key>',
+      '            <array>',
+      `                <string>${scheme}</string>`,
+      '            </array>',
+      '        </dict>',
+      '    </array>',
+      '',
+    ].join('\n');
+    await writeFile(file, xml.slice(0, insertion) + urlTypes + xml.slice(insertion));
+  }
+}
+
 async function iosPrivacyManifest() {
   const { default: xcode } = await import('xcode');
   const file = 'PrivacyInfo.xcprivacy';
@@ -73,5 +114,6 @@ async function iosPrivacyManifest() {
 await bundle();
 if (!existsSync(platform)) capacitor('add');
 await cameraPermission();
+await oauthDeepLink();
 if (platform === 'ios') await iosPrivacyManifest();
 capacitor('sync');

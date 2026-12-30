@@ -98,6 +98,17 @@ globalThis.FormaRoutines = (() => {
     };
   }
 
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const isUuid = value => typeof value === 'string' && uuidPattern.test(value);
+
+  function makeId() {
+    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => {
+      const n = Math.floor(Math.random() * 16);
+      return (ch === 'x' ? n : ((n & 0x3) | 0x8)).toString(16);
+    });
+  }
+
   function normalizeRoutine(raw, exercises) {
     if (!raw || typeof raw !== 'object') return null;
     const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, maxNameLength) : '';
@@ -108,11 +119,19 @@ globalThis.FormaRoutines = (() => {
     const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : makeId();
     const createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : now;
     const updatedAt = Number.isFinite(raw.updatedAt) ? raw.updatedAt : createdAt;
-    return { id, name, items, createdAt, updatedAt };
-  }
-
-  function makeId() {
-    return 'rt-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    const deletedAt = Number.isFinite(raw.deletedAt) ? raw.deletedAt : null;
+    const pendingSync = Boolean(raw.pendingSync);
+    const sourceId = typeof raw.sourceId === 'string' && raw.sourceId.trim() ? raw.sourceId.trim() : null;
+    return {
+      id,
+      name,
+      items,
+      createdAt,
+      updatedAt,
+      deletedAt,
+      pendingSync,
+      ...(sourceId && { sourceId }),
+    };
   }
 
   function validateDraft(input, exercises) {
@@ -167,12 +186,42 @@ globalThis.FormaRoutines = (() => {
     deviceStorage = await FormaWorkoutStorage.open([storageKey, initialImportKey, logsKey, draftsKey, sessionKey, activeKey]);
   }
 
+  function stripWorkoutVideos(setsBySlot) {
+    const clean = {};
+    for (const [slot, rows] of Object.entries(setsBySlot ?? {})) {
+      if (!Array.isArray(rows)) continue;
+      clean[slot] = rows.map(row => {
+        if (!row || typeof row !== 'object') return row;
+        if (!row.analysis?.video) return clone(row);
+        const copy = clone(row);
+        delete copy.analysis.video;
+        return copy;
+      });
+    }
+    return clean;
+  }
+
   function createStore(storage = deviceStorage ?? globalThis.localStorage, exercises = globalThis.FormaExercises) {
     let routines = [];
     let activeId = null;
     let drafts = {};
     let logs = {};
     let bests = null;
+    const listeners = new Set();
+
+    const isActiveRoutine = routine => !!routine && routine.deletedAt == null;
+
+    function notify(kind) {
+      for (const listener of listeners) {
+        try { listener(kind); } catch {}
+      }
+    }
+
+    function subscribe(listener) {
+      if (typeof listener !== 'function') return () => {};
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }
 
     function readRaw(key) {
       try { return storage?.getItem(key) ?? null; } catch { return null; }
@@ -227,7 +276,7 @@ globalThis.FormaRoutines = (() => {
         routines.push(clean);
       }
       const savedActive = readRaw(activeKey);
-      activeId = routines.some(r => r.id === savedActive) ? savedActive : null;
+      activeId = routines.some(r => r.id === savedActive && isActiveRoutine(r)) ? savedActive : null;
       drafts = readJsonObject(draftsKey);
       logs = readJsonObject(logsKey);
       // Fija el nombre de los entrenos antiguos antes de poder renombrar o eliminar su plantilla.
@@ -250,20 +299,24 @@ globalThis.FormaRoutines = (() => {
     }
 
     function list() {
+      return clone(routines.filter(isActiveRoutine));
+    }
+
+    function listAll() {
       return clone(routines);
     }
 
     function get(id) {
-      const found = routines.find(r => r.id === id);
+      const found = routines.find(r => r.id === id && isActiveRoutine(r));
       return found ? clone(found) : null;
     }
 
     function getActiveId() {
-      return routines.some(r => r.id === activeId) ? activeId : null;
+      return routines.some(r => r.id === activeId && isActiveRoutine(r)) ? activeId : null;
     }
 
     function setActiveId(id) {
-      const next = routines.some(r => r.id === id) ? id : null;
+      const next = routines.some(r => r.id === id && isActiveRoutine(r)) ? id : null;
       activeId = next;
       writeRaw(activeKey, next);
       return activeId;
@@ -281,6 +334,9 @@ globalThis.FormaRoutines = (() => {
         items: checked.items,
         createdAt: existing ? existing.createdAt : now,
         updatedAt: now,
+        deletedAt: null,
+        pendingSync: true,
+        ...(existing?.sourceId ? { sourceId: existing.sourceId } : {}),
       };
       const next = existing
         ? routines.map((r, i) => (i === index ? record : r))
@@ -289,6 +345,7 @@ globalThis.FormaRoutines = (() => {
         return { ok: false, error: 'No se pudo guardar la rutina en el dispositivo. Comprueba el almacenamiento.' };
       }
       routines = next;
+      notify('routine');
       return { ok: true, routine: clone(record) };
     }
 
@@ -296,8 +353,13 @@ globalThis.FormaRoutines = (() => {
       if (getSession()?.routineId === id) {
         return { ok: false, error: 'Finaliza o descarta el entrenamiento en curso antes de eliminar esta rutina.' };
       }
-      const next = routines.filter(r => r.id !== id);
-      if (next.length === routines.length) return { ok: false, error: 'Rutina no encontrada.' };
+      const index = routines.findIndex(r => r.id === id && isActiveRoutine(r));
+      if (index < 0) return { ok: false, error: 'Rutina no encontrada.' };
+      const now = Date.now();
+      // Borrado lógico (soft delete) para sincronización anti-zombi entre dispositivos.
+      const next = routines.map((routine, i) => (
+        i === index ? { ...routine, deletedAt: now, updatedAt: now, pendingSync: true } : routine
+      ));
       if (!writeRaw(storageKey, JSON.stringify(next))) {
         return { ok: false, error: 'No se pudo actualizar el almacenamiento del dispositivo.' };
       }
@@ -307,11 +369,12 @@ globalThis.FormaRoutines = (() => {
         delete drafts[id];
         writeRaw(draftsKey, JSON.stringify(drafts));
       }
+      notify('routine');
       return { ok: true };
     }
 
     function updateItemNotes(routineId, itemIndex, rawNotes) {
-      const idx = routines.findIndex(r => r.id === routineId);
+      const idx = routines.findIndex(r => r.id === routineId && isActiveRoutine(r));
       if (idx < 0 || !routines[idx].items[itemIndex]) return { ok: false, error: 'Ejercicio no encontrado.' };
       const cleanNotes = typeof rawNotes === 'string' ? rawNotes.slice(0, maxNotesLength) : '';
       const next = routines.map((routine, rIdx) => {
@@ -319,6 +382,7 @@ globalThis.FormaRoutines = (() => {
         return {
           ...routine,
           updatedAt: Date.now(),
+          pendingSync: true,
           items: routine.items.map((item, iIdx) => (
             iIdx === itemIndex ? { ...item, notes: cleanNotes } : item
           )),
@@ -328,6 +392,7 @@ globalThis.FormaRoutines = (() => {
         return { ok: false, error: 'No se pudo guardar el comentario en el dispositivo.' };
       }
       routines = next;
+      notify('routine');
       return { ok: true };
     }
 
@@ -357,14 +422,15 @@ globalThis.FormaRoutines = (() => {
     }
 
     function getLastWorkout(routineId) {
-      if (!routines.some(routine => routine.id === routineId)) return null;
+      if (!routines.some(routine => routine.id === routineId && isActiveRoutine(routine))) return null;
       const listForRoutine = logs?.[routineId];
       if (!Array.isArray(listForRoutine) || !listForRoutine.length) return null;
-      return clone(listForRoutine[0]);
+      const active = listForRoutine.find(entry => entry && entry.deletedAt == null);
+      return active ? clone(active) : null;
     }
 
     function getPreviousSet(routineId, slotKey, setIndex) {
-      const last = logs?.[routineId]?.[0];
+      const last = logs?.[routineId]?.find(entry => entry && entry.deletedAt == null);
       const entries = last?.setsBySlot?.[slotKey];
       if (!Array.isArray(entries)) return null;
       const entry = entries[0]?.number != null ? entries.find(row => row?.number === setIndex + 1) : entries[setIndex];
@@ -378,7 +444,7 @@ globalThis.FormaRoutines = (() => {
     }
 
     function saveWorkout(routineId) {
-      const routine = routines.find(r => r.id === routineId);
+      const routine = routines.find(r => r.id === routineId && isActiveRoutine(r));
       if (!routine) return { ok: false, error: 'Rutina no encontrada.' };
       const setsBySlot = {};
       let recordedCount = 0;
@@ -415,10 +481,18 @@ globalThis.FormaRoutines = (() => {
 
     function appendWorkout(workout, recordedCount) {
       const { routineId } = workout;
+      const now = Date.now();
+      const normalizedWorkout = {
+        ...workout,
+        id: workout.id || makeId(),
+        updatedAt: Number.isFinite(workout.updatedAt) ? workout.updatedAt : (workout.savedAt ?? now),
+        deletedAt: null,
+        pendingSync: true,
+      };
       const existingLogs = Array.isArray(logs[routineId]) ? logs[routineId] : [];
       const nextLogs = {
         ...logs,
-        [routineId]: [workout, ...existingLogs],
+        [routineId]: [normalizedWorkout, ...existingLogs],
       };
       const nextDrafts = clone(drafts);
       delete nextDrafts[routineId];
@@ -430,21 +504,32 @@ globalThis.FormaRoutines = (() => {
       logs = nextLogs;
       bests = null;
       drafts = nextDrafts;
-      return { ok: true, workout: clone(workout), recordedSets: recordedCount };
+      notify('workout');
+      return { ok: true, workout: clone(normalizedWorkout), recordedSets: recordedCount };
+    }
+
+    function activeLogsMap() {
+      const clean = {};
+      for (const [routineId, workouts] of Object.entries(logs)) {
+        if (!Array.isArray(workouts)) continue;
+        const visible = workouts.filter(w => w && w.deletedAt == null);
+        if (visible.length) clean[routineId] = visible;
+      }
+      return clean;
     }
 
     function getBests() {
-      bests ??= FormaWorkout.history(logs);
+      bests ??= FormaWorkout.history(activeLogsMap());
       return clone(bests);
     }
 
     function getHistory() {
-      return FormaWorkout.timeline(logs, routines);
+      return FormaWorkout.timeline(activeLogsMap(), routines);
     }
 
     function getSession() {
       const raw = readJsonObject(sessionKey);
-      if (!raw.id || logs[raw.routineId]?.[0]?.id === raw.id || !routines.some(r => r.id === raw.routineId)) return null;
+      if (!raw.id || logs[raw.routineId]?.[0]?.id === raw.id || !routines.some(r => r.id === raw.routineId && isActiveRoutine(r))) return null;
       return FormaWorkout.readSession(raw, exercises);
     }
 
@@ -493,14 +578,27 @@ globalThis.FormaRoutines = (() => {
         return { ok: false, error: error.message };
       }
       if (storage) load();
-      const known = new Set(routines.map(routine => routine.id));
+      const known = new Set();
+      for (const routine of routines) {
+        if (!isActiveRoutine(routine)) continue;
+        known.add(routine.id);
+        if (routine.sourceId) known.add(routine.sourceId);
+      }
       const imported = [];
       const now = Date.now();
       for (const candidate of candidates) {
         if (known.has(candidate.id)) continue;
         const checked = validateDraft(candidate, exercises);
         if (checked.error) return { ok: false, error: candidate.name + ' · ' + checked.error };
-        imported.push({ id: candidate.id, ...checked, createdAt: now, updatedAt: now });
+        imported.push({
+          id: candidate.id,
+          sourceId: candidate.id,
+          ...checked,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+          pendingSync: true,
+        });
         known.add(candidate.id);
       }
       const next = [...routines, ...imported];
@@ -508,6 +606,7 @@ globalThis.FormaRoutines = (() => {
         return { ok: false, error: 'No se pudieron guardar las rutinas en el dispositivo.' };
       }
       routines = next;
+      if (imported.length) notify('routine');
       return { ok: true, added: imported.length, existing: candidates.length - imported.length };
     }
 
@@ -518,11 +617,342 @@ globalThis.FormaRoutines = (() => {
       return result;
     }
 
+    // Migra IDs heredados (rt-*, hevy-*) a UUID una sola vez antes de sincronizar con Supabase.
+    function migrateForSync({ markAllPending = true } = {}) {
+      const idMap = new Map();
+      let routinesChanged = false;
+      let logsChanged = false;
+      let draftsChanged = false;
+      let migratedRoutines = 0;
+      let migratedWorkouts = 0;
+
+      const nextRoutines = routines.map(routine => {
+        let next = routine;
+        if (!isUuid(routine.id)) {
+          const newId = makeId();
+          idMap.set(routine.id, newId);
+          next = {
+            ...routine,
+            id: newId,
+            sourceId: routine.sourceId || routine.id,
+            pendingSync: true,
+          };
+          routinesChanged = true;
+          migratedRoutines++;
+        } else if (markAllPending && !routine.pendingSync) {
+          next = { ...routine, pendingSync: true };
+          routinesChanged = true;
+        }
+        return next;
+      });
+
+      const nextDrafts = {};
+      for (const [oldId, value] of Object.entries(drafts)) {
+        const mapped = idMap.get(oldId) || oldId;
+        if (mapped !== oldId) draftsChanged = true;
+        nextDrafts[mapped] = value;
+      }
+
+      const nextLogs = {};
+      for (const [oldRoutineId, entries] of Object.entries(logs)) {
+        if (!Array.isArray(entries)) continue;
+        let targetRoutineId = idMap.get(oldRoutineId) || oldRoutineId;
+        if (!isUuid(targetRoutineId)) {
+          targetRoutineId = idMap.get(oldRoutineId) || makeId();
+          idMap.set(oldRoutineId, targetRoutineId);
+          logsChanged = true;
+        }
+        if (targetRoutineId !== oldRoutineId) logsChanged = true;
+        const mappedEntries = entries.map(entry => {
+          if (!entry || typeof entry !== 'object') return entry;
+          let updated = entry;
+          if (!isUuid(entry.id) || entry.routineId !== targetRoutineId || (markAllPending && !entry.pendingSync)) {
+            const nextId = isUuid(entry.id) ? entry.id : makeId();
+            if (nextId !== entry.id) migratedWorkouts++;
+            updated = {
+              ...entry,
+              id: nextId,
+              routineId: targetRoutineId,
+              updatedAt: Number.isFinite(entry.updatedAt) ? entry.updatedAt : (entry.savedAt ?? Date.now()),
+              deletedAt: Number.isFinite(entry.deletedAt) ? entry.deletedAt : null,
+              pendingSync: markAllPending ? true : Boolean(entry.pendingSync),
+            };
+            logsChanged = true;
+          }
+          return updated;
+        });
+        nextLogs[targetRoutineId] = [...(nextLogs[targetRoutineId] || []), ...mappedEntries]
+          .sort((a, b) => (b?.savedAt ?? 0) - (a?.savedAt ?? 0));
+      }
+
+      if (routinesChanged) {
+        writeRaw(storageKey, JSON.stringify(nextRoutines));
+        routines = nextRoutines;
+      }
+      if (draftsChanged) {
+        writeRaw(draftsKey, JSON.stringify(nextDrafts));
+        drafts = nextDrafts;
+      }
+      if (logsChanged) {
+        writeRaw(logsKey, JSON.stringify(nextLogs));
+        logs = nextLogs;
+        bests = null;
+      }
+      if (activeId && idMap.has(activeId)) {
+        setActiveId(idMap.get(activeId));
+      }
+      const currentSession = readJsonObject(sessionKey);
+      if (currentSession?.routineId && idMap.has(currentSession.routineId)) {
+        currentSession.routineId = idMap.get(currentSession.routineId);
+        writeRaw(sessionKey, JSON.stringify(currentSession));
+      }
+      return { migratedRoutines, migratedWorkouts };
+    }
+
+    function getPendingRoutines() {
+      return clone(routines.filter(r => r.pendingSync && isUuid(r.id)));
+    }
+
+    function markRoutinesSynced(entries) {
+      if (!Array.isArray(entries) || !entries.length) return;
+      const byId = new Map(entries.map(e => [e.id, e]));
+      let changed = false;
+      const next = routines.map(routine => {
+        const ack = byId.get(routine.id);
+        if (!ack) return routine;
+        // Conserva pendingSync si el usuario editó la rutina mientras se subía.
+        if (ack.pushedUpdatedAt != null && routine.updatedAt > ack.pushedUpdatedAt) return routine;
+        changed = true;
+        return {
+          ...routine,
+          updatedAt: Number.isFinite(ack.serverUpdatedAt) ? ack.serverUpdatedAt : routine.updatedAt,
+          pendingSync: false,
+        };
+      });
+      if (changed) {
+        writeRaw(storageKey, JSON.stringify(next));
+        routines = next;
+      }
+    }
+
+    // Fusión Last-Write-Wins (LWW) comparando updatedAt, respetando borrados lógicos (deletedAt).
+    function applyRemoteRoutines(remoteRows) {
+      if (!Array.isArray(remoteRows) || !remoteRows.length) return { changed: false };
+      const byId = new Map(routines.map(r => [r.id, r]));
+      let changed = false;
+      for (const remote of remoteRows) {
+        if (!remote?.id || !isUuid(remote.id)) continue;
+        const remoteUpdated = Number.isFinite(remote.updatedAt) ? remote.updatedAt : Date.parse(remote.updated_at || '');
+        if (!Number.isFinite(remoteUpdated)) continue;
+        const remoteDeleted = remote.deletedAt ?? (remote.deleted_at ? Date.parse(remote.deleted_at) : null);
+        const remoteCreated = Number.isFinite(remote.createdAt) ? remote.createdAt : (Date.parse(remote.created_at || '') || remoteUpdated);
+        const local = byId.get(remote.id);
+
+        if (local && local.pendingSync && local.updatedAt > remoteUpdated) {
+          continue;
+        }
+        if (local && !local.pendingSync && local.updatedAt === remoteUpdated && (local.deletedAt ?? null) === (remoteDeleted ?? null)) {
+          continue;
+        }
+
+        if (remoteDeleted != null && Number.isFinite(remoteDeleted)) {
+          if (local) {
+            byId.set(remote.id, {
+              ...local,
+              updatedAt: remoteUpdated,
+              deletedAt: remoteDeleted,
+              pendingSync: false,
+            });
+          } else {
+            const normalized = normalizeRoutine({
+              id: remote.id,
+              name: remote.name,
+              items: remote.items,
+              createdAt: remoteCreated,
+              updatedAt: remoteUpdated,
+              deletedAt: remoteDeleted,
+              pendingSync: false,
+            }, exercises);
+            if (normalized) byId.set(remote.id, normalized);
+          }
+          if (activeId === remote.id) setActiveId(null);
+          changed = true;
+        } else {
+          const normalized = normalizeRoutine({
+            id: remote.id,
+            name: remote.name,
+            items: remote.items,
+            createdAt: remoteCreated,
+            updatedAt: remoteUpdated,
+            deletedAt: null,
+            pendingSync: false,
+            sourceId: local?.sourceId,
+          }, exercises);
+          if (normalized) {
+            byId.set(remote.id, normalized);
+            changed = true;
+          }
+        }
+      }
+      if (!changed) return { changed: false };
+      const next = [...byId.values()].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+      writeRaw(storageKey, JSON.stringify(next));
+      routines = next;
+      return { changed: true };
+    }
+
+    function getPendingWorkouts() {
+      const pending = [];
+      for (const [routineId, entries] of Object.entries(logs)) {
+        if (!Array.isArray(entries)) continue;
+        for (const entry of entries) {
+          if (!entry?.pendingSync || !isUuid(entry.id)) continue;
+          pending.push({
+            id: entry.id,
+            routineId: isUuid(entry.routineId) ? entry.routineId : routineId,
+            name: entry.name || 'Entrenamiento',
+            startedAt: entry.startedAt ?? null,
+            savedAt: entry.savedAt,
+            durationMs: entry.durationMs ?? null,
+            count: entry.count ?? 0,
+            total: entry.total ?? 0,
+            volume: entry.volume ?? 0,
+            recordCount: entry.recordCount ?? 0,
+            records: clone(entry.records ?? {}),
+            notes: clone(entry.notes ?? {}),
+            setsBySlot: stripWorkoutVideos(entry.setsBySlot),
+            updatedAt: Number.isFinite(entry.updatedAt) ? entry.updatedAt : (entry.savedAt ?? Date.now()),
+            deletedAt: entry.deletedAt ?? null,
+          });
+        }
+      }
+      return pending;
+    }
+
+    function markWorkoutsSynced(entries) {
+      if (!Array.isArray(entries) || !entries.length) return;
+      const byId = new Map(entries.map(e => [e.id, e]));
+      let changed = false;
+      const nextLogs = {};
+      for (const [routineId, workouts] of Object.entries(logs)) {
+        if (!Array.isArray(workouts)) continue;
+        nextLogs[routineId] = workouts.map(workout => {
+          const ack = byId.get(workout?.id);
+          if (!ack) return workout;
+          if (ack.pushedUpdatedAt != null && (workout.updatedAt ?? 0) > ack.pushedUpdatedAt) return workout;
+          changed = true;
+          return {
+            ...workout,
+            updatedAt: Number.isFinite(ack.serverUpdatedAt) ? ack.serverUpdatedAt : workout.updatedAt,
+            pendingSync: false,
+          };
+        });
+      }
+      if (changed) {
+        writeRaw(logsKey, JSON.stringify(nextLogs));
+        logs = nextLogs;
+      }
+    }
+
+    function applyRemoteWorkouts(remoteRows) {
+      if (!Array.isArray(remoteRows) || !remoteRows.length) return { changed: false };
+      const byId = new Map();
+      for (const [routineId, entries] of Object.entries(logs)) {
+        if (!Array.isArray(entries)) continue;
+        for (const entry of entries) {
+          if (entry?.id) byId.set(entry.id, { ...entry, routineId: entry.routineId || routineId });
+        }
+      }
+      let changed = false;
+      for (const remote of remoteRows) {
+        if (!remote?.id || !isUuid(remote.id)) continue;
+        const remoteUpdated = Number.isFinite(remote.updatedAt) ? remote.updatedAt : Date.parse(remote.updated_at || '');
+        const remoteSaved = Number.isFinite(remote.savedAt) ? remote.savedAt : Date.parse(remote.saved_at || '');
+        if (!Number.isFinite(remoteSaved)) continue;
+        const remoteDeleted = remote.deletedAt ?? (remote.deleted_at ? Date.parse(remote.deleted_at) : null);
+        const local = byId.get(remote.id);
+        if (local && local.pendingSync && (local.updatedAt ?? 0) > remoteUpdated) continue;
+
+        const payload = remote.payload && typeof remote.payload === 'object' ? remote.payload : {};
+        const mergedSetsBySlot = clone(payload.setsBySlot ?? remote.setsBySlot ?? {});
+        // Conserva referencias de vídeo locales si este dispositivo ya grabó alguna serie de ese entreno.
+        if (local?.setsBySlot) {
+          for (const [slot, rows] of Object.entries(mergedSetsBySlot)) {
+            const localRows = local.setsBySlot[slot];
+            if (!Array.isArray(rows) || !Array.isArray(localRows)) continue;
+            rows.forEach((row, i) => {
+              const match = localRows[i];
+              if (match?.analysis?.video && row?.analysis && !row.analysis.video) {
+                row.analysis.video = match.analysis.video;
+              }
+            });
+          }
+        }
+        const entry = {
+          id: remote.id,
+          routineId: remote.routine_id || remote.routineId,
+          name: remote.name || 'Entrenamiento',
+          ...(remote.started_at || remote.startedAt ? { startedAt: Number.isFinite(remote.startedAt) ? remote.startedAt : Date.parse(remote.started_at) } : {}),
+          savedAt: remoteSaved,
+          ...(remote.duration_ms != null || remote.durationMs != null ? { durationMs: remote.duration_ms ?? remote.durationMs } : {}),
+          count: remote.sets_count ?? remote.count ?? 0,
+          total: payload.total ?? remote.total ?? (remote.sets_count ?? 0),
+          volume: Number(remote.volume ?? 0),
+          recordCount: remote.record_count ?? remote.recordCount ?? 0,
+          records: payload.records ?? remote.records ?? {},
+          notes: payload.notes ?? remote.notes ?? {},
+          setsBySlot: mergedSetsBySlot,
+          updatedAt: Number.isFinite(remoteUpdated) ? remoteUpdated : remoteSaved,
+          deletedAt: Number.isFinite(remoteDeleted) ? remoteDeleted : null,
+          pendingSync: false,
+        };
+        byId.set(remote.id, entry);
+        changed = true;
+      }
+      if (!changed) return { changed: false };
+      const grouped = {};
+      for (const entry of byId.values()) {
+        (grouped[entry.routineId] ??= []).push(entry);
+      }
+      for (const listForRoutine of Object.values(grouped)) {
+        listForRoutine.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0));
+      }
+      writeRaw(logsKey, JSON.stringify(grouped));
+      logs = grouped;
+      bests = null;
+      return { changed: true };
+    }
+
+    function getPendingCount() {
+      let count = 0;
+      for (const r of routines) if (r.pendingSync) count++;
+      for (const entries of Object.values(logs)) {
+        if (!Array.isArray(entries)) continue;
+        for (const w of entries) if (w?.pendingSync) count++;
+      }
+      return count;
+    }
+
+    function clearUserData() {
+      routines = [];
+      activeId = null;
+      drafts = {};
+      logs = {};
+      bests = null;
+      writeRaw(storageKey, null);
+      writeRaw(activeKey, null);
+      writeRaw(draftsKey, null);
+      writeRaw(logsKey, null);
+      writeRaw(sessionKey, null);
+    }
+
     load();
     return {
-      load, list, get, save, remove, commit, importHevy, importInitialHevy, getActiveId, setActiveId,
+      load, list, listAll, get, save, remove, commit, importHevy, importInitialHevy, getActiveId, setActiveId,
       updateItemNotes, getDraftSet, updateDraftSet, getLastWorkout, getPreviousSet, saveWorkout,
       getBests, getHistory, getSession, persistSession, finishSession, discardSession,
+      subscribe, migrateForSync, getPendingRoutines, markRoutinesSynced, applyRemoteRoutines,
+      getPendingWorkouts, markWorkoutsSynced, applyRemoteWorkouts, getPendingCount, clearUserData,
     };
   }
 
@@ -1180,12 +1610,20 @@ globalThis.FormaRoutines = (() => {
 
     render();
     return {
+      store,
       back,
       refreshWeek: journal.refreshWeek,
       targets: training.targets,
       attach: training.attach,
       setEffort: training.setEffort,
       active: training.active,
+      reloadAll() {
+        store.load();
+        if (!store.getActiveId()) activeItemIndex = -1;
+        training.reload();
+        journal.refresh();
+        render();
+      },
       openActive(rowId) {
         openDetail(store.getActiveId(), false);
         if (rowId) requestAnimationFrame(() => training.reveal(rowId));
@@ -1200,5 +1638,5 @@ globalThis.FormaRoutines = (() => {
     };
   }
 
-  return { prepareStorage, createStore, validateDraft, mount, exerciseSlotKey, rirOptions, storageKey, activeKey, logsKey, draftsKey, sessionKey };
+  return { prepareStorage, createStore, validateDraft, mount, exerciseSlotKey, isUuid, rirOptions, storageKey, activeKey, logsKey, draftsKey, sessionKey };
 })();
