@@ -207,6 +207,11 @@ globalThis.FormaExercises = (() => {
     'squat', 'pendulum', 'lunge', 'legPress', 'hinge', 'deadlift',
   ]);
 
+  globalThis.FormaExerciseHelpers = {
+    groupForMuscle: muscle => groups[muscle] || 'Otros',
+    observeForGroup: group => observe(group),
+  };
+
   return Object.fromEntries(FormaHevy.map(({ key, name, muscle, alternateMuscles = [], equipment, pattern, load, templates, aliases }) => {
     const id = key ?? templates[0][0];
     const group = groups[muscle];

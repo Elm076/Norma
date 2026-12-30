@@ -1598,6 +1598,10 @@ html:has(dialog[open]) { overflow: hidden }
   border: 1px solid var(--border);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
+.exercise-thumb.custom-thumb {
+  background-size: cover;
+  background-position: center;
+}
 .exercise-option span:not(.exercise-thumb) { min-width: 0; overflow-wrap: anywhere }
 .exercise-option b {
   font-size: 15px;
@@ -1623,14 +1627,238 @@ html:has(dialog[open]) { overflow: hidden }
 }
 
 #noResults { padding: 28px 8px; text-align: center; overflow: auto }
+.no-results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
 #resetFilters {
-  margin: 12px auto 0;
+  margin: 0;
   color: var(--accent-ink);
   background: var(--accent-soft);
   padding: 0 16px;
   border-radius: 999px;
   min-height: 40px;
   font-size: 13.5px;
+}
+.picker-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.picker-create-btn,
+.picker-create-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 630;
+  background: var(--action);
+  color: var(--on-action);
+}
+.picker-create-empty {
+  min-height: 40px;
+  padding: 0 16px;
+}
+.picker-create-btn svg,
+.picker-create-empty svg {
+  width: 15px;
+  height: 15px;
+  color: var(--action-icon);
+}
+
+/* Creador de ejercicios personalizados */
+#customExerciseDialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 520px);
+  max-height: 90dvh;
+  padding: 20px 20px 0;
+  overflow: hidden;
+}
+#customExerciseTitle:focus { outline: none }
+.custom-ex-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 16px 2px 18px;
+  min-height: 0;
+}
+.custom-photo-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+.custom-photo-preview-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  width: 78px;
+}
+.custom-photo-preview {
+  width: 74px;
+  height: 74px;
+  border-radius: 18px;
+}
+.custom-photo-preview-wrap small {
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--muted);
+  font-weight: 540;
+  text-align: center;
+}
+.custom-photo-actions {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.custom-photo-label {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--ink);
+}
+.custom-photo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.custom-photo-btn {
+  display: inline-flex;
+  flex: 1 1 84px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 9px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+}
+.custom-photo-btn svg { width: 15px; height: 15px; color: var(--ink-secondary) }
+@media (hover: hover) {
+  .custom-photo-btn:hover { background: var(--hover) }
+}
+.custom-photo-reset {
+  justify-self: start;
+  font-size: 12px;
+  font-weight: 580;
+  color: var(--muted);
+  min-height: 28px;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.custom-photo-reset[hidden] { display: none }
+.custom-ex-form .field-block select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--inset);
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 530;
+}
+.custom-ex-form .field-block select:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.custom-field-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.custom-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.custom-sec-head small {
+  font-weight: 450;
+  color: var(--muted);
+}
+.custom-sec-summary {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+  text-align: right;
+}
+.custom-muscle-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 2px;
+}
+.custom-muscle-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 560;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border);
+}
+.custom-muscle-chip[aria-pressed="true"] {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: var(--action);
+}
+#customExerciseError {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--warning) 22%, transparent);
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.45;
+}
+#customExerciseError[hidden] { display: none }
+.custom-ex-footer {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 10px;
+  padding: 12px 0 18px;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.custom-ex-footer button {
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .custom-photo-card { padding: 12px; gap: 11px }
+  .custom-photo-preview { width: 64px; height: 64px; border-radius: 15px }
+  .custom-photo-btn { padding: 0 10px; font-size: 12.5px }
 }
 
 /* History dialog & 1RM Trend */

@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="workout.css">
   <script defer src="hevy.js"></script>
   <script defer src="exercises.js"></script>
+  <script defer src="custom-exercises.js"></script>
   <script defer src="search.js"></script>
   <script defer src="picker.js"></script>
   <script defer src="performance.js"></script>
@@ -84,6 +85,7 @@
     <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2c0 4 1 7 5 7m11-7h4c0 4-1 7-5 7m-5 4v5m-4 0h8"/></symbol>
     <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 14q0 1 1 1h10q1 0 1-1l1-14m-9 4v7m4-7v7"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></symbol>
     <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
@@ -304,6 +306,7 @@
             <span id="routineCount" class="count-pill" hidden>0</span>
           </div>
           <div class="routine-actions">
+            <button id="newCustomExercise" type="button" class="text-action">Crear ejercicio</button>
             <button id="importHevy" type="button" class="text-action">Importar Hevy</button>
             <input id="hevyFile" type="file" accept=".json,application/json" hidden>
             <button id="newRoutine" type="button" class="pill-action">
@@ -690,7 +693,12 @@
   <dialog id="exercisePicker" aria-labelledby="pickerTitle">
     <div class="dialog-heading">
       <h2 id="pickerTitle" tabindex="-1" autofocus>Elegir ejercicio</h2>
-      <button class="round" id="closePicker" aria-label="Cerrar buscador"><svg><use href="#close"/></svg></button>
+      <div class="picker-heading-actions">
+        <button type="button" id="pickerCreateExercise" class="picker-create-btn">
+          <svg aria-hidden="true"><use href="#plus"/></svg>Crear
+        </button>
+        <button class="round" id="closePicker" aria-label="Cerrar buscador"><svg><use href="#close"/></svg></button>
+      </div>
     </div>
     <div class="search-field">
       <svg><use href="#search"/></svg>
@@ -719,9 +727,74 @@
       <div id="exerciseResults"></div>
       <div id="noResults" hidden>
         <strong>Sin coincidencias</strong>
-        <p>Prueba otro nombre o cambia los filtros.</p>
-        <button id="resetFilters">Borrar búsqueda y filtros</button>
+        <p>Prueba otro nombre, cambia los filtros o crea tu propio ejercicio.</p>
+        <div class="no-results-actions">
+          <button type="button" id="createFromSearch" class="picker-create-empty">
+            <svg aria-hidden="true"><use href="#plus"/></svg>
+            <span>Crear ejercicio</span>
+          </button>
+          <button type="button" id="resetFilters">Borrar búsqueda y filtros</button>
+        </div>
       </div>
+    </div>
+  </dialog>
+
+  <dialog id="customExerciseDialog" aria-labelledby="customExerciseTitle">
+    <div class="dialog-heading">
+      <h2 id="customExerciseTitle" tabindex="-1" autofocus>Crear ejercicio</h2>
+      <button type="button" class="round" id="closeCustomExercise" aria-label="Cerrar creador de ejercicios"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="custom-ex-form">
+      <div class="custom-photo-card">
+        <div class="custom-photo-preview-wrap">
+          <span id="customPhotoPreview" class="exercise-thumb custom-thumb custom-photo-preview" aria-hidden="true"></span>
+          <small id="customPhotoCaption">Icono por defecto</small>
+        </div>
+        <div class="custom-photo-actions">
+          <span class="custom-photo-label">Foto del icono (opcional)</span>
+          <div class="custom-photo-buttons">
+            <button type="button" id="takeExercisePhoto" class="custom-photo-btn">
+              <svg aria-hidden="true"><use href="#camera"/></svg>Cámara
+            </button>
+            <button type="button" id="pickExercisePhoto" class="custom-photo-btn">
+              <svg aria-hidden="true"><use href="#image"/></svg>Galería
+            </button>
+          </div>
+          <button type="button" id="clearExercisePhoto" class="custom-photo-reset" hidden>Usar icono por defecto</button>
+          <input id="exercisePhotoCamera" type="file" accept="image/*" capture="environment" hidden>
+          <input id="exercisePhotoGallery" type="file" accept="image/*" hidden>
+        </div>
+      </div>
+
+      <label class="field-block" for="customExerciseName">
+        <span>Nombre del ejercicio</span>
+        <input id="customExerciseName" type="text" maxlength="60" autocomplete="off" placeholder="Ej. Curl Zottman, Carrera en cinta, Plancha…">
+      </label>
+
+      <label class="field-block" for="customExerciseType">
+        <span>Tipo de ejercicio</span>
+        <select id="customExerciseType"></select>
+        <small id="customExerciseTypeHint" class="custom-field-hint"></small>
+      </label>
+
+      <label class="field-block" for="customPrimaryMuscle">
+        <span>Grupo muscular primario</span>
+        <select id="customPrimaryMuscle"></select>
+      </label>
+
+      <div class="field-block">
+        <div class="custom-sec-head">
+          <span>Grupos musculares secundarios <small>(opcional)</small></span>
+          <output id="customSecondarySummary" class="custom-sec-summary">Ninguno</output>
+        </div>
+        <div id="customSecondaryMuscles" class="custom-muscle-chips" role="group" aria-label="Grupos musculares secundarios"></div>
+      </div>
+
+      <p id="customExerciseError" role="alert" hidden></p>
+    </div>
+    <div class="custom-ex-footer">
+      <button type="button" id="cancelCustomExercise" class="secondary">Cancelar</button>
+      <button type="button" id="saveCustomExercise" class="primary">Guardar ejercicio</button>
     </div>
   </dialog>
 

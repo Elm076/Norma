@@ -243,9 +243,11 @@ globalThis.FormaInsights = (() => {
   };
 
   function groups(exercise, goal) {
-    const main = FormaExercises[exercise]?.muscle ?? 'other';
+    const details = FormaExercises[exercise];
+    const main = details?.muscle ?? 'other';
     const target = goal === 1 && ({ bench: 'triceps', squat: 'glutes' })[exercise];
-    const muscles = new Set([main, ...(secondary[exercise] ?? [])]);
+    const extras = Array.isArray(details?.secondaryMuscles) ? details.secondaryMuscles : (secondary[exercise] ?? []);
+    const muscles = new Set([main, ...extras]);
     const primary = target || main;
     muscles.delete(primary);
     return [primary, ...muscles];

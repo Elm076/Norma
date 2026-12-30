@@ -183,7 +183,10 @@ globalThis.FormaRoutines = (() => {
 
   let deviceStorage;
   async function prepareStorage() {
-    deviceStorage = await FormaWorkoutStorage.open([storageKey, initialImportKey, logsKey, draftsKey, sessionKey, activeKey]);
+    const keys = [storageKey, initialImportKey, logsKey, draftsKey, sessionKey, activeKey];
+    if (globalThis.FormaCustomExercises?.storageKey) keys.push(globalThis.FormaCustomExercises.storageKey);
+    deviceStorage = await FormaWorkoutStorage.open(keys);
+    return deviceStorage;
   }
 
   function stripWorkoutVideos(setsBySlot) {
@@ -440,6 +443,7 @@ globalThis.FormaRoutines = (() => {
         kg: typeof entry.kg === 'number' && Number.isFinite(entry.kg) ? entry.kg : null,
         rir: sanitizeRir(entry.rir),
         ...(entry.seconds > 0 && { seconds: entry.seconds }),
+        ...(entry.km > 0 && { km: entry.km }),
       };
     }
 
@@ -958,11 +962,13 @@ globalThis.FormaRoutines = (() => {
 
   function itemSummary(item, exercises) {
     const details = exercises[item.exercise];
+    const customType = details?.custom ? globalThis.FormaCustomExercises?.getTrackingType?.(details) : null;
     const parts = [item.sets + (item.sets === 1 ? ' serie' : ' series')];
-    if (item.kg > 0) parts.push(formatNum(item.kg) + ' kg');
+    if ((!customType || customType.fields.includes('kg')) && item.kg > 0) parts.push(formatNum(item.kg) + ' kg');
     if (details?.load === 'system' && item.bodyKg > 0) parts.push(formatNum(item.bodyKg) + ' kg corp.');
     if (details?.load === 'pulley' && item.ratio) parts.push(item.ratio === 1 ? '1:1' : '2:1');
-    if (details?.goals?.[item.goal]) parts.push(details.goals[item.goal]);
+    if (customType) parts.push(customType.label);
+    else if (details?.goals?.[item.goal]) parts.push(details.goals[item.goal]);
     if (item.restSeconds) parts.push(item.restSeconds + ' s de descanso');
     return parts.join(' · ');
   }
@@ -1023,11 +1029,7 @@ globalThis.FormaRoutines = (() => {
       const thumbEl = document.createElement('span');
       thumbEl.className = 'exercise-thumb ' + thumbClass;
       thumbEl.setAttribute('aria-hidden', 'true');
-      const thumb = globalThis.FormaSearch?.exerciseThumb?.(exerciseId);
-      if (thumb) {
-        thumbEl.dataset.thumb = thumb.key;
-        thumbEl.style.backgroundPosition = thumb.position;
-      }
+      globalThis.FormaSearch?.applyThumb?.(thumbEl, exerciseId);
       const num = document.createElement('span');
       num.className = 'step-num';
       num.textContent = String(index + 1);
@@ -1340,10 +1342,11 @@ globalThis.FormaRoutines = (() => {
         info.className = 'draft-item-info';
         const visual = makeStepVisual(item.exercise, index, 'draft-thumb');
         const textWrap = document.createElement('div');
+        const customType = details.custom ? globalThis.FormaCustomExercises?.getTrackingType?.(details) : null;
         const title = document.createElement('b');
         title.textContent = details.name;
         const sub = document.createElement('small');
-        sub.textContent = details.group + ' · ' + (details.observe ? 'Medición libre' : details.hold ? 'Isometría' : 'Análisis');
+        sub.textContent = details.group + ' · ' + (customType ? customType.label : details.observe ? 'Medición libre' : details.hold ? 'Isometría' : 'Análisis');
         textWrap.append(title, sub);
         info.append(visual, textWrap);
 
@@ -1385,18 +1388,21 @@ globalThis.FormaRoutines = (() => {
         const fields = document.createElement('div');
         fields.className = 'draft-fields';
 
-        const goalLabel = document.createElement('label');
-        goalLabel.className = 'draft-field draft-goal';
-        const goalSpan = document.createElement('span');
-        goalSpan.textContent = details.observe ? 'Articulación' : 'Objetivo';
-        const goalSelect = document.createElement('select');
-        for (const i of [0, 1]) {
-          const text = details.variants?.[i] ? details.goals[i] + ' · ' + details.variants[i] : details.goals[i];
-          goalSelect.add(new Option(text, String(i)));
+        if (!details.custom) {
+          const goalLabel = document.createElement('label');
+          goalLabel.className = 'draft-field draft-goal';
+          const goalSpan = document.createElement('span');
+          goalSpan.textContent = details.observe ? 'Articulación' : 'Objetivo';
+          const goalSelect = document.createElement('select');
+          for (const i of [0, 1]) {
+            const text = details.variants?.[i] ? details.goals[i] + ' · ' + details.variants[i] : details.goals[i];
+            goalSelect.add(new Option(text, String(i)));
+          }
+          goalSelect.value = String(item.goal);
+          goalSelect.onchange = () => { item.goal = Number(goalSelect.value); };
+          goalLabel.append(goalSpan, goalSelect);
+          fields.append(goalLabel);
         }
-        goalSelect.value = String(item.goal);
-        goalSelect.onchange = () => { item.goal = Number(goalSelect.value); };
-        goalLabel.append(goalSpan, goalSelect);
 
         const setsLabel = document.createElement('label');
         setsLabel.className = 'draft-field';
@@ -1410,19 +1416,24 @@ globalThis.FormaRoutines = (() => {
         setsInput.value = String(item.sets);
         setsInput.oninput = () => { item.sets = Number(setsInput.value); };
         setsLabel.append(setsSpan, setsInput);
+        fields.append(setsLabel);
 
-        const kgLabel = document.createElement('label');
-        kgLabel.className = 'draft-field';
-        const kgSpan = document.createElement('span');
-        kgSpan.textContent = details.load === 'system' ? 'Lastre (kg)' : item.plan ? 'Peso inicial (kg)' : 'Peso (kg)';
-        const kgInput = document.createElement('input');
-        kgInput.type = 'text';
-        kgInput.inputMode = 'decimal';
-        kgInput.maxLength = 6;
-        kgInput.placeholder = '0';
-        kgInput.value = formatNum(item.kg);
-        kgInput.oninput = () => { item.kg = kgInput.value; };
-        kgLabel.append(kgSpan, kgInput);
+        if (!customType || customType.fields.includes('kg')) {
+          const kgLabel = document.createElement('label');
+          kgLabel.className = 'draft-field';
+          const kgSpan = document.createElement('span');
+          kgSpan.textContent = customType?.id === 'weighted_bodyweight' ? 'Peso añadido (kg)' :
+            details.load === 'system' ? 'Lastre (kg)' : item.plan ? 'Peso inicial (kg)' : 'Peso (kg)';
+          const kgInput = document.createElement('input');
+          kgInput.type = 'text';
+          kgInput.inputMode = 'decimal';
+          kgInput.maxLength = 6;
+          kgInput.placeholder = '0';
+          kgInput.value = formatNum(item.kg);
+          kgInput.oninput = () => { item.kg = kgInput.value; };
+          kgLabel.append(kgSpan, kgInput);
+          fields.append(kgLabel);
+        }
 
         const restLabel = document.createElement('label');
         restLabel.className = 'draft-field draft-rest';
@@ -1438,7 +1449,7 @@ globalThis.FormaRoutines = (() => {
         restInput.oninput = () => { item.restSeconds = restInput.validity.badInput ? NaN : Number(restInput.value); };
         restLabel.append(restSpan, restInput);
 
-        fields.append(goalLabel, setsLabel, kgLabel, restLabel);
+        fields.append(restLabel);
 
         if (details.load === 'system') {
           const bodyLabel = document.createElement('label');

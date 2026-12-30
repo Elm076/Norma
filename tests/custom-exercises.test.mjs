@@ -1,0 +1,236 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../www/hevy.js';
+import '../www/exercises.js';
+import '../www/custom-exercises.js';
+import '../www/search.js';
+import '../www/performance.js';
+import '../www/hevy-routines.js';
+import '../www/workout.js';
+import '../www/workout-insights.js';
+import '../www/workout-storage.js';
+import '../www/routines.js';
+
+const C = FormaCustomExercises;
+const W = FormaWorkout;
+const R = FormaRoutines;
+
+function createStorage() {
+  const map = new Map();
+  return {
+    map,
+    getItem: key => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: key => map.delete(key),
+  };
+}
+
+function cleanCustomCatalog() {
+  for (const [id, entry] of Object.entries(FormaExercises)) {
+    if (entry?.custom) delete FormaExercises[id];
+  }
+  FormaSearch.rebuildIndex();
+}
+
+test('valida los campos de un ejercicio personalizado y rechaza entradas inválidas', () => {
+  assert.equal(C.trackingTypes.length, 7);
+  assert.deepEqual(C.trackingTypes.map(t => t.label), [
+    'Peso y repeticiones',
+    'Repeticiones con peso corporal',
+    'Peso corporal con peso añadido',
+    'Duración',
+    'Duración y peso',
+    'Distancia y duración',
+    'Peso y distancia',
+  ]);
+
+  assert.equal(C.validate({ name: '', muscle: 'chest', trackingType: 'weight_reps' }).field, 'name');
+  assert.equal(C.validate({ name: 'a'.repeat(61), muscle: 'chest', trackingType: 'weight_reps' }).field, 'name');
+  assert.equal(C.validate({ name: 'Press', muscle: 'inexistente', trackingType: 'weight_reps' }).field, 'muscle');
+  assert.equal(C.validate({ name: 'Press', muscle: 'chest', trackingType: 'otro' }).field, 'trackingType');
+  assert.equal(C.validate({ name: 'Press', muscle: 'chest', trackingType: 'weight_reps', photo: 'javascript:alert(1)' }).field, 'photo');
+
+  // Elimina el músculo primario si se envía también en secundarios y evita duplicados.
+  const ok = C.validate({
+    name: '  Press en anillas  ',
+    muscle: 'chest',
+    secondaryMuscles: ['chest', 'triceps', 'shoulders', 'triceps', 'invalido'],
+    trackingType: 'weighted_bodyweight',
+    photo: '',
+  });
+  assert.equal(ok.error, undefined);
+  assert.equal(ok.name, 'Press en anillas');
+  assert.deepEqual(ok.secondaryMuscles, ['triceps', 'shoulders']);
+  assert.equal(ok.photo, null);
+});
+
+test('crea ejercicios con foto por defecto o foto personalizada, los indexa en buscador, reparto muscular y persiste en rutinas', () => {
+  cleanCustomCatalog();
+  const storage = createStorage();
+  const store = C.createStore(storage);
+
+  // Sin foto → icono por defecto.
+  const noPhoto = store.save({
+    name: 'Fondos en anillas artesanales',
+    muscle: 'chest',
+    secondaryMuscles: ['triceps', 'shoulders'],
+    trackingType: 'bodyweight_reps',
+    photo: null,
+  });
+  assert.equal(noPhoto.ok, true);
+  const ex1 = noPhoto.exercise;
+  assert.equal(ex1.photo, null);
+  assert.equal(FormaSearch.exerciseThumb(ex1.id).image, C.defaultImage);
+  assert.ok(FormaSearch.find('anillas artesanales').includes(ex1.id));
+  assert.ok(FormaSearch.find('', 'chest').includes(ex1.id));
+  assert.ok(FormaSearch.find('', 'triceps').includes(ex1.id));
+
+  // Con foto personalizada (data URL JPEG).
+  const samplePhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
+  const withPhoto = store.save({
+    name: 'Paseo con saco',
+    muscle: 'full_body',
+    secondaryMuscles: ['forearms', 'glutes'],
+    trackingType: 'weight_distance',
+    photo: samplePhoto,
+  });
+  assert.equal(withPhoto.ok, true);
+  const ex2 = withPhoto.exercise;
+  assert.equal(FormaSearch.exerciseThumb(ex2.id).image, samplePhoto);
+
+  // Reparto muscular usa primario (1) + secundarios (0,5 cada uno).
+  const dist = FormaInsights.distribution([{ items: [{ exercise: ex1.id, sets: [{ reps: 12 }] }] }]);
+  assert.deepEqual(dist, [
+    { key: 'chest', count: 1, percent: 50 },
+    { key: 'triceps', count: 0.5, percent: 25 },
+    { key: 'shoulders', count: 0.5, percent: 25 },
+  ]);
+
+  // Guardar rutina con ejercicios personalizados y recargar desde almacenamiento.
+  const routines = R.createStore(storage, FormaExercises);
+  const savedRoutine = routines.save({
+    name: 'Mixto personalizado',
+    items: [
+      { exercise: ex1.id, sets: 2, kg: 0 },
+      { exercise: ex2.id, sets: 2, kg: 40 },
+    ],
+  });
+  assert.equal(savedRoutine.ok, true);
+
+  // Simula reinicio completo: limpiar catálogo en memoria, recargar ejercicios personalizados y luego rutinas.
+  cleanCustomCatalog();
+  const reloadedCustom = C.createStore(storage);
+  assert.equal(reloadedCustom.list().length, 2);
+  const reloadedRoutines = R.createStore(storage, FormaExercises);
+  const restored = reloadedRoutines.get(savedRoutine.routine.id);
+  assert.equal(restored.items.length, 2);
+  assert.equal(restored.items[0].exercise, ex1.id);
+  assert.equal(restored.items[1].exercise, ex2.id);
+
+  cleanCustomCatalog();
+});
+
+test('registra, valida y guarda los 7 tipos de ejercicio en entrenamientos en vivo e historial', () => {
+  cleanCustomCatalog();
+  const storage = createStorage();
+  const customStore = C.createStore(storage);
+
+  const created = {};
+  for (const type of C.trackingTypes) {
+    const res = customStore.save({
+      name: 'Ej ' + type.id,
+      muscle: 'full_body',
+      secondaryMuscles: ['abdominals'],
+      trackingType: type.id,
+      photo: null,
+    });
+    assert.equal(res.ok, true);
+    created[type.id] = res.exercise;
+  }
+
+  const routines = R.createStore(storage, FormaExercises);
+  const { routine } = routines.save({
+    name: 'Circuito 7 tipos',
+    items: C.trackingTypes.map(type => ({ exercise: created[type.id].id, sets: 1, kg: 10 })),
+  });
+  const session = W.start(routine, routines, 1000);
+  routines.persistSession(session);
+
+  const byType = Object.fromEntries(session.items.map(item => [item.trackingType, item]));
+
+  // 1. Peso y repeticiones
+  Object.assign(byType.weight_reps.rows[0], { kg: '60', reps: '8', rir: '1' });
+  assert.equal(W.toggleSet(session, byType.weight_reps, byType.weight_reps.rows[0], 2000).ok, true);
+
+  // 2. Repeticiones con peso corporal (solo reps + RIR, sin peso)
+  assert.equal(byType.bodyweight_reps.rows[0].kg, undefined);
+  Object.assign(byType.bodyweight_reps.rows[0], { reps: '15', rir: '2' });
+  assert.equal(W.toggleSet(session, byType.bodyweight_reps, byType.bodyweight_reps.rows[0], 3000).ok, true);
+
+  // 3. Peso corporal con peso añadido (peso añadido + reps + RIR)
+  Object.assign(byType.weighted_bodyweight.rows[0], { kg: '15', reps: '10', rir: '0' });
+  assert.equal(W.toggleSet(session, byType.weighted_bodyweight, byType.weighted_bodyweight.rows[0], 4000).ok, true);
+
+  // 4. Duración (solo tiempo, admite mm:ss o segundos)
+  assert.equal(byType.duration.rows[0].kg, undefined);
+  byType.duration.rows[0].seconds = '2:75';
+  assert.ok(W.toggleSet(session, byType.duration, byType.duration.rows[0], 5000).error);
+  byType.duration.rows[0].seconds = '1:30';
+  assert.equal(W.toggleSet(session, byType.duration, byType.duration.rows[0], 5000).ok, true);
+
+  // 5. Duración y peso
+  Object.assign(byType.weight_duration.rows[0], { kg: '25', seconds: '45' });
+  assert.equal(W.toggleSet(session, byType.weight_duration, byType.weight_duration.rows[0], 6000).ok, true);
+
+  // 6. Distancia y duración (kilómetros + tiempo)
+  Object.assign(byType.distance_duration.rows[0], { km: '0', seconds: '25:00' });
+  assert.ok(W.toggleSet(session, byType.distance_duration, byType.distance_duration.rows[0], 7000).error);
+  Object.assign(byType.distance_duration.rows[0], { km: '5,25', seconds: '24:30' });
+  assert.equal(W.toggleSet(session, byType.distance_duration, byType.distance_duration.rows[0], 7000).ok, true);
+
+  // 7. Peso y distancia (peso + kilómetros)
+  Object.assign(byType.weight_distance.rows[0], { kg: '40', km: '0,4' });
+  assert.equal(W.toggleSet(session, byType.weight_distance, byType.weight_distance.rows[0], 8000).ok, true);
+
+  const finished = routines.finishSession(session, 1800000);
+  assert.equal(finished.ok, true);
+  assert.equal(finished.workout.count, 7);
+  // Volumen solo suma ejercicios con peso × repeticiones: (60×8) + (15×10) = 630 kg.
+  assert.equal(finished.workout.volume, 630);
+
+  const [history] = routines.getHistory();
+  assert.equal(history.items.length, 7);
+  const setFor = typeId => history.items.find(i => i.exercise === created[typeId].id).sets[0];
+
+  assert.equal(setFor('weight_reps').kg, 60);
+  assert.equal(setFor('weight_reps').reps, 8);
+  assert.equal(setFor('bodyweight_reps').kg, null);
+  assert.equal(setFor('bodyweight_reps').reps, 15);
+  assert.equal(setFor('bodyweight_reps').rm, null);
+  assert.equal(setFor('weighted_bodyweight').kg, 15);
+  assert.equal(setFor('weighted_bodyweight').reps, 10);
+  assert.equal(setFor('duration').kg, null);
+  assert.equal(setFor('duration').seconds, 90);
+  assert.equal(setFor('weight_duration').kg, 25);
+  assert.equal(setFor('weight_duration').seconds, 45);
+  assert.equal(setFor('distance_duration').km, 5.25);
+  assert.equal(setFor('distance_duration').seconds, 1470);
+  assert.equal(setFor('weight_distance').kg, 40);
+  assert.equal(setFor('weight_distance').km, 0.4);
+
+  // Marcas y recuperación de serie anterior (getPreviousSet).
+  const bests = routines.getBests();
+  assert.equal(bests[created.bodyweight_reps.id].reps, 15);
+  assert.equal(bests[created.duration.id].seconds, 90);
+  assert.equal(bests[created.weight_duration.id].kg, 25);
+  assert.equal(bests[created.weight_duration.id].seconds, 45);
+  assert.equal(bests[created.distance_duration.id].km, 5.25);
+  assert.equal(bests[created.weight_distance.id].km, 0.4);
+
+  assert.deepEqual(
+    routines.getPreviousSet(routine.id, byType.distance_duration.slot, 0),
+    { reps: null, kg: null, rir: '', seconds: 1470, km: 5.25 }
+  );
+
+  cleanCustomCatalog();
+});

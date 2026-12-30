@@ -82,7 +82,7 @@ globalThis.FormaSeries = (() => {
   };
 
   function configure(details) {
-    const [label, hint, help] = loads[details.load ?? 'observe'];
+    const [label, hint, help] = loads[details.load] ?? loads.observe;
     el('weightLabel').textContent = label;
     el('kg').setAttribute('aria-label', label + ' en kilos');
     el('weightHint').textContent = hint;

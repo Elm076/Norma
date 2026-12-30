@@ -8,7 +8,21 @@ globalThis.FormaWorkoutHistory = (() => {
   const dayName = new Intl.DateTimeFormat('es-ES', { weekday: 'short' });
   const stamp = at => new Date(at).toDateString();
   const normalize = text => text.toLowerCase().normalize('NFD').replace(/\p{Mark}/gu, '').trim();
-  const labels = { rm: '1RM', kg: 'Peso máximo', volume: 'Volumen de serie' };
+  const labels = {
+    rm: '1RM',
+    kg: 'Peso máximo',
+    volume: 'Volumen de serie',
+    reps: 'Máx. repeticiones',
+    seconds: 'Mayor duración',
+    km: 'Mayor distancia',
+  };
+
+  function formatMark(key, value) {
+    if (key === 'reps') return value + ' reps';
+    if (key === 'seconds') return FormaWorkout.formatDuration(value);
+    if (key === 'km') return kg(value) + ' km';
+    return kg(value) + ' kg';
+  }
 
   function node(tag, className = '', value = '') {
     const el = document.createElement(tag);
@@ -38,7 +52,7 @@ globalThis.FormaWorkoutHistory = (() => {
 
   function marksText(marks) {
     return Object.entries(labels).filter(([key]) => marks?.[key] > 0)
-      .map(([key, label]) => label + ' ' + kg(marks[key]) + ' kg').join(' · ');
+      .map(([key, label]) => label + ' ' + formatMark(key, marks[key])).join(' · ');
   }
 
   function muscleChart(parts, compact = false) {
@@ -129,7 +143,7 @@ globalThis.FormaWorkoutHistory = (() => {
       content.append(node('h3', 'gold-heading', 'Récord personal'));
       for (const [key, value] of Object.entries(set.records)) {
         const line = node('div', 'mark-detail');
-        line.append(metric('trophy', labels[key]), node('b', '', kg(value) + ' kg'));
+        line.append(metric('trophy', labels[key]), node('b', '', formatMark(key, value)));
         content.append(line);
       }
     }
@@ -203,17 +217,48 @@ globalThis.FormaWorkoutHistory = (() => {
   function setTable(sets, exercise) {
     const table = node('table', 'logged-sets');
     const head = table.createTHead().insertRow();
-    const measure = sets.every(set => set.seconds) ? 'Seg.' : 'Reps';
-    for (const title of ['Serie', 'kg', measure, 'RIR', '1RM (kg)']) head.append(node('th', '', title));
+    const details = FormaExercises[exercise];
+    const tracking = details?.custom
+      ? (details.trackingType || 'weight_reps')
+      : sets.every(set => set.km != null && set.seconds != null) ? 'distance_duration'
+      : sets.every(set => set.km != null) ? 'weight_distance'
+      : sets.every(set => set.seconds != null && set.kg == null) ? 'duration'
+      : sets.every(set => set.reps != null && set.kg == null) ? 'bodyweight_reps'
+      : null;
+
+    let columns;
+    let extract;
+    if (tracking === 'distance_duration') {
+      columns = ['Serie', 'km', 'Duración'];
+      extract = set => [set.number, kg(set.km), FormaWorkout.formatDuration(set.seconds)];
+    } else if (tracking === 'weight_distance') {
+      columns = ['Serie', 'kg', 'km'];
+      extract = set => [set.number, kg(set.kg), kg(set.km)];
+    } else if (tracking === 'duration') {
+      columns = ['Serie', 'Duración'];
+      extract = set => [set.number, FormaWorkout.formatDuration(set.seconds)];
+    } else if (tracking === 'weight_duration') {
+      columns = ['Serie', 'kg', 'Duración'];
+      extract = set => [set.number, kg(set.kg), FormaWorkout.formatDuration(set.seconds)];
+    } else if (tracking === 'bodyweight_reps') {
+      columns = ['Serie', 'Reps', 'RIR'];
+      extract = set => [set.number, set.reps ?? '—', set.rir || '—'];
+    } else {
+      const measure = sets.every(set => set.seconds) ? 'Seg.' : 'Reps';
+      const kgTitle = tracking === 'weighted_bodyweight' ? '+kg' : 'kg';
+      columns = ['Serie', kgTitle, measure, 'RIR', '1RM (kg)'];
+      extract = set => [set.number, kg(set.kg), set.seconds ?? set.reps ?? '—', set.rir || '—', kg(set.rm)];
+    }
+
+    for (const title of columns) head.append(node('th', '', title));
     const body = table.createTBody();
     for (const set of sets) {
       const row = body.insertRow();
-      const values = [set.number, kg(set.kg), set.seconds ?? set.reps ?? '—', set.rir || '—', kg(set.rm)];
-      for (const value of values) row.insertCell().textContent = value;
+      for (const value of extract(set)) row.insertCell().textContent = value;
       if (set.records) row.cells[0].replaceChildren(detailButton(exercise, set, true));
       if (set.analysis) {
         const cell = body.insertRow().insertCell();
-        cell.colSpan = 5;
+        cell.colSpan = columns.length;
         cell.append(detailButton(exercise, set, false));
       }
     }

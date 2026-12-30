@@ -521,10 +521,32 @@
   let routines;
   let cloud;
   let profile;
+  const customExercises = FormaCustomExercises.createStore(globalThis.localStorage);
+  let exerciseCreator;
   const picker = FormaPicker(() => {
     selectExercise();
     routines?.clearActiveItem();
+  }, {
+    onCreateExercise: opts => exerciseCreator?.open(opts),
   });
+  exerciseCreator = FormaCustomExercises.mountCreator({
+    store: customExercises,
+    onSaved() {
+      picker.refresh();
+    },
+  });
+  const newCustomExerciseBtn = byId('newCustomExercise');
+  if (newCustomExerciseBtn) {
+    newCustomExerciseBtn.onclick = () => exerciseCreator.open({
+      onCreated(exercise) {
+        const status = byId('hevyImportStatus');
+        if (status) {
+          status.textContent = 'Ejercicio «' + exercise.name + '» creado y disponible en tu catálogo.';
+          status.hidden = false;
+        }
+      },
+    });
+  }
 
   function applyRoutineItem(item) {
     const details = exercises[item.exercise];
@@ -632,7 +654,8 @@
     home.hidden = true;
     document.body.inert = true;
     try {
-      await FormaRoutines.prepareStorage();
+      const storage = await FormaRoutines.prepareStorage();
+      customExercises.useStorage(storage);
     } catch {
       // Evita crear otro historial vacío si la base de datos no se pudo abrir.
       storageReady = false;
