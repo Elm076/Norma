@@ -254,7 +254,7 @@ test('registra series por ejercicio, guarda entrenos y recupera el entreno anter
   assert.deepEqual(nextSession.getPreviousSet(routine.id, dipSlot, 0), { reps: 12, kg: 10, rir: '6' });
   assert.deepEqual(nextSession.getDraftSet(routine.id, benchSlot, 0), { reps: '', kg: '', rir: '' });
 
-  // Al eliminar la rutina también se limpian sus borradores y registros previos.
+  // La plantilla eliminada deja de ofrecer una referencia de entrenamiento anterior.
   assert.equal(nextSession.remove(routine.id).ok, true);
   assert.equal(nextSession.getLastWorkout(routine.id), null);
 });

@@ -1,10 +1,12 @@
 # Forma
 
-PoC para Android e iOS con una interfaz en español y análisis local de pose. Selecciona el ejercicio y la intención antes de empezar. El modelo estima 33 puntos del cuerpo. Un analizador temporal compara cada repetición con el objetivo elegido. [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker?tab=Web)
+PoC para Android e iOS con registro de entrenamientos, historial local y análisis de técnica. El modelo estima 33 puntos del cuerpo y compara cada repetición con el objetivo elegido. [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker?tab=Web)
 
 ## Probar la app
 
-Abre [www/index.html](www/index.html) y pulsa **Buscar ejercicio**. Puedes escribir el nombre en español o inglés, con o sin tildes, o elegir **Grupo Muscular** y **Material**. Los filtros se combinan con el texto tanto al elegir un ejercicio como al añadirlo a una rutina. La tecla Intro elige el primer resultado. Cerrar el buscador conserva el ejercicio, el objetivo y el peso.
+Abre [www/index.html](www/index.html). En **Inicio** encontrarás tu actividad de los últimos siete días y el historial de entrenamientos. Para registrar una sesión, ve a **Rutinas** y elige **Comenzar entrenamiento**.
+
+Para analizar una serie con la cámara, pulsa **Analizar técnica** en Inicio y toca el nombre del ejercicio. Puedes buscar por nombre en español o inglés, con o sin tildes, y combinar los filtros **Grupo Muscular** y **Material**. Los filtros también están disponibles al añadir ejercicios a una rutina. La tecla Intro elige el primer resultado. Cerrar el buscador conserva el ejercicio, el objetivo y el peso.
 
 El selector muestra las 431 fichas al abrirse. Cada ficha aparece con todos los materiales de sus variantes en Hevy. Por ejemplo, encontrarás el press de banca tanto al seleccionar **Barra** como **Mancuerna**. Para quitar un filtro, elige **Todos** o **Todos los materiales** en su desplegable.
 
@@ -59,11 +61,30 @@ En **Mis rutinas**, toca una tarjeta para mostrar **Comenzar entrenamiento** y *
 
 Para importar tus rutinas, pulsa **Importar Hevy** y selecciona un archivo JSON. El archivo puede contener una lista de rutinas o un objeto con una propiedad `routines`. Forma identifica los ejercicios por su plantilla o por un nombre exacto del catálogo. Al volver a importar el mismo archivo, conserva las rutinas y notas que ya guardaste.
 
-Abre el editor de una rutina para añadir o cambiar las **Notas del ejercicio**. Al seleccionar un ejercicio en la rutina activa, puedes leer sus notas y consultar las series originales de Hevy. **Peso inicial** es el valor que se carga para preparar el análisis de la serie.
+Abre el editor de una rutina para cambiar las **Notas del ejercicio**, el **Peso inicial** o el **Descanso (s)** de cada ejercicio. Se aprovechan los descansos que vienen en el plan de Hevy. Deja el campo en blanco o escribe cero para desactivar el descanso.
 
 Guarda el archivo como `rutinas-hevy.local.json` en la raíz de la app, junto a `package.json`, para incluirlo al ejecutar `npm run android` o `npm run ios`. Git ignora ese archivo. Forma importa las rutinas una vez por instalación, conservando las que ya estén guardadas.
 
 Para usar otro archivo, indica su ruta en `FORMA_HEVY_ROUTINES_FILE`. Para preparar una compilación destinada a otras personas, ejecuta `FORMA_HEVY_ROUTINES_FILE= npm run android` o su equivalente en iOS. Así el paquete se genera sin datos personales.
+
+## Entrenamiento en directo
+
+El cronómetro empieza al pulsar **Comenzar entrenamiento**. La franja superior muestra el tiempo y el número de series completadas. La tarjeta inicial incluye el volumen, los récords y un botón para pausar y reanudar ambos relojes. Puedes volver a la lista, consultar otra rutina o pasar al análisis con la cámara. **Continuar** recupera la sesión activa, incluso tras volver a abrir la app.
+
+- Ajusta los kilos, repeticiones y RIR de una serie y toca su marca de la derecha. Vuelve a tocarla para corregir datos. Las series de Hevy programadas exclusivamente por tiempo admiten segundos.
+- Desliza una serie a la izquierda o toca su número para eliminarla. Puedes deshacer la eliminación. Añadir o quitar series y ejercicios durante el entrenamiento conserva la plantilla original. Los comentarios de la sesión quedan en el historial.
+- Ajusta el próximo descanso del ejercicio en pasos de 15 segundos. Si ya hay un descanso en marcha, los botones de la barra inferior cambian solo la cuenta actual. Al llegar a cero se reproduce un aviso mediante Web Audio. Si el sistema suspende la app o silencia el dispositivo, el sonido puede no oírse. Un ejercicio sin descanso no programa aviso.
+- **Finalizar entrenamiento** guarda las series marcadas. Si hay series pendientes se pide confirmación. **Descartar entrenamiento** elimina la sesión en curso tras confirmar y conserva los entrenamientos anteriores.
+
+### Historial y marcas personales
+
+En **Inicio**, usa la lupa para filtrar por rutina o ejercicio. Pulsa un entrenamiento para consultar sus series. Al tocar un ejercicio puedes comparar sus marcas y revisar todas las fechas en que lo registraste. Durante una sesión, el campo **1RM** abre la misma consulta y muestra el máximo histórico estimado de ese ejercicio. Si todavía no hay una estimación, muestra un guion.
+
+El volumen suma los kilos registrados multiplicados por las repeticiones. Forma calcula tres marcas por ejercicio del catálogo, compartidas entre rutinas. Son el mayor peso por repetición, el mayor volumen de una serie y el mayor 1RM estimado. La primera marca positiva sirve como referencia y los empates la conservan. Se aplica la fórmula de Epley de esta app con RIR cero si queda vacío. Las series por tiempo cuentan como completadas sin convertir segundos en repeticiones.
+
+Los datos se guardan solo en el dispositivo. En Android e iOS, Forma copia las rutinas, borradores e historial anteriores de `localStorage` a IndexedDB al abrir la nueva versión por primera vez. Al finalizar, guarda el historial y cierra la sesión activa en una sola transacción. Si falla la escritura, puedes reintentarlo. La versión web sigue utilizando `localStorage`.
+
+Cada entrenamiento conserva su nombre y sus datos al cambiar o borrar la rutina. Los entrenamientos antiguos sin cronómetro se muestran sin duración. Borrar los datos de la app o del sitio elimina los registros. Las series guardadas desde la cámara mantienen su historial propio de métricas.
 
 ## Prueba con cámara
 

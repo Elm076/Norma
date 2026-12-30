@@ -1,6 +1,7 @@
-const cacheName = 'forma-v22';
+const cacheName = 'forma-v23';
 const shell = [
-  './index.html', './style.css', './app.js', './capture.js', './hevy.js', './exercises.js', './motion.js',
+  './index.html', './style.css', './workout.css', './workout.js', './workout-storage.js', './workout-history.js', './workout-view.js',
+  './app.js', './capture.js', './hevy.js', './exercises.js', './motion.js',
   './picker.js', './search.js', './performance.js', './series.js', './routines.js', './hevy-routines.js', './video.js', './replay.js',
   './poses.js', './demo.js', './overlay.js', './app.webmanifest', './assets/ejercicios.png',
   './assets/muscles-x.png', './assets/exercises-x.png', './assets/icon-192.png', './assets/icon-512.png',

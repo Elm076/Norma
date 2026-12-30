@@ -5,12 +5,12 @@ globalThis.FormaRoutines = (() => {
   const initialImportKey = 'forma.routines.hevy-initial.v1';
   const logsKey = 'forma.routines.logs.v1';
   const draftsKey = 'forma.routines.drafts.v1';
+  const sessionKey = 'forma.workout.session.v1';
   const maxNameLength = 60;
   const maxSets = 20;
   const maxKg = 999;
   const maxReps = 999;
   const maxNotesLength = 4000;
-  const maxLogsPerRoutine = 50;
   const rirOptions = [
     { value: '0', label: 'Fallo' },
     { value: '1', label: '1' },
@@ -61,8 +61,11 @@ globalThis.FormaRoutines = (() => {
 
   function itemDetails(raw) {
     const plan = FormaHevyRoutines.normalizePlan(raw.plan);
+    // Un cero explícito permite desactivar el descanso de un plan de Hevy.
+    const rest = Number(raw.restSeconds ?? plan?.restSeconds ?? 0);
     return {
       notes: notesText(raw.notes).slice(0, maxNotesLength),
+      restSeconds: Number.isSafeInteger(rest) && rest > 0 && rest <= 86400 ? rest : 0,
       ...(plan && { plan }),
     };
   }
@@ -141,6 +144,10 @@ globalThis.FormaRoutines = (() => {
       if (!Number.isInteger(sets) || sets < 1 || sets > maxSets) {
         return { error: 'Revisa las series de ' + details.name + ' (entre 1 y ' + maxSets + ').' };
       }
+      const rest = Number(raw.restSeconds ?? 0);
+      if (!Number.isInteger(rest) || rest < 0 || rest > 86400) {
+        return { error: 'Revisa el descanso de ' + details.name + '. Usa segundos enteros o deja el campo vacío.' };
+      }
       const kg = parseDecimal(raw.kg, 0);
       if (!Number.isFinite(kg) || kg < 0 || kg > maxKg) {
         return { error: 'Revisa el peso de ' + details.name + ' (entre 0 y ' + maxKg + ' kg).' };
@@ -163,11 +170,17 @@ globalThis.FormaRoutines = (() => {
     return { name, items };
   }
 
-  function createStore(storage = globalThis.localStorage, exercises = globalThis.FormaExercises) {
+  let deviceStorage;
+  async function prepareStorage() {
+    deviceStorage = await FormaWorkoutStorage.open([storageKey, initialImportKey, logsKey, draftsKey, sessionKey, activeKey]);
+  }
+
+  function createStore(storage = deviceStorage ?? globalThis.localStorage, exercises = globalThis.FormaExercises) {
     let routines = [];
     let activeId = null;
     let drafts = {};
     let logs = {};
+    let bests = null;
 
     function readRaw(key) {
       try { return storage?.getItem(key) ?? null; } catch { return null; }
@@ -195,6 +208,13 @@ globalThis.FormaRoutines = (() => {
       }
     }
 
+    // En móvil no se anuncia el guardado hasta que la transacción se haya confirmado en disco.
+    async function commit(result) {
+      if (!result?.ok || !storage?.flush || await storage.flush()) return result;
+      load();
+      return { ok: false, error: 'No se pudieron guardar los cambios. Comprueba el espacio disponible y vuelve a intentarlo.' };
+    }
+
     function load() {
       const raw = readRaw(storageKey);
       let parsed = [];
@@ -218,6 +238,22 @@ globalThis.FormaRoutines = (() => {
       activeId = routines.some(r => r.id === savedActive) ? savedActive : null;
       drafts = readJsonObject(draftsKey);
       logs = readJsonObject(logsKey);
+      // Fija el nombre de los entrenos antiguos antes de poder renombrar o eliminar su plantilla.
+      let renamed = false;
+      for (const routine of routines) {
+        const history = logs[routine.id];
+        if (!Array.isArray(history)) continue;
+        for (const workout of history) {
+          if (workout?.setsBySlot && !workout.name) {
+            workout.name = routine.name;
+            renamed = true;
+          }
+        }
+      }
+      if (renamed) writeRaw(logsKey, JSON.stringify(logs));
+      bests = null;
+      const session = getSession();
+      if (session) activeId = session.routineId;
       return list();
     }
 
@@ -265,6 +301,9 @@ globalThis.FormaRoutines = (() => {
     }
 
     function remove(id) {
+      if (getSession()?.routineId === id) {
+        return { ok: false, error: 'Finaliza o descarta el entrenamiento en curso antes de eliminar esta rutina.' };
+      }
       const next = routines.filter(r => r.id !== id);
       if (next.length === routines.length) return { ok: false, error: 'Rutina no encontrada.' };
       if (!writeRaw(storageKey, JSON.stringify(next))) {
@@ -275,10 +314,6 @@ globalThis.FormaRoutines = (() => {
       if (Object.hasOwn(drafts, id)) {
         delete drafts[id];
         writeRaw(draftsKey, JSON.stringify(drafts));
-      }
-      if (Object.hasOwn(logs, id)) {
-        delete logs[id];
-        writeRaw(logsKey, JSON.stringify(logs));
       }
       return { ok: true };
     }
@@ -330,6 +365,7 @@ globalThis.FormaRoutines = (() => {
     }
 
     function getLastWorkout(routineId) {
+      if (!routines.some(routine => routine.id === routineId)) return null;
       const listForRoutine = logs?.[routineId];
       if (!Array.isArray(listForRoutine) || !listForRoutine.length) return null;
       return clone(listForRoutine[0]);
@@ -337,12 +373,15 @@ globalThis.FormaRoutines = (() => {
 
     function getPreviousSet(routineId, slotKey, setIndex) {
       const last = logs?.[routineId]?.[0];
-      const entry = last?.setsBySlot?.[slotKey]?.[setIndex];
+      const entries = last?.setsBySlot?.[slotKey];
+      if (!Array.isArray(entries)) return null;
+      const entry = entries[0]?.number != null ? entries.find(row => row?.number === setIndex + 1) : entries[setIndex];
       if (!entry || typeof entry !== 'object') return null;
       return {
         reps: typeof entry.reps === 'number' && Number.isFinite(entry.reps) ? entry.reps : null,
         kg: typeof entry.kg === 'number' && Number.isFinite(entry.kg) ? entry.kg : null,
         rir: sanitizeRir(entry.rir),
+        ...(entry.seconds > 0 && { seconds: entry.seconds }),
       };
     }
 
@@ -378,11 +417,16 @@ globalThis.FormaRoutines = (() => {
         return { ok: false, error: 'Introduce al menos una serie (repeticiones o peso) antes de guardar el entreno.' };
       }
 
-      const workout = { id: makeId(), routineId, savedAt: Date.now(), setsBySlot };
+      const workout = { id: makeId(), routineId, name: routine.name, savedAt: Date.now(), setsBySlot };
+      return appendWorkout(workout, recordedCount);
+    }
+
+    function appendWorkout(workout, recordedCount) {
+      const { routineId } = workout;
       const existingLogs = Array.isArray(logs[routineId]) ? logs[routineId] : [];
       const nextLogs = {
         ...logs,
-        [routineId]: [workout, ...existingLogs].slice(0, maxLogsPerRoutine),
+        [routineId]: [workout, ...existingLogs],
       };
       const nextDrafts = clone(drafts);
       delete nextDrafts[routineId];
@@ -392,8 +436,61 @@ globalThis.FormaRoutines = (() => {
       }
       writeRaw(draftsKey, JSON.stringify(nextDrafts));
       logs = nextLogs;
+      bests = null;
       drafts = nextDrafts;
       return { ok: true, workout: clone(workout), recordedSets: recordedCount };
+    }
+
+    function getBests() {
+      bests ??= FormaWorkout.history(logs);
+      return clone(bests);
+    }
+
+    function getHistory() {
+      return FormaWorkout.timeline(logs, routines);
+    }
+
+    function getSession() {
+      const raw = readJsonObject(sessionKey);
+      if (!raw.id || logs[raw.routineId]?.[0]?.id === raw.id || !routines.some(r => r.id === raw.routineId)) return null;
+      return FormaWorkout.readSession(raw, exercises);
+    }
+
+    function persistSession(session, onFailure) {
+      if (!writeRaw(sessionKey, JSON.stringify(session))) return false;
+      if (activeId !== session.routineId) setActiveId(session.routineId);
+      if (onFailure && storage?.flush) storage.flush().then(ok => { if (!ok) onFailure(); });
+      return true;
+    }
+
+    function finishSession(session, now = Date.now()) {
+      if (!session || getSession()?.id !== session.id) {
+        return { ok: false, error: 'Esta sesión ya no está activa.' };
+      }
+      const previous = getBests();
+      const stats = FormaWorkout.summarize(session, previous);
+      if (!stats.count) return { ok: false, error: 'Marca al menos una serie como realizada antes de finalizar.' };
+      const notes = Object.fromEntries(session.items.filter(item => item.notes && stats.setsBySlot[item.slot])
+        .map(item => [item.slot, item.notes]));
+      const result = appendWorkout({
+        id: session.id, routineId: session.routineId, name: session.name, notes, startedAt: session.startedAt, savedAt: now,
+        durationMs: FormaWorkout.elapsed(session, now), ...stats,
+      }, stats.count);
+      if (!result.ok) return result;
+      writeRaw(sessionKey, null);
+      setActiveId(null);
+      return result;
+    }
+
+    function discardSession(session) {
+      if (!session || getSession()?.id !== session.id) {
+        return { ok: false, error: 'Esta sesión ya no está activa.' };
+      }
+      if (!writeRaw(sessionKey, null)) return { ok: false, error: 'No se pudo descartar el entrenamiento.' };
+      delete drafts[session.routineId];
+      writeRaw(draftsKey, JSON.stringify(drafts));
+      setActiveId(null);
+      return { ok: true };
     }
 
     function importHevy(data) {
@@ -431,8 +528,9 @@ globalThis.FormaRoutines = (() => {
 
     load();
     return {
-      load, list, get, save, remove, importHevy, importInitialHevy, getActiveId, setActiveId,
+      load, list, get, save, remove, commit, importHevy, importInitialHevy, getActiveId, setActiveId,
       updateItemNotes, getDraftSet, updateDraftSet, getLastWorkout, getPreviousSet, saveWorkout,
+      getBests, getHistory, getSession, persistSession, finishSession, discardSession,
     };
   }
 
@@ -443,6 +541,7 @@ globalThis.FormaRoutines = (() => {
     if (details?.load === 'system' && item.bodyKg > 0) parts.push(formatNum(item.bodyKg) + ' kg corp.');
     if (details?.load === 'pulley' && item.ratio) parts.push(item.ratio === 1 ? '1:1' : '2:1');
     if (details?.goals?.[item.goal]) parts.push(details.goals[item.goal]);
+    if (item.restSeconds) parts.push(item.restSeconds + ' s de descanso');
     return parts.join(' · ');
   }
 
@@ -459,25 +558,26 @@ globalThis.FormaRoutines = (() => {
     return values.join(' · ') || 'Sin objetivo registrado';
   }
 
-  function mount({ picker, onApply, onAnalyze, onChange, exercises = globalThis.FormaExercises }) {
+  function mount({ picker, onApply, onAnalyze, onChange, onFinished, exercises = globalThis.FormaExercises }) {
     const byId = id => document.getElementById(id);
-    const store = createStore(globalThis.localStorage, exercises);
+    const store = createStore(undefined, exercises);
     const listEl = byId('routineList');
     const emptyEl = byId('routinesEmpty');
     const countEl = byId('routineCount');
     const activePanel = byId('activeRoutine');
     const activeName = byId('activeRoutineName');
     const activeSteps = byId('activeRoutineSteps');
-    const saveWorkoutBtn = byId('saveWorkout');
-    const workoutSaveStatus = byId('workoutSaveStatus');
+    const workoutPanel = byId('workoutView');
     const importButton = byId('importHevy');
     const hevyFile = byId('hevyFile');
     const importStatus = byId('hevyImportStatus');
     const initialImport = store.importInitialHevy(globalThis.FormaInitialHevyRoutines);
-    if (initialImport && !initialImport.ok) {
+    if (initialImport) store.commit(initialImport).then(result => {
+      if (result.ok) return;
       importStatus.hidden = false;
-      importStatus.textContent = initialImport.error;
-    }
+      importStatus.textContent = result.error;
+      render();
+    });
     const dialog = byId('routineEditor');
     const nameInput = byId('routineName');
     const draftList = byId('routineDraftList');
@@ -487,42 +587,12 @@ globalThis.FormaRoutines = (() => {
     const editorTitle = byId('routineEditorTitle');
 
     let activeItemIndex = -1;
-    let expandedItemIndex = -1;
     let draft = null;
     let confirmDelete = false;
 
     function showError(message = '') {
       errorEl.hidden = !message;
       errorEl.textContent = message;
-    }
-
-    function setWorkoutStatus(message = '', warn = false) {
-      workoutSaveStatus.hidden = !message;
-      workoutSaveStatus.textContent = message;
-      workoutSaveStatus.classList.toggle('warn', warn);
-    }
-
-    function itemForAnalysis(routine, index) {
-      const item = routine?.items?.[index];
-      if (!item) return null;
-      const slotKey = exerciseSlotKey(routine.items, index);
-      let latestKg = null;
-      for (let s = 0; s < item.sets; s++) {
-        const parsed = parseLoggedKg(store.getDraftSet(routine.id, slotKey, s).kg);
-        if (parsed !== null && !Number.isNaN(parsed)) latestKg = parsed;
-      }
-      return latestKg !== null ? { ...item, kg: latestKg } : item;
-    }
-
-    function applyItem(routine, index, openAnalysis = false) {
-      const item = routine?.items?.[index];
-      if (!item) return;
-      store.setActiveId(routine.id);
-      activeItemIndex = index;
-      const payload = openAnalysis ? itemForAnalysis(routine, index) : item;
-      if (openAnalysis && onAnalyze) onAnalyze(payload);
-      else onApply(payload);
-      render();
     }
 
     function makeStepVisual(exerciseId, index, thumbClass) {
@@ -581,136 +651,27 @@ globalThis.FormaRoutines = (() => {
       return panel;
     }
 
-    function buildExercisePanel(active, item, index, details) {
-      const slotKey = exerciseSlotKey(active.items, index);
-      const panel = document.createElement('div');
-      panel.className = 'routine-step-panel';
-
-      // 1. Comentario del usuario del ejercicio
-      const commentBox = document.createElement('label');
-      commentBox.className = 'step-comment-box';
-      const commentLabel = document.createElement('span');
-      commentLabel.className = 'step-comment-label';
-      commentLabel.textContent = 'Comentario del ejercicio';
-      const commentInput = document.createElement('textarea');
-      commentInput.className = 'step-comment-input';
-      commentInput.maxLength = maxNotesLength;
-      commentInput.placeholder = 'Sin comentarios. Toca para añadir notas de agarre, postura o sensaciones…';
-      commentInput.setAttribute('aria-label', 'Comentario de ' + details.name);
-      commentInput.value = item.notes ?? '';
-      commentInput.oninput = () => {
-        item.notes = commentInput.value;
-        store.updateItemNotes(active.id, index, commentInput.value);
-      };
-      commentBox.append(commentLabel, commentInput);
-      fitNote(commentBox, commentInput);
-      panel.append(commentBox);
-
-      // 2. Franjas horizontales para cada serie del ejercicio
-      const setsTable = document.createElement('div');
-      setsTable.className = 'sets-table';
-      setsTable.setAttribute('role', 'group');
-      setsTable.setAttribute('aria-label', 'Series de ' + details.name);
-
-      const header = document.createElement('div');
-      header.className = 'set-row set-row-head';
-      header.setAttribute('aria-hidden', 'true');
-      const cols = [
-        ['Serie', 'Número de serie del ejercicio'],
-        ['Rep. ant.', 'Repeticiones en el entreno anterior'],
-        ['Kg ant.', 'Peso en el entreno anterior'],
-        ['Reps', 'Repeticiones realizadas'],
-        ['Peso', 'Peso en kilogramos'],
-        ['RIR', 'Repeticiones en recámara'],
-      ];
-      for (const [text, tip] of cols) {
-        const span = document.createElement('span');
-        span.textContent = text;
-        span.title = tip;
-        header.append(span);
-      }
-      setsTable.append(header);
-
-      for (let s = 0; s < item.sets; s++) {
-        const setNum = s + 1;
-        const prev = store.getPreviousSet(active.id, slotKey, s);
-        const current = store.getDraftSet(active.id, slotKey, s);
-
-        const strip = document.createElement('div');
-        strip.className = 'set-row';
-
-        // Número de serie (relativo al ejercicio)
-        const numCell = document.createElement('span');
-        numCell.className = 'set-index';
-        numCell.textContent = String(setNum);
-        numCell.setAttribute('aria-label', 'Serie ' + setNum);
-
-        // Repeticiones del entreno anterior ('-' si no hay registro previo)
-        const prevReps = document.createElement('span');
-        prevReps.className = 'set-prev';
-        prevReps.dataset.field = 'prev-reps';
-        prevReps.textContent = prev?.reps != null ? String(prev.reps) : '-';
-        prevReps.setAttribute('aria-label', 'Repeticiones anteriores serie ' + setNum);
-
-        // Peso del entreno anterior ('-' si no hay registro previo)
-        const prevKg = document.createElement('span');
-        prevKg.className = 'set-prev';
-        prevKg.dataset.field = 'prev-kg';
-        prevKg.textContent = prev?.kg != null ? formatNum(prev.kg) : '-';
-        prevKg.setAttribute('aria-label', 'Peso anterior serie ' + setNum);
-
-        // Número de repeticiones (manual por teclado)
-        const repsInput = document.createElement('input');
-        repsInput.type = 'text';
-        repsInput.inputMode = 'numeric';
-        repsInput.maxLength = 3;
-        repsInput.autocomplete = 'off';
-        repsInput.className = 'set-input';
-        repsInput.placeholder = '0';
-        repsInput.value = current.reps;
-        repsInput.setAttribute('aria-label', 'Repeticiones serie ' + setNum + ' de ' + details.name);
-        repsInput.oninput = () => {
-          store.updateDraftSet(active.id, slotKey, s, { reps: repsInput.value });
-          if (!workoutSaveStatus.hidden) setWorkoutStatus('');
-        };
-
-        // Peso (manual por teclado)
-        const kgInput = document.createElement('input');
-        kgInput.type = 'text';
-        kgInput.inputMode = 'decimal';
-        kgInput.maxLength = 6;
-        kgInput.autocomplete = 'off';
-        kgInput.className = 'set-input';
-        kgInput.placeholder = item.kg > 0 ? formatNum(item.kg) : '0';
-        kgInput.value = current.kg;
-        kgInput.setAttribute('aria-label', 'Peso en kg serie ' + setNum + ' de ' + details.name);
-        kgInput.oninput = () => {
-          store.updateDraftSet(active.id, slotKey, s, { kg: kgInput.value });
-          if (!workoutSaveStatus.hidden) setWorkoutStatus('');
-        };
-
-        // RIR (desplegable desde "Fallo" hasta "6")
-        const rirSelect = document.createElement('select');
-        rirSelect.className = 'set-select';
-        rirSelect.setAttribute('aria-label', 'RIR serie ' + setNum + ' de ' + details.name);
-        rirSelect.add(new Option('—', ''));
-        for (const opt of rirOptions) {
-          rirSelect.add(new Option(opt.label, opt.value));
+    const journal = FormaWorkoutHistory.mount({ store, exercises, makeStepVisual, buildHevyPlan });
+    const training = FormaWorkoutView.mount({
+      store, exercises, picker, makeStepVisual, fitNote, journal,
+      onAnalyze(item, index) {
+        activeItemIndex = index;
+        onAnalyze(item);
+        updateChrome();
+      },
+      onResume(id) { openDetail(id, false); },
+      onEnd(saved) {
+        activeItemIndex = -1;
+        if (saved) {
+          journal.refresh();
+          const result = byId('workoutResult');
+          result.textContent = 'Entrenamiento guardado · ' + FormaWorkoutHistory.series(saved.count);
+          result.hidden = false;
         }
-        rirSelect.value = current.rir;
-        rirSelect.onchange = () => {
-          store.updateDraftSet(active.id, slotKey, s, { rir: rirSelect.value });
-          if (!workoutSaveStatus.hidden) setWorkoutStatus('');
-        };
-
-        strip.append(numCell, prevReps, prevKg, repsInput, kgInput, rirSelect);
-        setsTable.append(strip);
-      }
-      panel.append(setsTable);
-
-      if (item.plan) panel.append(buildHevyPlan(item.plan));
-      return panel;
-    }
+        back();
+        if (saved) onFinished();
+      },
+    });
 
     // Seleccionar una tarjeta y consultar su detalle son acciones independientes del entreno activo.
     const backButton = byId('backToRoutines');
@@ -721,17 +682,26 @@ globalThis.FormaRoutines = (() => {
 
     function openDetail(id, preview, card) {
       if (!id || (detail?.id === id && detail.preview === preview)) return;
+      if (!preview) {
+        const routine = store.get(id);
+        if (!routine || !training.begin(routine)) return;
+        if (activeItemIndex < 0 && routine.items.length) {
+          activeItemIndex = 0;
+          onApply(routine.items[0]);
+        }
+      }
       if (!detail) listScroll = window.scrollY;
       const from = card?.getBoundingClientRect();
       detail = { id, preview };
       if (web) {
+        history.scrollRestoration = 'manual';
         if (history.state?.routineDetail) history.replaceState({ routineDetail: detail }, '');
         else history.pushState({ routineDetail: detail }, '');
       }
       render();
       window.scrollTo(0, 0);
-      backButton.focus({ preventScroll: true });
-      if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      (preview ? backButton : byId('workoutBack')).focus({ preventScroll: true });
+      if (preview && from && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const panel = activePanel.querySelector('.active-routine');
         const to = panel.getBoundingClientRect();
         panel.animate([
@@ -746,7 +716,10 @@ globalThis.FormaRoutines = (() => {
       const previous = detail?.id;
       detail = null;
       render();
-      if (byId('routinesView').hidden) return;
+      if (byId('routinesView').hidden) {
+        if (!byId('homeView').hidden) window.scrollTo(0, 0);
+        return;
+      }
       const button = [...listEl.querySelectorAll('.routine-card-main')].find(el => el.value === previous);
       (button || byId('newRoutine')).focus({ preventScroll: true });
       window.scrollTo(0, listScroll);
@@ -756,7 +729,7 @@ globalThis.FormaRoutines = (() => {
       if (web && history.state?.routineDetail) history.back();
       else showList();
     }
-    backButton.onclick = back;
+    backButton.onclick = byId('workoutBack').onclick = back;
     if (web) window.addEventListener('popstate', event => {
       if (event.state?.routineDetail) {
         detail = event.state.routineDetail;
@@ -770,21 +743,16 @@ globalThis.FormaRoutines = (() => {
         ' · ' + sets + (sets === 1 ? ' serie' : ' series');
     }
 
-    function renderDetail(routine, preview) {
+    function renderPreview(routine) {
       activeName.textContent = routine.name;
-      byId('activeRoutineStats').textContent = (preview ? 'Vista previa · ' : '') + statsFor(routine);
-      activePanel.querySelector('.active-routine-tools').hidden = preview;
-      byId('activeRoutineFooter').hidden = preview;
+      byId('activeRoutineStats').textContent = 'Vista previa · ' + statsFor(routine);
       activeSteps.dataset.routine = routine.id;
       activeSteps.replaceChildren();
       routine.items.forEach((item, index) => {
         const details = exercises[item.exercise];
         if (!details) return;
-        const isExpanded = !preview && index === expandedItemIndex;
-        const isCurrent = !preview && index === activeItemIndex;
         const card = document.createElement('div');
-        card.className = 'routine-step-card' + (isExpanded ? ' expanded' : '');
-        card.setAttribute('aria-current', isCurrent ? 'true' : 'false');
+        card.className = 'routine-step-card';
 
         const row = document.createElement('div');
         row.className = 'routine-step-row';
@@ -792,8 +760,7 @@ globalThis.FormaRoutines = (() => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'routine-step';
-        btn.setAttribute('aria-current', isCurrent ? 'true' : 'false');
-        btn.setAttribute('aria-expanded', String(isExpanded));
+        btn.setAttribute('aria-expanded', 'false');
         const visual = makeStepVisual(item.exercise, index, 'routine-step-thumb');
         const body = document.createElement('span');
         body.className = 'step-body';
@@ -813,62 +780,16 @@ globalThis.FormaRoutines = (() => {
         card.append(row);
         activeSteps.append(card);
 
-        if (preview) {
-          const panel = buildPreviewPanel(item);
-          panel.hidden = true;
-          card.append(panel);
-          btn.onclick = () => {
-            panel.hidden = !panel.hidden;
-            btn.setAttribute('aria-expanded', String(!panel.hidden));
-            card.classList.toggle('expanded', !panel.hidden);
-          };
-          return;
-        }
-
+        const panel = buildPreviewPanel(item);
+        panel.hidden = true;
+        card.append(panel);
         btn.onclick = () => {
-          if (expandedItemIndex === index) {
-            expandedItemIndex = -1;
-            render();
-          } else {
-            expandedItemIndex = index;
-            applyItem(routine, index, false);
-          }
+          panel.hidden = !panel.hidden;
+          btn.setAttribute('aria-expanded', String(!panel.hidden));
+          card.classList.toggle('expanded', !panel.hidden);
         };
-
-        const analyzeBtn = document.createElement('button');
-        analyzeBtn.type = 'button';
-        analyzeBtn.className = 'routine-step-go';
-        analyzeBtn.setAttribute('aria-label', 'Analizar ' + details.name);
-        analyzeBtn.innerHTML = '<svg aria-hidden="true"><use href="#camera"/></svg><span>Analizar</span>';
-        analyzeBtn.onclick = () => {
-          expandedItemIndex = index;
-          applyItem(routine, index, true);
-        };
-        row.append(analyzeBtn);
-        if (isExpanded) {
-          card.append(buildExercisePanel(routine, item, index, details));
-        }
       });
     }
-
-    saveWorkoutBtn.onclick = () => {
-      if (!detail || detail.preview) return;
-      const result = store.saveWorkout(detail.id);
-      if (!result.ok) return setWorkoutStatus(result.error, true);
-      setWorkoutStatus('Entreno guardado · Ya aparece como referencia en el entreno anterior.');
-      render();
-    };
-    byId('editActiveRoutine').onclick = () => {
-      if (detail && !detail.preview) openEditor(store.get(detail.id));
-    };
-    byId('closeActiveRoutine').onclick = () => {
-      if (!detail || detail.preview) return;
-      store.setActiveId(null);
-      activeItemIndex = -1;
-      expandedItemIndex = -1;
-      setWorkoutStatus('');
-      back();
-    };
 
     function setCardSelected(card, selected) {
       card.classList.toggle('selected', selected);
@@ -927,32 +848,32 @@ globalThis.FormaRoutines = (() => {
         selectCard(card, event, preview);
       };
       card.querySelector('.routine-edit').onclick = () => openEditor(routine);
-      card.querySelector('.routine-start').onclick = () => {
-        if (store.getActiveId() !== routine.id || activeItemIndex < 0) {
-          setWorkoutStatus('');
-          expandedItemIndex = -1;
-          store.setActiveId(routine.id);
-          activeItemIndex = 0;
-          onApply(routine.items[0]);
-        }
-        openDetail(routine.id, false, card);
-      };
+      const start = card.querySelector('.routine-start');
+      if (isActive) start.textContent = 'Continuar entrenamiento';
+      start.onclick = () => openDetail(routine.id, false, card);
       return card;
+    }
+
+    function updateChrome(routines = store.list()) {
+      const active = store.getSession() || routines.find(r => r.id === store.getActiveId()) || null;
+      onChange?.({ active, activeIndex: activeItemIndex, count: routines.length });
     }
 
     function render() {
       const routines = store.list();
       const activeId = store.getActiveId();
-      const active = routines.find(r => r.id === activeId) || null;
-      if (!active || expandedItemIndex >= active.items.length) expandedItemIndex = -1;
       if (!routines.some(r => r.id === selectedId)) selectedId = null;
       const viewed = detail && routines.find(r => r.id === detail.id);
       if (!viewed || (!detail.preview && detail.id !== activeId)) detail = null;
-      activePanel.hidden = !detail;
+      activePanel.hidden = !detail?.preview;
+      workoutPanel.hidden = !detail || detail.preview;
       byId('routinesSection').hidden = !!detail;
-      byId('routinesView').setAttribute('aria-labelledby', detail ? 'activeRoutineName' : 'routinesTitle');
-      if (detail) {
-        renderDetail(viewed, detail.preview);
+      const title = !detail ? 'routinesTitle' : detail.preview ? 'activeRoutineName' : 'workoutTitle';
+      byId('routinesView').setAttribute('aria-labelledby', title);
+      if (detail?.preview) {
+        renderPreview(viewed);
+      } else if (detail) {
+        training.render();
       } else {
         countEl.textContent = String(routines.length);
         countEl.hidden = !routines.length;
@@ -961,7 +882,7 @@ globalThis.FormaRoutines = (() => {
         listEl.replaceChildren(...routines.map((routine, index) =>
           buildRoutineCard(routine, index, routine.id === activeId)));
       }
-      onChange?.({ active, activeIndex: activeItemIndex, count: routines.length });
+      updateChrome(routines);
     }
 
     function renderDraft() {
@@ -1072,7 +993,21 @@ globalThis.FormaRoutines = (() => {
         kgInput.oninput = () => { item.kg = kgInput.value; };
         kgLabel.append(kgSpan, kgInput);
 
-        fields.append(goalLabel, setsLabel, kgLabel);
+        const restLabel = document.createElement('label');
+        restLabel.className = 'draft-field draft-rest';
+        const restSpan = document.createElement('span');
+        restSpan.textContent = 'Descanso (s)';
+        const restInput = document.createElement('input');
+        restInput.type = 'number';
+        restInput.inputMode = 'numeric';
+        restInput.min = '0';
+        restInput.max = String(FormaWorkout.maxRestSeconds);
+        restInput.placeholder = 'Sin descanso';
+        restInput.value = item.restSeconds || '';
+        restInput.oninput = () => { item.restSeconds = restInput.validity.badInput ? NaN : Number(restInput.value); };
+        restLabel.append(restSpan, restInput);
+
+        fields.append(goalLabel, setsLabel, kgLabel, restLabel);
 
         if (details.load === 'system') {
           const bodyLabel = document.createElement('label');
@@ -1152,7 +1087,7 @@ globalThis.FormaRoutines = (() => {
       importStatus.textContent = 'Importando rutinas…';
       try {
         const data = JSON.parse(await file.text());
-        const result = store.importHevy(data);
+        const result = await store.commit(store.importHevy(data));
         if (!result.ok) {
           importStatus.textContent = result.error;
           return;
@@ -1194,24 +1129,21 @@ globalThis.FormaRoutines = (() => {
       });
     };
 
-    byId('saveRoutine').onclick = () => {
+    byId('saveRoutine').onclick = async () => {
       draft.name = nameInput.value;
-      const result = store.save(draft);
+      dialog.inert = true;
+      const result = await store.commit(store.save(draft));
+      dialog.inert = false;
       if (!result.ok) {
         showError(result.error);
         return;
       }
       dialog.close();
-      const wasActive = store.getActiveId() === result.routine.id;
-      if (wasActive && activeItemIndex >= 0) {
-        applyItem(result.routine, Math.min(activeItemIndex, result.routine.items.length - 1));
-      } else {
-        if (!draft.id) selectedId = result.routine.id;
-        render();
-      }
+      if (!draft.id) selectedId = result.routine.id;
+      render();
     };
 
-    deleteBtn.onclick = () => {
+    deleteBtn.onclick = async () => {
       if (!draft?.id) return;
       if (!confirmDelete) {
         confirmDelete = true;
@@ -1219,7 +1151,9 @@ globalThis.FormaRoutines = (() => {
         deleteBtn.classList.add('confirming');
         return;
       }
-      const result = store.remove(draft.id);
+      dialog.inert = true;
+      const result = await store.commit(store.remove(draft.id));
+      dialog.inert = false;
       if (!result.ok) {
         showError(result.error);
         resetDeleteState();
@@ -1234,12 +1168,11 @@ globalThis.FormaRoutines = (() => {
     dialog.onclose = () => resetDeleteState();
 
     window.addEventListener('storage', event => {
-      if (event.key === storageKey || event.key === activeKey || event.key === logsKey || event.key === draftsKey || event.key === null) {
+      if ([storageKey, activeKey, logsKey, draftsKey, sessionKey, null].includes(event.key)) {
         store.load();
-        if (!store.getActiveId()) {
-          activeItemIndex = -1;
-          expandedItemIndex = -1;
-        }
+        if (!store.getActiveId()) activeItemIndex = -1;
+        training.reload();
+        journal.refresh();
         render();
       }
     });
@@ -1247,18 +1180,19 @@ globalThis.FormaRoutines = (() => {
     render();
     return {
       back,
+      refreshWeek: journal.refreshWeek,
       openActive() {
         openDetail(store.getActiveId(), false);
       },
       clearActiveItem() {
         if (activeItemIndex !== -1) {
           activeItemIndex = -1;
-          render();
+          updateChrome();
         }
       },
       render,
     };
   }
 
-  return { createStore, validateDraft, mount, exerciseSlotKey, rirOptions, storageKey, activeKey, logsKey, draftsKey };
+  return { prepareStorage, createStore, validateDraft, mount, exerciseSlotKey, rirOptions, storageKey, activeKey, logsKey, draftsKey, sessionKey };
 })();

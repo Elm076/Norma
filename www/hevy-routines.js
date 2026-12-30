@@ -54,7 +54,8 @@ globalThis.FormaHevyRoutines = (() => {
         const plan = normalizePlan({ sets: entry.sets, restSeconds: entry.rest_seconds });
         const sets = plan?.sets ?? [];
         const first = sets.find(set => set.type !== 'warmup') ?? sets[0];
-        return { exercise, sets: sets.length || 1, kg: first?.weight_kg ?? 0, notes, plan };
+        return { exercise, sets: sets.length || 1, kg: first?.weight_kg ?? 0, notes, plan,
+          restSeconds: numberOrNull(entry.rest_seconds) ?? 0 };
       });
       return { id: 'hevy-' + routine.id.trim(), name: routine.title, items };
     });

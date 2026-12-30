@@ -7,11 +7,12 @@
   <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Forma · Análisis de técnica</title>
+  <title>Forma · Entrenamientos y técnica</title>
   <link rel="manifest" href="app.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="workout.css">
   <script defer src="hevy.js"></script>
   <script defer src="exercises.js"></script>
   <script defer src="search.js"></script>
@@ -26,6 +27,10 @@
   <script defer src="replay.js"></script>
   <script defer src="series.js"></script>
   <script defer src="hevy-routines.js"></script>
+  <script defer src="workout.js"></script>
+  <script defer src="workout-storage.js"></script>
+  <script defer src="workout-history.js"></script>
+  <script defer src="workout-view.js"></script>
   <script defer src="routines.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -71,6 +76,8 @@
     <symbol id="fullscreen" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
     <symbol id="switch" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 0-15-6L3 8m0-5v5h5m-5 5a9 9 0 0 0 15 6l3-3m-5 0h5v5"/></symbol>
     <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2c0 4 1 7 5 7m11-7h4c0 4-1 7-5 7m-5 4v5m-4 0h8"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 14q0 1 1 1h10q1 0 1-1l1-14m-9 4v7m4-7v7"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
@@ -106,20 +113,58 @@
         </span>
         <span class="brand-word">FORMA</span>
       </div>
-      <button id="helpButton" class="help"><svg><use href="#help"/></svg>Cómo funciona</button>
+      <button id="openAnalysis" class="help" type="button"><svg aria-hidden="true"><use href="#camera"/></svg>Analizar técnica</button>
+      <button id="helpButton" class="help" hidden><svg><use href="#help"/></svg>Cómo funciona</button>
       <button id="cancel" class="round" aria-label="Cancelar vista previa" hidden><svg><use href="#close"/></svg></button>
     </div>
   </header>
 
   <main>
-    <section id="setup" class="split">
+    <section id="homeView" class="tab-view" aria-labelledby="homeTitle">
+      <div id="storageIssue" class="workout-block" role="alert" hidden>
+        <p>No se pudo abrir el almacenamiento de entrenamientos. Comprueba el espacio disponible y vuelve a intentarlo.</p>
+        <button type="button" class="workout-blue" id="retryStorage">Volver a intentar</button>
+      </div>
+      <button id="homeWorkoutBanner" type="button" class="active-routine-banner" hidden>
+        <span class="banner-icon" aria-hidden="true"><svg><use href="#tempo"/></svg></span>
+        <span class="banner-copy"><small>Entrenamiento activo</small><strong></strong></span>
+        <span class="banner-action">Continuar</span>
+      </button>
+      <p id="workoutResult" class="workout-save-status" role="status" hidden></p>
+      <h1 id="homeTitle">Mis entrenamientos</h1>
+      <section id="weekOverview" class="workout-block" aria-label="Actividad de los últimos siete días">
+        <div class="week-heading"><h2>Últimos 7 días</h2><span id="weekRange"></span></div>
+        <ol id="weekDays"></ol>
+        <div class="workout-stats">
+          <div><strong id="weekSessions">0</strong><small>Entrenos</small></div>
+          <div><strong id="weekSets">0</strong><small>Series</small></div>
+          <div><strong id="weekVolume">0</strong><small>Kg movidos</small></div>
+        </div>
+      </section>
+      <div class="history-heading">
+        <h2>Historial</h2><span id="workoutTotal" class="count-pill">0</span>
+        <button id="findWorkouts" type="button" aria-label="Buscar en el historial" aria-expanded="false" aria-controls="workoutSearch" hidden><svg aria-hidden="true"><use href="#search"/></svg></button>
+      </div>
+      <input id="workoutSearch" type="search" aria-label="Buscar por rutina o ejercicio" placeholder="Buscar rutina o ejercicio" autocomplete="off" hidden>
+      <p id="noMatchingWorkouts" role="status" hidden>No hay entrenamientos que coincidan con tu búsqueda.</p>
+      <div id="workoutEmpty" class="workout-block">
+        <span class="empty-dumbbell"><svg aria-hidden="true"><use href="#material-dumbbell"/></svg></span>
+        <h3>Tu primer entrenamiento</h3>
+        <p>Elige una rutina y marca tus series. Cuando termines verás aquí tu progreso y tus récords.</p>
+        <button type="button" id="homeRoutines" class="workout-blue">Ver mis rutinas<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+      <div id="workoutFeed"></div>
+      <button type="button" class="text-action" id="moreWorkouts" hidden>Ver más entrenamientos</button>
+    </section>
+
+    <section id="setup" class="split" hidden>
       <button id="activeRoutineBanner" type="button" class="active-routine-banner" hidden>
         <span class="banner-icon" aria-hidden="true"><svg><use href="#material-dumbbell"/></svg></span>
         <span class="banner-copy">
-          <small>Rutina activa</small>
+          <small>Entrenamiento activo</small>
           <strong id="activeRoutineBannerText"></strong>
         </span>
-        <span class="banner-action">Ver rutina</span>
+        <span class="banner-action">Continuar</span>
       </button>
 
       <div class="page-head">
@@ -256,15 +301,56 @@
               <h1 id="activeRoutineName"></h1>
               <span class="routine-card-stats" id="activeRoutineStats"></span>
             </div>
-            <div class="active-routine-tools">
-              <button id="editActiveRoutine" type="button" class="text-action">Editar</button>
-              <button id="closeActiveRoutine" type="button" class="icon-btn" aria-label="Cerrar rutina"><svg aria-hidden="true"><use href="#close"/></svg></button>
-            </div>
           </div>
           <div id="activeRoutineSteps" class="routine-steps"></div>
-          <div id="activeRoutineFooter" class="active-routine-footer">
-            <p id="workoutSaveStatus" class="workout-save-status" role="status" hidden></p>
-            <button id="saveWorkout" type="button" class="primary">Guardar entreno</button>
+        </div>
+      </div>
+      <div id="workoutView" hidden>
+        <div class="workout-bar">
+          <div class="workout-bar-inner">
+            <button type="button" id="workoutBack" aria-label="Volver a mis rutinas">
+              <svg aria-hidden="true"><use href="#chevron"/></svg>Rutinas
+            </button>
+            <span class="workout-bar-stat"><svg aria-hidden="true"><use href="#tempo"/></svg><span id="workoutClock" role="timer">00:00</span></span>
+            <span class="workout-bar-stat"><svg aria-hidden="true"><use href="#tick"/></svg><span id="workoutCount"></span></span>
+            <button type="button" id="workoutHelpButton" aria-label="Cómo registrar el entrenamiento"><svg aria-hidden="true"><use href="#help"/></svg></button>
+          </div>
+        </div>
+        <div class="workout-body">
+          <section id="workoutIntro" class="workout-block" aria-labelledby="workoutTitle">
+            <div class="workout-intro-head">
+              <div>
+                <span id="workoutState">Entrenamiento en curso</span>
+                <h1 id="workoutTitle"></h1>
+              </div>
+              <button id="pauseWorkout" type="button" aria-label="Pausar entrenamiento"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+            </div>
+            <div class="workout-stats">
+              <div><strong id="workoutElapsed">00:00</strong><small>Tiempo</small></div>
+              <div><strong id="workoutCompleted">0</strong><small>Series hechas</small></div>
+              <div><strong id="workoutVolume">0</strong><small>Kg movidos</small></div>
+            </div>
+            <details id="workoutRecords" hidden>
+              <summary><svg aria-hidden="true"><use href="#trophy"/></svg><span></span><svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+              <div id="workoutRecordList"></div>
+            </details>
+          </section>
+          <fieldset id="workoutExercises" aria-label="Ejercicios del entrenamiento"></fieldset>
+          <button type="button" class="workout-light" id="addWorkoutExercise"><svg aria-hidden="true"><use href="#plus"/></svg>Añadir ejercicio</button>
+        </div>
+        <div id="workoutDock">
+          <div id="workoutNotice" hidden><span role="status"></span><button type="button" hidden>Deshacer</button></div>
+          <div id="restPanel" hidden>
+            <div class="rest-controls">
+              <button type="button" id="restLess" aria-label="Quitar 15 segundos al descanso actual">−15 s</button>
+              <div><small id="restLabel">Descanso</small><strong id="restRemaining" role="timer"></strong></div>
+              <button type="button" id="restMore" aria-label="Añadir 15 segundos al descanso actual">+15 s</button>
+            </div>
+            <div id="restProgress" role="progressbar" aria-label="Descanso restante" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+          </div>
+          <div class="workout-actions">
+            <button id="finishWorkout" class="workout-blue" type="button"><span>Finalizar entrenamiento</span></button>
+            <button id="discardWorkout" class="workout-red" type="button"><span>Descartar entrenamiento</span></button>
           </div>
         </div>
       </div>
@@ -565,6 +651,77 @@
       </div>
     </div>
   </template>
+
+  <template id="workoutExercise">
+    <section class="workout-block workout-exercise">
+      <div class="workout-exercise-head">
+        <div class="workout-exercise-title"><h2></h2><small></small></div>
+        <button type="button" class="routine-step-go"><svg aria-hidden="true"><use href="#camera"/></svg><span>Analizar</span></button>
+      </div>
+      <label class="step-comment-box"><textarea class="step-comment-input" placeholder="Añadir comentario…" maxlength="4000"></textarea></label>
+      <div class="exercise-tools">
+        <button type="button" class="exercise-history"><svg aria-hidden="true"><use href="#trophy"/></svg><span>1RM <output class="exercise-rm" aria-label="Mejor 1RM histórico"></output></span></button>
+        <div class="exercise-rest" role="group">
+          <button type="button" class="rest-less">−15</button>
+          <span><svg aria-hidden="true"><use href="#tempo"/></svg><b></b></span>
+          <button type="button" class="rest-more">+15</button>
+        </div>
+      </div>
+      <div class="sets-table">
+        <div class="set-row set-row-head" aria-hidden="true">
+          <span>Serie</span><span>Anterior</span><span>kg</span><span>Reps</span><span>RIR</span><span>Hecha</span>
+        </div>
+        <div class="workout-rows"></div>
+      </div>
+      <div class="exercise-actions">
+        <button type="button" class="workout-light add-set"><svg aria-hidden="true"><use href="#plus"/></svg>Añadir serie</button>
+        <button type="button" class="workout-red remove-exercise"><svg aria-hidden="true"><use href="#trash"/></svg>Eliminar ejercicio</button>
+      </div>
+    </section>
+  </template>
+
+  <template id="workoutSet">
+    <div class="set-swipe">
+      <svg aria-hidden="true"><use href="#trash"/></svg>
+      <div class="set-row">
+        <button type="button" class="set-index"></button>
+        <span class="set-prev"></span>
+        <input type="text" class="set-input" name="kg" inputmode="decimal" maxlength="6" autocomplete="off" placeholder="0">
+        <input type="text" class="set-input" name="reps" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="–">
+        <select name="rir" class="set-select"><option value="">–</option></select>
+        <button type="button" class="set-done" aria-pressed="false"><svg aria-hidden="true"><use href="#tick"/></svg></button>
+      </div>
+    </div>
+  </template>
+
+  <dialog id="workoutConfirm" aria-labelledby="workoutConfirmTitle" aria-describedby="workoutConfirmText">
+    <div class="dialog-heading"><h2 id="workoutConfirmTitle"></h2></div>
+    <p id="workoutConfirmText"></p>
+    <div class="workout-actions">
+      <button type="button" class="workout-light" id="workoutCancel" autofocus>Cancelar</button>
+      <button type="button" id="workoutAccept"></button>
+    </div>
+  </dialog>
+  <dialog id="workoutHistory" aria-labelledby="workoutHistoryTitle">
+    <div class="dialog-heading">
+      <h2 id="workoutHistoryTitle"></h2>
+      <button type="button" class="round" aria-label="Cerrar historial de ejercicio"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div id="workoutHistoryContent"></div>
+  </dialog>
+  <dialog id="workoutHelp" aria-labelledby="workoutHelpTitle">
+    <div class="dialog-heading">
+      <h2 id="workoutHelpTitle">Registrar una serie</h2>
+      <button type="button" class="round" aria-label="Cerrar ayuda"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <p>Introduce el peso y las repeticiones. Toca la marca de la derecha para completar la serie. Vuelve a tocarla para corregir los datos. Solo se guardan las series marcadas.</p>
+    <p>Desliza una serie a la izquierda para quitarla o toca su número. Puedes deshacerlo. Los cambios de series, ejercicios y descansos solo afectan a esta sesión.</p>
+    <h3>Descanso</h3>
+    <p>Ajusta el próximo descanso en el ejercicio y el que está en curso en la barra inferior. Cada toque suma o resta 15 segundos. Al llegar a cero suena un aviso. Elige «Sin descanso» en el ejercicio para desactivarlo. La pausa detiene ambos relojes.</p>
+    <h3>Marcas por ejercicio</h3>
+    <p>Los kilos movidos son la suma de peso por repeticiones. Se comparan el mayor peso por repetición, el volumen de una serie y el 1RM de cada ejercicio con tus entrenamientos guardados.</p>
+    <p>El 1RM se estima con los kilos, las repeticiones y las repeticiones en reserva (RIR). Si no indicas RIR, se usa cero. Toca el 1RM de un ejercicio para consultar tus mejores marcas y las series anteriores.</p>
+  </dialog>
 
   <dialog id="routineEditor" aria-labelledby="routineEditorTitle">
     <div class="dialog-heading">

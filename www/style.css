@@ -1930,12 +1930,6 @@ html:has(dialog[open]) { overflow: hidden }
   margin: 0 0 4px;
   overflow-wrap: anywhere;
 }
-.active-routine-tools {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 .text-action {
   padding: 6px 12px;
   border-radius: 999px;
@@ -1965,10 +1959,6 @@ html:has(dialog[open]) { overflow: hidden }
   border: 1.5px solid var(--border);
   border-radius: 16px;
   transition: border-color .16s ease, background-color .16s ease;
-}
-.routine-step-card[aria-current="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
 }
 .routine-step-row {
   display: flex;
@@ -2061,14 +2051,6 @@ html:has(dialog[open]) { overflow: hidden }
   gap: 6px;
 }
 .routine-step-go svg { width: 15px; height: 15px }
-.routine-step-card[aria-current="true"] .routine-step-go {
-  background: var(--action);
-  border-color: var(--action);
-  color: var(--on-action);
-}
-.routine-step-card[aria-current="true"] .routine-step-thumb {
-  border-color: var(--accent);
-}
 .step-chevron {
   width: 16px;
   height: 16px;
@@ -2133,86 +2115,6 @@ html:has(dialog[open]) { overflow: hidden }
   background: var(--surface);
 }
 
-.sets-table {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.set-row {
-  display: grid;
-  grid-template-columns: 34px minmax(46px, 0.78fr) minmax(50px, 0.86fr) minmax(50px, 1fr) minmax(56px, 1.12fr) minmax(70px, 1.25fr);
-  gap: 6px;
-  align-items: center;
-  padding: 6px 8px;
-  border-radius: 12px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-}
-.set-row-head {
-  align-items: end;
-  padding: 0 8px 3px;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-.set-row-head span {
-  font-size: 10px;
-  font-weight: 660;
-  letter-spacing: .03em;
-  line-height: 1.2;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-align: center;
-}
-.set-index {
-  width: 24px;
-  height: 24px;
-  margin-inline: auto;
-  border-radius: 7px;
-  background: var(--inset);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-}
-.set-prev {
-  font-size: 13px;
-  font-weight: 560;
-  color: var(--muted);
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.set-input, .set-select {
-  width: 100%;
-  min-width: 0;
-  height: 34px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--inset);
-  border: 1px solid var(--border);
-  color: var(--ink);
-  font-size: 13.5px;
-  font-weight: 600;
-  text-align: center;
-  outline: 0;
-  transition: border-color .15s ease, background-color .15s ease;
-}
-.set-input::placeholder {
-  color: var(--muted);
-  font-weight: 450;
-}
-.set-select {
-  padding: 0 4px;
-  font-size: 12.5px;
-}
-.set-input:focus, .set-select:focus {
-  background: var(--surface);
-  border-color: var(--accent);
-}
-
 .step-hevy-plan {
   padding-top: 6px;
   border-top: 1px solid var(--border);
@@ -2230,18 +2132,6 @@ html:has(dialog[open]) { overflow: hidden }
   color: var(--muted);
 }
 
-.active-routine-footer {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.active-routine-footer .primary {
-  height: 46px;
-  font-size: 14.5px;
-}
 .workout-save-status {
   margin: 0;
   padding: 10px 12px;
@@ -2251,10 +2141,6 @@ html:has(dialog[open]) { overflow: hidden }
   font-size: 13px;
   font-weight: 560;
   line-height: 1.4;
-}
-.workout-save-status.warn {
-  background: var(--warning-bg);
-  color: var(--warning);
 }
 
 /* Profile placeholder tab */
@@ -2516,9 +2402,10 @@ html:has(dialog[open]) { overflow: hidden }
 }
 .draft-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(72px, 0.7fr) minmax(88px, 0.85fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+.draft-goal { grid-column: 1 / -1 }
 .draft-field {
   display: flex;
   flex-direction: column;
@@ -2609,9 +2496,8 @@ label[data-note]::after {
   .routine-card:not(.active, .selected):hover, .active-routine-banner:hover { border-color: var(--border-strong) }
   .routine-preview:hover, .icon-btn:hover, .text-action:hover, .routine-step-go:hover { background: var(--hover); color: var(--ink) }
   .routine-card-actions button:hover { filter: brightness(.94) }
-  .routine-step-card[aria-current="true"] .routine-step-go:hover { background: var(--accent-hover); color: var(--on-action) }
   .icon-btn.danger:hover { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger) }
-  .routine-step-card[aria-current="false"]:hover { border-color: var(--border-strong) }
+  .routine-step-card:not(.expanded):hover { border-color: var(--border-strong) }
   .nav-tab:not([aria-current="page"]):hover { color: var(--ink); background: var(--inset) }
   .select:hover { border-color: var(--border-strong); background: var(--inset) }
   .goals label:not(:has(:checked)):hover { border-color: var(--border-strong) }
@@ -2739,7 +2625,7 @@ label[data-note]::after {
   }
   .filters button { font-size: 12.5px; padding-inline: 10px; gap: 6px }
   .draft-fields { grid-template-columns: 1fr 1fr }
-  .draft-goal { grid-column: 1 / -1 }
+  .draft-rest:last-child { grid-column: 1 / -1 }
 }
 
 @media (max-height: 500px) {
@@ -2753,24 +2639,11 @@ label[data-note]::after {
 @media (max-width: 480px) {
   .active-routine { padding: 12px 10px }
   .routine-step-panel { padding: 10px 8px }
-  .set-row {
-    grid-template-columns: 30px 38px 40px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.25fr);
-    gap: 5px;
-    padding: 5px 6px;
-  }
-  .set-row-head { padding: 0 6px 3px }
-  .set-row-head span { font-size: 9px; letter-spacing: .02em }
-  .set-input, .set-select { font-size: 12.5px; padding: 0 2px }
   .routine-step-go span { display: none }
   .routine-step-go { width: 36px; padding: 0 }
 }
 
 @media (max-width: 380px) {
-  .set-row {
-    grid-template-columns: 27px 30px 31px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr);
-    gap: 3px;
-    padding-inline: 3px;
-  }
   .filters button { padding-inline: 8px; gap: 4px }
   .muscle-card { font-size: 12px }
   .muscle-card .muscle-figure { width: 56px }

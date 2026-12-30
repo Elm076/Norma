@@ -1,21 +1,22 @@
-(() => {
+(async () => {
   const { Analyzer, exercises } = FormaMotion;
   const { Capture, canRecord, native } = FormaCapture;
   const byId = id => document.getElementById(id);
   const number = value => String(value).replace('.', ',');
-  const sections = ['setup', 'routinesView', 'profileView', 'live', 'summary'];
-  const tabs = { home: 'setup', routines: 'routinesView', profile: 'profileView' };
+  const sections = ['homeView', 'setup', 'routinesView', 'profileView', 'live', 'summary'];
+  const tabs = { home: 'homeView', routines: 'routinesView', profile: 'profileView' };
   const navButtons = [...document.querySelectorAll('#bottomNav [data-tab]')];
-  let currentTab = 'home';
   let session;
 
   function show(section) {
     for (const id of sections) byId(id).hidden = id !== section;
-    byId('helpButton').hidden = section === 'live';
+    byId('openAnalysis').hidden = section !== 'homeView';
+    byId('helpButton').hidden = section === 'live' || section === 'homeView';
     byId('cancel').hidden = section !== 'live';
     byId('bottomNav').hidden = section === 'live';
-    const matchedTab = Object.keys(tabs).find(key => tabs[key] === section) || null;
-    if (matchedTab) currentTab = matchedTab;
+    if (section !== 'homeView') byId('workoutResult').hidden = true;
+    if (section === 'homeView') routines?.refreshWeek();
+    const matchedTab = section === 'setup' ? 'home' : Object.keys(tabs).find(key => tabs[key] === section) || null;
     for (const btn of navButtons) {
       if (btn.dataset.tab === matchedTab) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
@@ -26,7 +27,7 @@
   function switchTab(tab) {
     if (session) return;
     if (!byId('summary').hidden) FormaReplay.reset();
-    show(tabs[tab] || 'setup');
+    show(tabs[tab] || 'homeView');
   }
 
   function error(message) {
@@ -472,12 +473,20 @@
     error('');
   }
   function updateRoutineChrome({ active, activeIndex, count }) {
+    const homeBanner = byId('homeWorkoutBanner');
+    homeBanner.hidden = !active;
+    const state = active?.pausedAt != null ? 'Entrenamiento en pausa' : 'Entrenamiento activo';
+    if (active) {
+      homeBanner.querySelector('small').textContent = state;
+      homeBanner.querySelector('strong').textContent = active.name;
+    }
     const banner = byId('activeRoutineBanner');
     const bannerText = byId('activeRoutineBannerText');
     if (banner && bannerText) {
       banner.hidden = !active;
       if (active) {
-        const step = activeIndex >= 0 ? ` · ${activeIndex + 1}/${active.items.length}` : '';
+        banner.querySelector('small').textContent = state;
+        const step = activeIndex >= 0 && activeIndex < active.items.length ? ` · ${activeIndex + 1}/${active.items.length}` : '';
         bannerText.textContent = active.name + step;
       }
     }
@@ -494,7 +503,9 @@
   for (const btn of navButtons) {
     btn.onclick = () => switchTab(btn.dataset.tab);
   }
-  byId('activeRoutineBanner').onclick = () => {
+  byId('openAnalysis').onclick = () => show('setup');
+  byId('homeRoutines').onclick = () => switchTab('routines');
+  byId('activeRoutineBanner').onclick = byId('homeWorkoutBanner').onclick = () => {
     switchTab('routines');
     routines.openActive();
   };
@@ -518,16 +529,38 @@
   byId('again').onclick = reset;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && session && !session.demo) interrupt(session, 'Cámara cerrada al salir de la app.');
+    if (!document.hidden && !byId('homeView').hidden) routines?.refreshWeek();
   });
   window.addEventListener('pagehide', () => interrupt(session, 'Sesión interrumpida.'));
   selectExercise();
-  routines = FormaRoutines.mount({
+  let storageReady = true;
+  if (native) {
+    const home = byId('homeView');
+    home.hidden = true;
+    document.body.inert = true;
+    try {
+      await FormaRoutines.prepareStorage();
+    } catch {
+      // Evita crear otro historial vacío si la base de datos no se pudo abrir.
+      storageReady = false;
+      byId('navRoutines').disabled = true;
+      const issue = byId('storageIssue');
+      for (const child of home.children) child.hidden = child.id !== 'homeTitle';
+      issue.hidden = false;
+      byId('retryStorage').onclick = () => location.reload();
+    } finally {
+      home.hidden = false;
+      document.body.inert = false;
+    }
+  }
+  if (storageReady) routines = FormaRoutines.mount({
     picker,
     onApply: applyRoutineItem,
     onAnalyze(item) {
       applyRoutineItem(item);
-      switchTab('home');
+      show('setup');
     },
+    onFinished() { switchTab('home'); },
     onChange: updateRoutineChrome,
     exercises,
   });
@@ -539,7 +572,8 @@
         app.addListener('backButton', ({ canGoBack }) => {
           const modal = document.activeElement?.closest('dialog[open]') || document.querySelector('dialog[open]');
           if (modal) modal.close();
-          else if (!byId('routinesView').hidden && !byId('activeRoutine').hidden) routines.back();
+          else if (!byId('routinesView').hidden && byId('routinesSection').hidden) routines?.back();
+          else if (!byId('setup').hidden) switchTab('home');
           else if (canGoBack) history.back();
           else app.minimizeApp();
         });
