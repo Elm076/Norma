@@ -486,3 +486,136 @@ test('el resumen distingue siete días, mes, año y total sin inventar tiempo an
   }
   assert.equal(FormaInsights.period([workouts[4]], 'all', now).duration, null);
 });
+
+test('finalizar un entrenamiento guarda el comentario general y lo expone en el historial', () => {
+  const { store, session, item, reload } = fixture();
+  complete(session, item, 0, { kg: '65', reps: '8', rir: '1' });
+  const saved = store.finishSession(session, 61000, '  Hombro muy estable, subir a 67,5 kg la próxima vez.  ');
+  assert.equal(saved.ok, true);
+  assert.equal(saved.workout.comment, 'Hombro muy estable, subir a 67,5 kg la próxima vez.');
+
+  const reloaded = reload();
+  const [entry] = reloaded.getHistory();
+  assert.equal(entry.comment, 'Hombro muy estable, subir a 67,5 kg la próxima vez.');
+  assert.equal(entry.items[0].slot, 'bench#0');
+});
+
+test('editar un entrenamiento permite corregir duración, comentario, series, borrar ejercicios/series y recalcula marcas y vídeos', () => {
+  const { store, routine, session, reload } = fixture([
+    { exercise: 'bench', sets: 3, kg: 60 },
+    { exercise: 'curl', sets: 2, kg: 14 },
+  ]);
+  const [bench, curl] = session.items;
+  bench.notes = 'Agarre medio';
+  curl.notes = 'Sin balanceo';
+  const b0 = complete(session, bench, 0, { kg: '60', reps: '8', rir: '2' }, 2000);
+  b0.analysis = { exercise: 'bench', goal: 1, video: 'clip/keep-bench', stats: { count: 8 } };
+  const b1 = complete(session, bench, 1, { kg: '80', reps: '6', rir: '0' }, 3000);
+  b1.analysis = { exercise: 'bench', goal: 0, video: 'clip/drop-bench', stats: { count: 6 } };
+  const c0 = complete(session, curl, 0, { kg: '14', reps: '10', rir: '1' }, 4000);
+  c0.analysis = { exercise: 'curl', goal: 0, video: 'clip/drop-curl', stats: { count: 10 } };
+
+  const finished = store.finishSession(session, 3661000, 'Comentario inicial');
+  assert.equal(finished.ok, true);
+  const workoutId = finished.workout.id;
+
+  // Segundo entrenamiento posterior para comprobar el recálculo cronológico de récords.
+  const second = W.start(routine, store, 5000000);
+  store.persistSession(second);
+  complete(second, second.items[0], 0, { kg: '75', reps: '6', rir: '0' }, 5001000);
+  const finishedSecond = store.finishSession(second, 5060000);
+  assert.equal(finishedSecond.ok, true);
+  // Al principio 75 kg no superó el récord de 80 kg del primer entreno.
+  assert.equal(finishedSecond.workout.recordCount, 0);
+
+  // Validaciones negativas antes de guardar una edición real.
+  assert.equal(store.updateWorkout(workoutId, { durationMs: -5 }).ok, false);
+  assert.equal(store.updateWorkout(workoutId, { items: [] }).ok, false);
+  const badSet = store.updateWorkout(workoutId, {
+    items: [{ slot: 'bench#0', exercise: 'bench', sets: [{ kg: '60', reps: '0', rir: '1' }] }],
+  });
+  assert.equal(badSet.ok, false);
+  assert.equal(badSet.itemIndex, 0);
+  assert.equal(badSet.setIndex, 0);
+  assert.equal(badSet.field, 'reps');
+
+  // Edición completa: corrige duración a 45:30, cambia comentario, edita serie 1 de banca, elimina serie 2 de banca y elimina curl.
+  const [beforeEdit] = store.getHistory().filter(w => w.id === workoutId);
+  const edited = store.updateWorkout(workoutId, {
+    durationMs: (45 * 60 + 30) * 1000,
+    comment: 'Corregido tras revisar el reloj',
+    items: [
+      {
+        slot: beforeEdit.items[0].slot,
+        exercise: 'bench',
+        notes: beforeEdit.items[0].notes,
+        sets: [
+          {
+            kg: '62,5',
+            reps: '10',
+            rir: '1',
+            goal: beforeEdit.items[0].sets[0].goal,
+            analysis: beforeEdit.items[0].sets[0].analysis,
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.equal(edited.ok, true);
+  assert.equal(edited.workout.durationMs, 2730000);
+  assert.equal(edited.workout.comment, 'Corregido tras revisar el reloj');
+  assert.equal(edited.workout.count, 1);
+  assert.equal(edited.workout.volume, 625);
+  assert.equal(edited.workout.pendingSync, true);
+  assert.deepEqual(edited.removedVideos.sort(), ['clip/drop-bench', 'clip/drop-curl']);
+
+  const after = reload();
+  const [laterHistory, editedHistory] = after.getHistory();
+  assert.equal(editedHistory.id, workoutId);
+  assert.equal(editedHistory.durationMs, 2730000);
+  assert.equal(editedHistory.comment, 'Corregido tras revisar el reloj');
+  assert.equal(editedHistory.items.length, 1);
+  assert.equal(editedHistory.items[0].notes, 'Agarre medio');
+  assert.equal(editedHistory.items[0].sets.length, 1);
+  assert.equal(editedHistory.items[0].sets[0].number, 1);
+  assert.equal(editedHistory.items[0].sets[0].kg, 62.5);
+  assert.equal(editedHistory.items[0].sets[0].reps, 10);
+  assert.equal(editedHistory.items[0].sets[0].rir, '1');
+  assert.equal(editedHistory.items[0].sets[0].analysis.video, 'clip/keep-bench');
+  assert.equal(editedHistory.items[0].sets[0].goal, 1);
+
+  // Al bajar la serie de 80 kg en el primer entreno, el segundo entreno (75 kg) pasa a tener récord de peso máximo y 1RM.
+  assert.equal(laterHistory.records.bench.kg, 75);
+  assert.equal(laterHistory.recordCount, 2);
+  assert.equal(after.getBests().bench.kg, 75);
+  assert.equal(after.getBests().curl, undefined);
+
+  // También permite limpiar duración y comentario por completo.
+  const cleared = after.updateWorkout(workoutId, { durationMs: null, comment: '' });
+  assert.equal(cleared.ok, true);
+  const refreshed = reload().getHistory().find(w => w.id === workoutId);
+  assert.equal(refreshed.durationMs, undefined);
+  assert.equal(refreshed.comment, '');
+});
+
+test('editar un entrenamiento con ejercicios por tiempo valida segundos sin generar 1RM', () => {
+  const { store, session, item, reload } = fixture([{
+    exercise: 'dip', sets: 2, kg: 10, plan: { restSeconds: 30, sets: [{ duration_seconds: 30 }, { duration_seconds: 40 }] },
+  }]);
+  complete(session, item, 0, { kg: '10', seconds: '30' });
+  complete(session, item, 1, { kg: '10', seconds: '40' });
+  const saved = store.finishSession(session, 90000);
+  assert.equal(saved.ok, true);
+
+  const edited = store.updateWorkout(saved.workout.id, {
+    items: [{ slot: item.slot, exercise: 'dip', sets: [{ kg: '12,5', seconds: '50', rir: '' }] }],
+  });
+  assert.equal(edited.ok, true);
+  const [history] = reload().getHistory();
+  assert.equal(history.items[0].sets.length, 1);
+  assert.equal(history.items[0].sets[0].kg, 12.5);
+  assert.equal(history.items[0].sets[0].seconds, 50);
+  assert.equal(history.items[0].sets[0].rm, null);
+  assert.equal(history.volume, 0);
+});

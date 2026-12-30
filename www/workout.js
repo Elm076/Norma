@@ -202,22 +202,54 @@ globalThis.FormaWorkout = (() => {
           const exercise = slot.replace(/#\d+$/, '');
           const sets = [];
           rows.forEach((row, i) => {
-            if (!row || (!Number.isFinite(row.kg) && !Number.isFinite(row.reps))) return;
-            const estimate = FormaPerformance.estimateMax(row.kg, row.reps, Number(row.rir ?? ''));
+            if (!row || (!Number.isFinite(row.kg) && !Number.isFinite(row.reps) && !Number.isFinite(row.seconds))) return;
+            const estimate = row.seconds != null ? null : FormaPerformance.estimateMax(row.kg, row.reps, Number(row.rir ?? ''));
             sets.push({ number: i + 1, ...row, rm: row.rm ?? (estimate ? round(estimate) : null) });
             volume += (row.kg || 0) * (row.reps || 0);
             count++;
           });
-          if (sets.length) items.push({ exercise, sets, notes: workout.notes?.[slot] });
+          if (sets.length) items.push({ slot, exercise, sets, notes: workout.notes?.[slot] });
         }
         if (items.length) result.push({
           id: workout.id, routineId, name: workout.name || names.get(routineId) || 'Entrenamiento anterior',
-          at: workout.startedAt ?? workout.savedAt, durationMs: workout.durationMs,
+          at: workout.startedAt ?? workout.savedAt, savedAt: workout.savedAt, durationMs: workout.durationMs,
+          comment: typeof workout.comment === 'string' ? workout.comment : '',
           count, volume: round(volume), items, records: workout.records ?? {}, recordCount: workout.recordCount ?? 0,
         });
       }
     }
     return result.sort((a, b) => b.at - a.at);
+  }
+
+  function evaluateSets(setsBySlot, previous = {}) {
+    let count = 0, volume = 0, recordCount = 0;
+    const bests = {}, records = {};
+    for (const [slot, rows] of Object.entries(setsBySlot ?? {})) {
+      if (!Array.isArray(rows)) continue;
+      const exercise = slot.replace(/#\d+$/, '');
+      for (const entry of rows) {
+        if (!entry || typeof entry !== 'object') continue;
+        delete entry.records;
+        count++;
+        if (entry.reps) volume += (entry.kg || 0) * entry.reps;
+        const before = { ...bests[exercise] };
+        updateBests(bests, exercise, entry);
+        for (const [key, value] of Object.entries(bests[exercise] || {})) {
+          if (value > Math.max(before[key] || 0, previous[exercise]?.[key] || 0)) {
+            (entry.records ??= {})[key] = value;
+          }
+        }
+      }
+    }
+    for (const [id, marks] of Object.entries(bests)) {
+      for (const [key, value] of Object.entries(marks)) {
+        if (value > (previous[id]?.[key] ?? 0)) {
+          (records[id] ??= {})[key] = value;
+          recordCount++;
+        }
+      }
+    }
+    return { count, total: count, volume: round(volume), recordCount, records, setsBySlot };
   }
 
   function summarize(session, previous = {}) {
@@ -261,5 +293,5 @@ globalThis.FormaWorkout = (() => {
   }
 
   return { maxRestSeconds, start, readSession, elapsed, clock, togglePause, remaining, adjustRest,
-    expireRest, skipRest, addSet, addExercise, remove, measure, toggleSet, history, timeline, summarize };
+    expireRest, skipRest, addSet, addExercise, remove, measure, toggleSet, updateBests, evaluateSets, history, timeline, summarize };
 })();

@@ -484,3 +484,81 @@ test('cierre de sesión avisa si hay cambios offline pendientes y eliminar cuent
   assert.equal(server.users.size, 0);
   assert.equal(server.tables.routines.size, 0);
 });
+
+test('comentario de entrenamiento y ediciones posteriores se sincronizan entre dispositivos sin perder vídeos locales', async () => {
+  const server = createMockSupabase();
+  server.seedUser({ email: 'edit-sync@forma.app', password: 'password123', displayName: 'Atleta' });
+
+  const storageA = memoryStorage();
+  const routinesA = FormaRoutines.createStore(storageA, FormaExercises);
+  const deviceA = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key' },
+    storage: storageA,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routinesA,
+    seriesApi: FormaSeries,
+  });
+
+  const storageB = memoryStorage();
+  const routinesB = FormaRoutines.createStore(storageB, FormaExercises);
+  const deviceB = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key' },
+    storage: storageB,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routinesB,
+    seriesApi: FormaSeries,
+  });
+
+  await deviceA.signInWithEmail({ email: 'edit-sync@forma.app', password: 'password123' });
+  await deviceB.signInWithEmail({ email: 'edit-sync@forma.app', password: 'password123' });
+
+  const r = routinesA.save({
+    name: 'Torso Sync',
+    items: [
+      { exercise: 'bench', sets: 2, kg: 70 },
+      { exercise: 'curl', sets: 1, kg: 14 },
+    ],
+  }).routine;
+  const session = FormaWorkout.start(r, routinesA, 1000);
+  session.items[0].rows[0].reps = '8';
+  session.items[0].rows[0].rir = '2';
+  session.items[0].rows[0].analysis = { exercise: 'bench', goal: 0, video: 'local/video-1', stats: { count: 8 } };
+  FormaWorkout.toggleSet(session, session.items[0], session.items[0].rows[0], 2000);
+  session.items[1].rows[0].reps = '10';
+  FormaWorkout.toggleSet(session, session.items[1], session.items[1].rows[0], 3000);
+  routinesA.persistSession(session);
+
+  const fin = routinesA.finishSession(session, 1801000, 'Muy buena sesión de fuerza');
+  assert.equal(fin.ok, true);
+  assert.equal((await deviceA.sync()).ok, true);
+  assert.equal((await deviceB.sync()).ok, true);
+
+  assert.equal(routinesB.getHistory()[0].comment, 'Muy buena sesión de fuerza');
+  assert.equal(routinesB.getHistory()[0].durationMs, 1800000);
+
+  // Dispositivo A edita duración, comentario, cambia peso/reps/RIR de banca y elimina curl.
+  const [w] = routinesA.getHistory();
+  const edited = routinesA.updateWorkout(w.id, {
+    durationMs: 2400000,
+    comment: 'Ajustado a 40 min exactos',
+    items: [{
+      slot: w.items[0].slot,
+      exercise: 'bench',
+      sets: [{ kg: '75', reps: '6', rir: '1', analysis: w.items[0].sets[0].analysis }],
+    }],
+  });
+  assert.equal(edited.ok, true);
+  assert.equal((await deviceA.sync()).ok, true);
+  assert.equal((await deviceB.sync()).ok, true);
+
+  const syncedB = routinesB.getHistory()[0];
+  assert.equal(syncedB.durationMs, 2400000);
+  assert.equal(syncedB.comment, 'Ajustado a 40 min exactos');
+  assert.equal(syncedB.items.length, 1);
+  assert.equal(syncedB.items[0].sets[0].kg, 75);
+  assert.equal(syncedB.items[0].sets[0].reps, 6);
+  assert.equal(syncedB.items[0].sets[0].rir, '1');
+  // El vídeo sigue sin subirse al servidor, pero se conserva localmente en A.
+  assert.equal(server.tables.workout_logs.get(w.id).payload.setsBySlot['bench#0'][0].analysis.video, undefined);
+  assert.equal(routinesA.getHistory()[0].items[0].sets[0].analysis.video, 'local/video-1');
+});

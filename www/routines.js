@@ -279,7 +279,7 @@ globalThis.FormaRoutines = (() => {
       activeId = routines.some(r => r.id === savedActive && isActiveRoutine(r)) ? savedActive : null;
       drafts = readJsonObject(draftsKey);
       logs = readJsonObject(logsKey);
-      // Fija el nombre de los entrenos antiguos antes de poder renombrar o eliminar su plantilla.
+      // Fija el nombre y asegura identificador en entrenos antiguos antes de poder editarlos o borrar su plantilla.
       let renamed = false;
       for (const routine of routines) {
         const history = logs[routine.id];
@@ -287,6 +287,15 @@ globalThis.FormaRoutines = (() => {
         for (const workout of history) {
           if (workout?.setsBySlot && !workout.name) {
             workout.name = routine.name;
+            renamed = true;
+          }
+        }
+      }
+      for (const history of Object.values(logs)) {
+        if (!Array.isArray(history)) continue;
+        for (const workout of history) {
+          if (workout?.setsBySlot && !workout.id) {
+            workout.id = makeId();
             renamed = true;
           }
         }
@@ -540,7 +549,7 @@ globalThis.FormaRoutines = (() => {
       return true;
     }
 
-    function finishSession(session, now = Date.now()) {
+    function finishSession(session, now = Date.now(), comment) {
       if (!session || getSession()?.id !== session.id) {
         return { ok: false, error: 'Esta sesión ya no está activa.' };
       }
@@ -549,14 +558,211 @@ globalThis.FormaRoutines = (() => {
       if (!stats.count) return { ok: false, error: 'Marca al menos una serie como realizada antes de finalizar.' };
       const notes = Object.fromEntries(session.items.filter(item => item.notes && stats.setsBySlot[item.slot])
         .map(item => [item.slot, item.notes]));
+      const cleanComment = notesText(comment ?? session.comment).slice(0, maxNotesLength);
       const result = appendWorkout({
-        id: session.id, routineId: session.routineId, name: session.name, notes, startedAt: session.startedAt, savedAt: now,
+        id: session.id, routineId: session.routineId, name: session.name, notes,
+        ...(cleanComment ? { comment: cleanComment } : {}),
+        startedAt: session.startedAt, savedAt: now,
         durationMs: FormaWorkout.elapsed(session, now), ...stats,
       }, stats.count);
       if (!result.ok) return result;
       writeRaw(sessionKey, null);
       setActiveId(null);
       return result;
+    }
+
+    function updateWorkout(workoutId, draft) {
+      if (!workoutId || !draft || typeof draft !== 'object') {
+        return { ok: false, error: 'Datos de entrenamiento inválidos.' };
+      }
+      let targetRoutineId = null;
+      let targetIndex = -1;
+      for (const [routineId, entries] of Object.entries(logs)) {
+        if (!Array.isArray(entries)) continue;
+        const idx = entries.findIndex(w => w && w.deletedAt == null && w.id === workoutId);
+        if (idx >= 0) {
+          targetRoutineId = routineId;
+          targetIndex = idx;
+          break;
+        }
+      }
+      if (targetRoutineId == null || targetIndex < 0) {
+        return { ok: false, error: 'Entrenamiento no encontrado.' };
+      }
+
+      const nextLogs = clone(logs);
+      const existing = nextLogs[targetRoutineId][targetIndex];
+      const originalVideos = new Set(
+        Object.values(existing.setsBySlot ?? {}).flat().map(row => row?.analysis?.video).filter(Boolean)
+      );
+
+      let nextDuration = existing.durationMs;
+      if (Object.hasOwn(draft, 'durationMs')) {
+        if (draft.durationMs === null || draft.durationMs === '') {
+          nextDuration = undefined;
+        } else {
+          const ms = Number(draft.durationMs);
+          if (!Number.isFinite(ms) || ms < 0 || ms > 359999000) {
+            return { ok: false, error: 'Revisa la duración del entrenamiento.' };
+          }
+          nextDuration = Math.round(ms);
+        }
+      }
+
+      let nextComment = typeof existing.comment === 'string' ? existing.comment : '';
+      if (Object.hasOwn(draft, 'comment')) {
+        const rawComment = typeof draft.comment === 'string' ? draft.comment.trim() : '';
+        if (rawComment.length > maxNotesLength) {
+          return { ok: false, error: 'El comentario puede tener hasta ' + maxNotesLength + ' caracteres.' };
+        }
+        nextComment = rawComment;
+      }
+
+      const setsChanged = Object.hasOwn(draft, 'items');
+      let nextSetsBySlot = existing.setsBySlot ?? {};
+      let nextNotes = existing.notes && typeof existing.notes === 'object' ? { ...existing.notes } : {};
+      if (setsChanged) {
+        if (!Array.isArray(draft.items)) {
+          return { ok: false, error: 'Revisa los ejercicios del entrenamiento.' };
+        }
+        nextSetsBySlot = {};
+        const updatedNotes = {};
+        const usedSlots = new Set();
+        const occurrences = {};
+        for (let i = 0; i < draft.items.length; i++) {
+          const item = draft.items[i];
+          if (!item || !Array.isArray(item.sets) || !item.sets.length) continue;
+          const rawSlot = typeof item.slot === 'string' && item.slot.trim() ? item.slot.trim() : '';
+          const exercise = item.exercise || rawSlot.replace(/#\d+$/, '');
+          if (!exercise) return { ok: false, error: 'Ejercicio inválido en el entrenamiento.' };
+          let slot = rawSlot && !usedSlots.has(rawSlot) ? rawSlot : '';
+          if (!slot) {
+            let n = occurrences[exercise] ?? 0;
+            while (usedSlots.has(exercise + '#' + n)) n++;
+            slot = exercise + '#' + n;
+            occurrences[exercise] = n + 1;
+          }
+          usedSlots.add(slot);
+          const details = exercises?.[exercise];
+          const measuredRows = [];
+          for (let s = 0; s < item.sets.length; s++) {
+            const rawSet = item.sets[s];
+            if (!rawSet || typeof rawSet !== 'object') {
+              return { ok: false, error: 'Serie inválida en ' + (details?.name || 'el ejercicio') + '.' };
+            }
+            const input = {
+              kg: rawSet.kg ?? '',
+              rir: String(rawSet.rir ?? '').trim(),
+              ...(rawSet.seconds != null
+                ? { seconds: String(rawSet.seconds).trim() }
+                : { reps: String(rawSet.reps ?? '').trim() }),
+            };
+            const measured = FormaWorkout.measure(input);
+            if (measured.error) {
+              return {
+                ok: false,
+                error: (details?.name || 'Ejercicio') + ' · Serie ' + (s + 1) + ': ' + measured.error,
+                itemIndex: i,
+                setIndex: s,
+                field: measured.field,
+              };
+            }
+            measured.number = s + 1;
+            if (rawSet.analysis) measured.analysis = clone(rawSet.analysis);
+            if (rawSet.goal === 1 || rawSet.analysis?.goal === 1) measured.goal = 1;
+            measuredRows.push(measured);
+          }
+          nextSetsBySlot[slot] = measuredRows;
+          const noteValue = Object.hasOwn(item, 'notes')
+            ? notesText(item.notes).slice(0, maxNotesLength)
+            : notesText(existing.notes?.[slot]).slice(0, maxNotesLength);
+          if (noteValue) updatedNotes[slot] = noteValue;
+        }
+        if (!Object.keys(nextSetsBySlot).length) {
+          return { ok: false, error: 'El entrenamiento debe mantener al menos una serie.' };
+        }
+        nextNotes = updatedNotes;
+      }
+
+      const now = Date.now();
+      const updated = {
+        ...existing,
+        notes: nextNotes,
+        setsBySlot: nextSetsBySlot,
+        updatedAt: now,
+        pendingSync: true,
+      };
+      if (nextDuration === undefined) delete updated.durationMs;
+      else updated.durationMs = nextDuration;
+      if (nextComment) updated.comment = nextComment;
+      else delete updated.comment;
+
+      nextLogs[targetRoutineId][targetIndex] = updated;
+
+      if (setsChanged) {
+        const affectedExercises = new Set(
+          [...Object.keys(existing.setsBySlot ?? {}), ...Object.keys(nextSetsBySlot)]
+            .map(slot => slot.replace(/#\d+$/, ''))
+        );
+        const allActive = [];
+        for (const entries of Object.values(nextLogs)) {
+          if (!Array.isArray(entries)) continue;
+          for (const entry of entries) {
+            if (entry && entry.deletedAt == null && entry.setsBySlot) allActive.push(entry);
+          }
+        }
+        allActive.sort((a, b) => (a.startedAt ?? a.savedAt ?? 0) - (b.startedAt ?? b.savedAt ?? 0) || (a.savedAt ?? 0) - (b.savedAt ?? 0));
+        const runningBests = {};
+        const editedAt = updated.startedAt ?? updated.savedAt ?? 0;
+        for (const entry of allActive) {
+          const entryAt = entry.startedAt ?? entry.savedAt ?? 0;
+          const isEdited = entry === updated;
+          const hasAffected = isEdited || Object.keys(entry.setsBySlot).some(slot => affectedExercises.has(slot.replace(/#\d+$/, '')));
+          const isLater = !isEdited && hasAffected &&
+            (entryAt > editedAt || (entryAt === editedAt && (entry.savedAt ?? 0) >= (updated.savedAt ?? 0)));
+          if (isEdited || (isLater && (entry.records !== undefined || entry.recordCount !== undefined))) {
+            const beforeSig = isEdited ? null : JSON.stringify({
+              records: entry.records ?? {},
+              recordCount: entry.recordCount ?? 0,
+              rowRecords: Object.values(entry.setsBySlot).map(rows => Array.isArray(rows) ? rows.map(r => r?.records ?? null) : []),
+            });
+            const evaluated = FormaWorkout.evaluateSets(entry.setsBySlot, runningBests);
+            entry.count = evaluated.count;
+            if (isEdited) entry.total = evaluated.total;
+            entry.volume = evaluated.volume;
+            entry.records = evaluated.records;
+            entry.recordCount = evaluated.recordCount;
+            if (!isEdited) {
+              const afterSig = JSON.stringify({
+                records: entry.records ?? {},
+                recordCount: entry.recordCount ?? 0,
+                rowRecords: Object.values(entry.setsBySlot).map(rows => Array.isArray(rows) ? rows.map(r => r?.records ?? null) : []),
+              });
+              if (beforeSig !== afterSig) {
+                entry.updatedAt = now;
+                entry.pendingSync = true;
+              }
+            }
+          }
+          for (const [slot, rows] of Object.entries(entry.setsBySlot)) {
+            if (!Array.isArray(rows)) continue;
+            const ex = slot.replace(/#\d+$/, '');
+            for (const row of rows) FormaWorkout.updateBests(runningBests, ex, row);
+          }
+        }
+      }
+
+      if (!writeRaw(logsKey, JSON.stringify(nextLogs))) {
+        return { ok: false, error: 'No se pudieron guardar los cambios en el dispositivo.' };
+      }
+      logs = nextLogs;
+      bests = null;
+      const remainingVideos = new Set(
+        Object.values(updated.setsBySlot ?? {}).flat().map(row => row?.analysis?.video).filter(Boolean)
+      );
+      const removedVideos = [...originalVideos].filter(key => !remainingVideos.has(key));
+      notify('workout');
+      return { ok: true, workout: clone(updated), removedVideos };
     }
 
     function discardSession(session) {
@@ -820,6 +1026,7 @@ globalThis.FormaRoutines = (() => {
             recordCount: entry.recordCount ?? 0,
             records: clone(entry.records ?? {}),
             notes: clone(entry.notes ?? {}),
+            comment: typeof entry.comment === 'string' ? entry.comment : '',
             setsBySlot: stripWorkoutVideos(entry.setsBySlot),
             updatedAt: Number.isFinite(entry.updatedAt) ? entry.updatedAt : (entry.savedAt ?? Date.now()),
             deletedAt: entry.deletedAt ?? null,
@@ -888,6 +1095,7 @@ globalThis.FormaRoutines = (() => {
             });
           }
         }
+        const comment = notesText(payload.comment ?? remote.comment).slice(0, maxNotesLength);
         const entry = {
           id: remote.id,
           routineId: remote.routine_id || remote.routineId,
@@ -901,6 +1109,7 @@ globalThis.FormaRoutines = (() => {
           recordCount: remote.record_count ?? remote.recordCount ?? 0,
           records: payload.records ?? remote.records ?? {},
           notes: payload.notes ?? remote.notes ?? {},
+          ...(comment ? { comment } : {}),
           setsBySlot: mergedSetsBySlot,
           updatedAt: Number.isFinite(remoteUpdated) ? remoteUpdated : remoteSaved,
           deletedAt: Number.isFinite(remoteDeleted) ? remoteDeleted : null,
@@ -950,7 +1159,7 @@ globalThis.FormaRoutines = (() => {
     return {
       load, list, listAll, get, save, remove, commit, importHevy, importInitialHevy, getActiveId, setActiveId,
       updateItemNotes, getDraftSet, updateDraftSet, getLastWorkout, getPreviousSet, saveWorkout,
-      getBests, getHistory, getSession, persistSession, finishSession, discardSession,
+      getBests, getHistory, getSession, persistSession, finishSession, discardSession, updateWorkout,
       subscribe, migrateForSync, getPendingRoutines, markRoutinesSynced, applyRemoteRoutines,
       getPendingWorkouts, markWorkoutsSynced, applyRemoteWorkouts, getPendingCount, clearUserData,
     };
@@ -1073,7 +1282,10 @@ globalThis.FormaRoutines = (() => {
       return panel;
     }
 
-    const journal = FormaWorkoutHistory.mount({ store, exercises, makeStepVisual, buildHevyPlan });
+    const journal = FormaWorkoutHistory.mount({
+      store, exercises, makeStepVisual, buildHevyPlan,
+      onWorkoutUpdated: () => training.reload(),
+    });
     const training = FormaWorkoutView.mount({
       store, exercises, picker, makeStepVisual, fitNote, journal,
       beforeExit,
