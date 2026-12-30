@@ -1812,10 +1812,12 @@ html:has(dialog[open]) { overflow: hidden }
 .routine-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  align-items: start;
   gap: 12px;
 }
 .routine-card {
   position: relative;
+  min-width: 0;
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: 18px;
@@ -1826,6 +1828,7 @@ html:has(dialog[open]) { overflow: hidden }
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+.routine-card.selected:not(.active) { border-color: #839bbc }
 .routine-card-main {
   width: 100%;
   flex-direction: column;
@@ -1833,7 +1836,7 @@ html:has(dialog[open]) { overflow: hidden }
   justify-content: flex-start;
   text-align: left;
   gap: 4px;
-  padding: 14px 46px 14px 16px;
+  padding: 14px 52px 14px 16px;
   border-radius: 17px;
 }
 .routine-card-main b {
@@ -1861,17 +1864,43 @@ html:has(dialog[open]) { overflow: hidden }
   text-overflow: ellipsis;
   margin-top: 2px;
 }
-.routine-edit {
+.routine-preview {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
   color: var(--muted);
-  background: transparent;
 }
-.routine-edit svg { width: 16px; height: 16px }
+.routine-preview svg { width: 21px; height: 21px }
+.routine-card-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(max-content, 1fr);
+  gap: 8px;
+  padding: 0 12px 12px;
+  animation: routine-actions-in .16s ease-out;
+}
+@keyframes routine-actions-in {
+  from { opacity: 0; transform: translateY(-5px) }
+}
+.routine-card-actions button {
+  min-height: 44px;
+  padding: 6px 9px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 640;
+}
+.routine-start { background: #506f99; color: #fff }
+@media (prefers-color-scheme: dark) {
+  .routine-start { background: #38577f }
+}
+.routine-edit {
+  background: #fff;
+  color: #000;
+  border: 1px solid rgba(20, 21, 24, .16);
+}
 
 #backToRoutines {
   min-height: 44px;
@@ -2064,6 +2093,13 @@ html:has(dialog[open]) { overflow: hidden }
   flex-direction: column;
   gap: 12px;
 }
+.step-preview-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.step-hevy-plan:first-child { border-top: 0; padding-top: 0 }
 .step-comment-box {
   display: flex;
   flex-direction: column;
@@ -2570,8 +2606,9 @@ label[data-note]::after {
 /* Hover interactions */
 @media (hover: hover) {
   .pill-action:hover { background: var(--accent-hover) }
-  .routine-card:not(.active):hover, .active-routine-banner:hover { border-color: var(--border-strong) }
-  .routine-edit:hover, .icon-btn:hover, .text-action:hover, .routine-step-go:hover { background: var(--hover); color: var(--ink) }
+  .routine-card:not(.active, .selected):hover, .active-routine-banner:hover { border-color: var(--border-strong) }
+  .routine-preview:hover, .icon-btn:hover, .text-action:hover, .routine-step-go:hover { background: var(--hover); color: var(--ink) }
+  .routine-card-actions button:hover { filter: brightness(.94) }
   .routine-step-card[aria-current="true"] .routine-step-go:hover { background: var(--accent-hover); color: var(--on-action) }
   .icon-btn.danger:hover { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger) }
   .routine-step-card[aria-current="false"]:hover { border-color: var(--border-strong) }
@@ -2618,6 +2655,7 @@ label[data-note]::after {
   .routine-list {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 10px;
   }
   .active-routine { padding: 14px }

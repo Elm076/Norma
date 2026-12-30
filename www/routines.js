@@ -490,7 +490,6 @@ globalThis.FormaRoutines = (() => {
     let expandedItemIndex = -1;
     let draft = null;
     let confirmDelete = false;
-    let workoutFeedback = null;
 
     function showError(message = '') {
       errorEl.hidden = !message;
@@ -498,8 +497,6 @@ globalThis.FormaRoutines = (() => {
     }
 
     function setWorkoutStatus(message = '', warn = false) {
-      workoutFeedback = message ? { message, warn } : null;
-      if (!workoutSaveStatus) return;
       workoutSaveStatus.hidden = !message;
       workoutSaveStatus.textContent = message;
       workoutSaveStatus.classList.toggle('warn', warn);
@@ -552,6 +549,36 @@ globalThis.FormaRoutines = (() => {
       const sync = () => { label.dataset.note = input.value || input.placeholder; };
       sync();
       input.addEventListener('input', sync);
+    }
+
+    function buildHevyPlan(plan, open = false) {
+      const planDetails = document.createElement('details');
+      planDetails.className = 'step-hevy-plan';
+      planDetails.open = open;
+      const summary = document.createElement('summary');
+      const rest = plan.restSeconds;
+      summary.textContent = 'Plan importado de Hevy' + (rest ? ' · ' + rest + ' s de descanso' : '');
+      const list = document.createElement('ol');
+      for (const set of plan.sets) {
+        const row = document.createElement('li');
+        row.textContent = setSummary(set);
+        list.append(row);
+      }
+      planDetails.append(summary, list);
+      return planDetails;
+    }
+
+    function buildPreviewPanel(item) {
+      const panel = document.createElement('div');
+      panel.className = 'routine-step-panel';
+      if (item.notes || !item.plan) {
+        const notes = document.createElement('p');
+        notes.className = 'step-preview-notes';
+        notes.textContent = item.notes || 'Sin comentarios para este ejercicio.';
+        panel.append(notes);
+      }
+      if (item.plan) panel.append(buildHevyPlan(item.plan, true));
+      return panel;
     }
 
     function buildExercisePanel(active, item, index, details) {
@@ -644,7 +671,7 @@ globalThis.FormaRoutines = (() => {
         repsInput.setAttribute('aria-label', 'Repeticiones serie ' + setNum + ' de ' + details.name);
         repsInput.oninput = () => {
           store.updateDraftSet(active.id, slotKey, s, { reps: repsInput.value });
-          if (workoutFeedback) setWorkoutStatus('');
+          if (!workoutSaveStatus.hidden) setWorkoutStatus('');
         };
 
         // Peso (manual por teclado)
@@ -659,7 +686,7 @@ globalThis.FormaRoutines = (() => {
         kgInput.setAttribute('aria-label', 'Peso en kg serie ' + setNum + ' de ' + details.name);
         kgInput.oninput = () => {
           store.updateDraftSet(active.id, slotKey, s, { kg: kgInput.value });
-          if (workoutFeedback) setWorkoutStatus('');
+          if (!workoutSaveStatus.hidden) setWorkoutStatus('');
         };
 
         // RIR (desplegable desde "Fallo" hasta "6")
@@ -673,7 +700,7 @@ globalThis.FormaRoutines = (() => {
         rirSelect.value = current.rir;
         rirSelect.onchange = () => {
           store.updateDraftSet(active.id, slotKey, s, { rir: rirSelect.value });
-          if (workoutFeedback) setWorkoutStatus('');
+          if (!workoutSaveStatus.hidden) setWorkoutStatus('');
         };
 
         strip.append(numCell, prevReps, prevKg, repsInput, kgInput, rirSelect);
@@ -681,38 +708,26 @@ globalThis.FormaRoutines = (() => {
       }
       panel.append(setsTable);
 
-      if (item.plan) {
-        const planDetails = document.createElement('details');
-        planDetails.className = 'step-hevy-plan';
-        const summary = document.createElement('summary');
-        const rest = item.plan.restSeconds;
-        summary.textContent = 'Plan importado de Hevy' + (rest ? ' · ' + rest + ' s de descanso' : '');
-        const list = document.createElement('ol');
-        for (const set of item.plan.sets) {
-          const row = document.createElement('li');
-          row.textContent = setSummary(set);
-          list.append(row);
-        }
-        planDetails.append(summary, list);
-        panel.append(planDetails);
-      }
-
+      if (item.plan) panel.append(buildHevyPlan(item.plan));
       return panel;
     }
 
-    // Volver a la lista conserva el entreno activo y sus series en curso.
+    // Seleccionar una tarjeta y consultar su detalle son acciones independientes del entreno activo.
     const backButton = byId('backToRoutines');
-    let detailId = null;
+    let selectedId = null;
+    let detail = null;
     let listScroll = 0;
     const web = !globalThis.Capacitor?.isNativePlatform();
 
-    function openActive(card = null) {
-      const id = store.getActiveId();
-      if (!id || detailId === id) return;
-      listScroll = window.scrollY;
+    function openDetail(id, preview, card) {
+      if (!id || (detail?.id === id && detail.preview === preview)) return;
+      if (!detail) listScroll = window.scrollY;
       const from = card?.getBoundingClientRect();
-      detailId = id;
-      if (web) history.pushState({ routineDetail: id }, '');
+      detail = { id, preview };
+      if (web) {
+        if (history.state?.routineDetail) history.replaceState({ routineDetail: detail }, '');
+        else history.pushState({ routineDetail: detail }, '');
+      }
       render();
       window.scrollTo(0, 0);
       backButton.focus({ preventScroll: true });
@@ -728,8 +743,8 @@ globalThis.FormaRoutines = (() => {
     }
 
     function showList() {
-      const previous = detailId;
-      detailId = null;
+      const previous = detail?.id;
+      detail = null;
       render();
       if (byId('routinesView').hidden) return;
       const button = [...listEl.querySelectorAll('.routine-card-main')].find(el => el.value === previous);
@@ -743,11 +758,10 @@ globalThis.FormaRoutines = (() => {
     }
     backButton.onclick = back;
     if (web) window.addEventListener('popstate', event => {
-      if (detailId) showList();
-      else if (event.state?.routineDetail === store.getActiveId()) {
-        detailId = event.state.routineDetail;
+      if (event.state?.routineDetail) {
+        detail = event.state.routineDetail;
         render();
-      }
+      } else if (detail) showList();
     });
 
     function statsFor(routine) {
@@ -756,23 +770,18 @@ globalThis.FormaRoutines = (() => {
         ' · ' + sets + (sets === 1 ? ' serie' : ' series');
     }
 
-    function renderActive(routines) {
-      const active = routines.find(r => r.id === store.getActiveId());
-      if (detailId !== active?.id) detailId = null;
-      activePanel.hidden = !detailId;
-      byId('routinesSection').hidden = !!detailId;
-      byId('routinesView').setAttribute('aria-labelledby', detailId ? 'activeRoutineName' : 'routinesTitle');
-      if (!detailId) return active || null;
-      if (expandedItemIndex >= active.items.length) expandedItemIndex = -1;
-      activeName.textContent = active.name;
-      byId('activeRoutineStats').textContent = statsFor(active);
-      activeSteps.dataset.routine = active.id;
+    function renderDetail(routine, preview) {
+      activeName.textContent = routine.name;
+      byId('activeRoutineStats').textContent = (preview ? 'Vista previa · ' : '') + statsFor(routine);
+      activePanel.querySelector('.active-routine-tools').hidden = preview;
+      byId('activeRoutineFooter').hidden = preview;
+      activeSteps.dataset.routine = routine.id;
       activeSteps.replaceChildren();
-      active.items.forEach((item, index) => {
+      routine.items.forEach((item, index) => {
         const details = exercises[item.exercise];
         if (!details) return;
-        const isExpanded = index === expandedItemIndex;
-        const isCurrent = index === activeItemIndex;
+        const isExpanded = !preview && index === expandedItemIndex;
+        const isCurrent = !preview && index === activeItemIndex;
         const card = document.createElement('div');
         card.className = 'routine-step-card' + (isExpanded ? ' expanded' : '');
         card.setAttribute('aria-current', isCurrent ? 'true' : 'false');
@@ -800,13 +809,29 @@ globalThis.FormaRoutines = (() => {
         chevUse.setAttribute('href', '#chevron');
         chevron.append(chevUse);
         btn.append(visual, body, chevron);
+        row.append(btn);
+        card.append(row);
+        activeSteps.append(card);
+
+        if (preview) {
+          const panel = buildPreviewPanel(item);
+          panel.hidden = true;
+          card.append(panel);
+          btn.onclick = () => {
+            panel.hidden = !panel.hidden;
+            btn.setAttribute('aria-expanded', String(!panel.hidden));
+            card.classList.toggle('expanded', !panel.hidden);
+          };
+          return;
+        }
+
         btn.onclick = () => {
           if (expandedItemIndex === index) {
             expandedItemIndex = -1;
             render();
           } else {
             expandedItemIndex = index;
-            applyItem(active, index, false);
+            applyItem(routine, index, false);
           }
         };
 
@@ -817,103 +842,125 @@ globalThis.FormaRoutines = (() => {
         analyzeBtn.innerHTML = '<svg aria-hidden="true"><use href="#camera"/></svg><span>Analizar</span>';
         analyzeBtn.onclick = () => {
           expandedItemIndex = index;
-          applyItem(active, index, true);
+          applyItem(routine, index, true);
         };
-
-        row.append(btn, analyzeBtn);
-        card.append(row);
-
+        row.append(analyzeBtn);
         if (isExpanded) {
-          card.append(buildExercisePanel(active, item, index, details));
+          card.append(buildExercisePanel(routine, item, index, details));
         }
-        activeSteps.append(card);
       });
-      if (saveWorkoutBtn) {
-        saveWorkoutBtn.onclick = () => {
-          const result = store.saveWorkout(active.id);
-          if (!result.ok) {
-            setWorkoutStatus(result.error, true);
-            return;
-          }
-          setWorkoutStatus('Entreno guardado · Ya aparece como referencia en el entreno anterior.');
-          render();
-        };
+    }
+
+    saveWorkoutBtn.onclick = () => {
+      if (!detail || detail.preview) return;
+      const result = store.saveWorkout(detail.id);
+      if (!result.ok) return setWorkoutStatus(result.error, true);
+      setWorkoutStatus('Entreno guardado · Ya aparece como referencia en el entreno anterior.');
+      render();
+    };
+    byId('editActiveRoutine').onclick = () => {
+      if (detail && !detail.preview) openEditor(store.get(detail.id));
+    };
+    byId('closeActiveRoutine').onclick = () => {
+      if (!detail || detail.preview) return;
+      store.setActiveId(null);
+      activeItemIndex = -1;
+      expandedItemIndex = -1;
+      setWorkoutStatus('');
+      back();
+    };
+
+    function setCardSelected(card, selected) {
+      card.classList.toggle('selected', selected);
+      card.querySelector('.routine-card-main').setAttribute('aria-expanded', String(selected));
+      card.querySelector('.routine-card-actions').hidden = !selected;
+    }
+
+    function selectCard(card, event, preview) {
+      const previous = listEl.querySelector('.routine-card.selected');
+      const oldTop = card.getBoundingClientRect().top;
+      if (previous) setCardSelected(previous, false);
+      selectedId = event.currentTarget.value;
+      setCardSelected(card, true);
+
+      const rect = card.getBoundingClientRect();
+      const top = document.querySelector('header').getBoundingClientRect().bottom + 12;
+      const bottom = byId('bottomNav').getBoundingClientRect().top - 12;
+      if (rect.top < top) window.scrollBy(0, rect.top - top);
+      else if (rect.bottom > bottom) window.scrollBy(0, rect.bottom - bottom);
+
+      // Si la tarjeta se mueve bajo el dedo, el segundo toque puede caer sobre «Comenzar».
+      if (event.detail && oldTop !== card.getBoundingClientRect().top) {
+        const { clientX, clientY, timeStamp } = event;
+        listEl.addEventListener('click', next => {
+          if (!card.isConnected || !next.detail || next.timeStamp - timeStamp > 400) return;
+          if (Math.hypot(next.clientX - clientX, next.clientY - clientY) > 20) return;
+          next.stopPropagation();
+          preview();
+        }, { capture: true, once: true });
       }
-      if (workoutFeedback) {
-        workoutSaveStatus.hidden = false;
-        workoutSaveStatus.textContent = workoutFeedback.message;
-        workoutSaveStatus.classList.toggle('warn', workoutFeedback.warn);
-      } else if (workoutSaveStatus) {
-        workoutSaveStatus.hidden = true;
+    }
+
+    function buildRoutineCard(routine, index, isActive) {
+      const card = byId('routineCard').content.firstElementChild.cloneNode(true);
+      const mainBtn = card.querySelector('.routine-card-main');
+      const eye = card.querySelector('.routine-preview');
+      const actions = card.querySelector('.routine-card-actions');
+      actions.id = 'routineActions-' + index;
+      mainBtn.value = routine.id;
+      mainBtn.setAttribute('aria-controls', actions.id);
+      if (isActive) {
+        card.classList.add('active');
+        mainBtn.setAttribute('aria-current', 'true');
       }
-      byId('editActiveRoutine').onclick = () => openEditor(active);
-      byId('closeActiveRoutine').onclick = () => {
-        store.setActiveId(null);
-        activeItemIndex = -1;
-        expandedItemIndex = -1;
-        setWorkoutStatus('');
-        back();
+      mainBtn.querySelector('b').textContent = routine.name;
+      mainBtn.querySelector('.routine-card-stats').textContent = (isActive ? 'En curso · ' : '') + statsFor(routine);
+      mainBtn.querySelector('small').textContent = routine.items
+        .map(item => exercises[item.exercise]?.name).filter(Boolean).join(' · ');
+      setCardSelected(card, selectedId === routine.id);
+
+      const preview = () => openDetail(routine.id, true, card);
+      eye.setAttribute('aria-label', 'Ver rutina ' + routine.name);
+      eye.onclick = preview;
+      mainBtn.onclick = event => {
+        if (selectedId === routine.id) return preview();
+        selectCard(card, event, preview);
       };
-      return active;
+      card.querySelector('.routine-edit').onclick = () => openEditor(routine);
+      card.querySelector('.routine-start').onclick = () => {
+        if (store.getActiveId() !== routine.id || activeItemIndex < 0) {
+          setWorkoutStatus('');
+          expandedItemIndex = -1;
+          store.setActiveId(routine.id);
+          activeItemIndex = 0;
+          onApply(routine.items[0]);
+        }
+        openDetail(routine.id, false, card);
+      };
+      return card;
     }
 
     function render() {
       const routines = store.list();
       const activeId = store.getActiveId();
-      countEl.textContent = String(routines.length);
-      countEl.hidden = !routines.length;
-      emptyEl.hidden = !!routines.length;
-      listEl.hidden = !routines.length;
-      listEl.replaceChildren();
-
-      for (const routine of routines) {
-        const card = document.createElement('div');
-        card.className = 'routine-card' + (routine.id === activeId ? ' active' : '');
-        const previewNames = routine.items
-          .map(item => exercises[item.exercise]?.name)
-          .filter(Boolean);
-
-        const mainBtn = document.createElement('button');
-        mainBtn.type = 'button';
-        mainBtn.className = 'routine-card-main';
-        mainBtn.value = routine.id;
-        if (routine.id === activeId) mainBtn.setAttribute('aria-current', 'true');
-
-        const title = document.createElement('b');
-        title.textContent = routine.name;
-        const stats = document.createElement('span');
-        stats.className = 'routine-card-stats';
-        stats.textContent = statsFor(routine);
-        const preview = document.createElement('small');
-        preview.textContent = previewNames.join(' · ');
-
-        mainBtn.append(title, stats, preview);
-        mainBtn.onclick = () => {
-          if (store.getActiveId() !== routine.id || activeItemIndex < 0) {
-            setWorkoutStatus('');
-            expandedItemIndex = -1;
-            store.setActiveId(routine.id);
-            activeItemIndex = 0;
-            onApply(routine.items[0]);
-          }
-          openActive(card);
-        };
-
-        const editBtn = document.createElement('button');
-        editBtn.type = 'button';
-        editBtn.className = 'routine-edit';
-        editBtn.setAttribute('aria-label', 'Editar ' + routine.name);
-        editBtn.innerHTML = '<svg aria-hidden="true"><use href="#edit"/></svg>';
-        editBtn.onclick = event => {
-          event.stopPropagation();
-          openEditor(routine);
-        };
-
-        card.append(mainBtn, editBtn);
-        listEl.append(card);
+      const active = routines.find(r => r.id === activeId) || null;
+      if (!active || expandedItemIndex >= active.items.length) expandedItemIndex = -1;
+      if (!routines.some(r => r.id === selectedId)) selectedId = null;
+      const viewed = detail && routines.find(r => r.id === detail.id);
+      if (!viewed || (!detail.preview && detail.id !== activeId)) detail = null;
+      activePanel.hidden = !detail;
+      byId('routinesSection').hidden = !!detail;
+      byId('routinesView').setAttribute('aria-labelledby', detail ? 'activeRoutineName' : 'routinesTitle');
+      if (detail) {
+        renderDetail(viewed, detail.preview);
+      } else {
+        countEl.textContent = String(routines.length);
+        countEl.hidden = !routines.length;
+        emptyEl.hidden = !!routines.length;
+        listEl.hidden = !routines.length;
+        listEl.replaceChildren(...routines.map((routine, index) =>
+          buildRoutineCard(routine, index, routine.id === activeId)));
       }
-
-      const active = renderActive(routines);
       onChange?.({ active, activeIndex: activeItemIndex, count: routines.length });
     }
 
@@ -1156,11 +1203,10 @@ globalThis.FormaRoutines = (() => {
       }
       dialog.close();
       const wasActive = store.getActiveId() === result.routine.id;
-      if (!draft.id || wasActive) {
-        const nextIndex = wasActive ? Math.min(Math.max(0, activeItemIndex), result.routine.items.length - 1) : 0;
-        applyItem(result.routine, nextIndex);
-        if (!draft.id) openActive();
+      if (wasActive && activeItemIndex >= 0) {
+        applyItem(result.routine, Math.min(activeItemIndex, result.routine.items.length - 1));
       } else {
+        if (!draft.id) selectedId = result.routine.id;
         render();
       }
     };
@@ -1181,7 +1227,7 @@ globalThis.FormaRoutines = (() => {
       }
       if (!store.getActiveId()) activeItemIndex = -1;
       dialog.close();
-      if (detailId) back();
+      if (detail) back();
       else render();
     };
 
@@ -1201,7 +1247,9 @@ globalThis.FormaRoutines = (() => {
     render();
     return {
       back,
-      openActive,
+      openActive() {
+        openDetail(store.getActiveId(), false);
+      },
       clearActiveItem() {
         if (activeItemIndex !== -1) {
           activeItemIndex = -1;

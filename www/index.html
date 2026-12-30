@@ -72,7 +72,7 @@
     <symbol id="switch" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 0-15-6L3 8m0-5v5h5m-5 5a9 9 0 0 0 15 6l3-3m-5 0h5v5"/></symbol>
     <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-    <symbol id="edit" viewBox="0 0 24 24"><path d="M15.2 4.8a2.1 2.1 0 0 1 3 3L8.4 17.6 4 19l1.4-4.4Z"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="nav-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5a1.5 1.5 0 0 1 3 0V21h4a1 1 0 0 0 1-1V9.5"/></symbol>
@@ -547,6 +547,23 @@
       <span><b></b><small></small></span>
       <svg class="option-tick" aria-hidden="true"><use href="#tick"/></svg>
     </button>
+  </template>
+
+  <template id="routineCard">
+    <div class="routine-card">
+      <button type="button" class="routine-card-main">
+        <b></b>
+        <span class="routine-card-stats"></span>
+        <small></small>
+      </button>
+      <button type="button" class="routine-preview">
+        <svg aria-hidden="true"><use href="#eye"/></svg>
+      </button>
+      <div class="routine-card-actions" hidden>
+        <button type="button" class="routine-start">Comenzar entrenamiento</button>
+        <button type="button" class="routine-edit">Editar rutina</button>
+      </div>
+    </div>
   </template>
 
   <dialog id="routineEditor" aria-labelledby="routineEditorTitle">

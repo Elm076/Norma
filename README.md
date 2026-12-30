@@ -55,7 +55,9 @@ Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` 
 
 ## Rutinas de Hevy
 
-En **Mis rutinas**, pulsa **Importar Hevy** y selecciona un JSON con las rutinas. El archivo puede contener una lista de rutinas o un objeto con una propiedad `routines`. Forma identifica los ejercicios por su plantilla o por un nombre exacto del catálogo. Al volver a importar el mismo archivo, conserva las rutinas y notas que ya guardaste.
+En **Mis rutinas**, toca una tarjeta para mostrar **Comenzar entrenamiento** y **Editar rutina**. Tócala de nuevo o pulsa el icono del ojo para consultar los ejercicios, sus notas y las series previstas. Puedes volver a la lista sin cambiar el entrenamiento en curso. Para registrar y guardar series, elige **Comenzar entrenamiento**.
+
+Para importar tus rutinas, pulsa **Importar Hevy** y selecciona un archivo JSON. El archivo puede contener una lista de rutinas o un objeto con una propiedad `routines`. Forma identifica los ejercicios por su plantilla o por un nombre exacto del catálogo. Al volver a importar el mismo archivo, conserva las rutinas y notas que ya guardaste.
 
 Abre el editor de una rutina para añadir o cambiar las **Notas del ejercicio**. Al seleccionar un ejercicio en la rutina activa, puedes leer sus notas y consultar las series originales de Hevy. **Peso inicial** es el valor que se carga para preparar el análisis de la serie.
 
