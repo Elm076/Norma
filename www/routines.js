@@ -376,6 +376,56 @@ globalThis.FormaRoutines = (() => {
       return { ok: true };
     }
 
+    function countExerciseReferences(exerciseId) {
+      const activeSession = !!getSession()?.items?.some(item => item.exercise === exerciseId);
+      let routineCount = 0;
+      let emptiedRoutines = 0;
+      for (const routine of routines) {
+        if (!isActiveRoutine(routine)) continue;
+        if (!routine.items.some(item => item.exercise === exerciseId)) continue;
+        routineCount++;
+        if (routine.items.every(item => item.exercise === exerciseId)) emptiedRoutines++;
+      }
+      return { activeSession, routineCount, emptiedRoutines };
+    }
+
+    function removeExerciseReferences(exerciseId) {
+      if (getSession()?.items?.some(item => item.exercise === exerciseId)) {
+        return { ok: false, error: 'Finaliza o descarta el entrenamiento en curso antes de eliminar este ejercicio.' };
+      }
+      const now = Date.now();
+      let updated = 0;
+      let removed = 0;
+      const nextDrafts = clone(drafts);
+      let draftsChanged = false;
+      const next = routines.map(routine => {
+        if (!isActiveRoutine(routine) || !routine.items.some(item => item.exercise === exerciseId)) return routine;
+        const remaining = routine.items.filter(item => item.exercise !== exerciseId);
+        if (remaining.length) {
+          updated++;
+          return { ...routine, items: remaining, updatedAt: now, pendingSync: true };
+        }
+        removed++;
+        if (activeId === routine.id) setActiveId(null);
+        if (Object.hasOwn(nextDrafts, routine.id)) {
+          delete nextDrafts[routine.id];
+          draftsChanged = true;
+        }
+        return { ...routine, deletedAt: now, updatedAt: now, pendingSync: true };
+      });
+      if (!updated && !removed) return { ok: true, updated: 0, removed: 0 };
+      if (!writeRaw(storageKey, JSON.stringify(next))) {
+        return { ok: false, error: 'No se pudieron actualizar las rutinas en el dispositivo.' };
+      }
+      routines = next;
+      if (draftsChanged) {
+        writeRaw(draftsKey, JSON.stringify(nextDrafts));
+        drafts = nextDrafts;
+      }
+      notify('routine');
+      return { ok: true, updated, removed };
+    }
+
     function updateItemNotes(routineId, itemIndex, rawNotes) {
       const idx = routines.findIndex(r => r.id === routineId && isActiveRoutine(r));
       if (idx < 0 || !routines[idx].items[itemIndex]) return { ok: false, error: 'Ejercicio no encontrado.' };
@@ -952,7 +1002,7 @@ globalThis.FormaRoutines = (() => {
 
     load();
     return {
-      load, list, listAll, get, save, remove, commit, importHevy, importInitialHevy, getActiveId, setActiveId,
+      load, list, listAll, get, save, remove, countExerciseReferences, removeExerciseReferences, commit, importHevy, importInitialHevy, getActiveId, setActiveId,
       updateItemNotes, getDraftSet, updateDraftSet, getLastWorkout, getPreviousSet, saveWorkout,
       getBests, getHistory, getSession, persistSession, finishSession, discardSession,
       subscribe, migrateForSync, getPendingRoutines, markRoutinesSynced, applyRemoteRoutines,
@@ -1644,6 +1694,14 @@ globalThis.FormaRoutines = (() => {
           activeItemIndex = -1;
           updateChrome();
         }
+      },
+      onExerciseDeleted(exerciseId) {
+        if (dialog.open && draft?.items?.some(item => item.exercise === exerciseId)) {
+          draft.items = draft.items.filter(item => item.exercise !== exerciseId);
+          renderDraft();
+        }
+        journal.refresh();
+        render();
       },
       render,
     };

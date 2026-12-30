@@ -44,22 +44,26 @@ test('valida los campos de un ejercicio personalizado y rechaza entradas inváli
     'Peso y distancia',
   ]);
 
-  assert.equal(C.validate({ name: '', muscle: 'chest', trackingType: 'weight_reps' }).field, 'name');
-  assert.equal(C.validate({ name: 'a'.repeat(61), muscle: 'chest', trackingType: 'weight_reps' }).field, 'name');
-  assert.equal(C.validate({ name: 'Press', muscle: 'inexistente', trackingType: 'weight_reps' }).field, 'muscle');
-  assert.equal(C.validate({ name: 'Press', muscle: 'chest', trackingType: 'otro' }).field, 'trackingType');
-  assert.equal(C.validate({ name: 'Press', muscle: 'chest', trackingType: 'weight_reps', photo: 'javascript:alert(1)' }).field, 'photo');
+  assert.equal(C.validate({ name: '', muscle: 'chest', equipment: 'barbell', trackingType: 'weight_reps' }).field, 'name');
+  assert.equal(C.validate({ name: 'a'.repeat(61), muscle: 'chest', equipment: 'barbell', trackingType: 'weight_reps' }).field, 'name');
+  assert.equal(C.validate({ name: 'Press', muscle: 'chest', equipment: '', trackingType: 'weight_reps' }).field, 'equipment');
+  assert.equal(C.validate({ name: 'Press', muscle: 'chest', equipment: 'invalido', trackingType: 'weight_reps' }).field, 'equipment');
+  assert.equal(C.validate({ name: 'Press', muscle: 'inexistente', equipment: 'barbell', trackingType: 'weight_reps' }).field, 'muscle');
+  assert.equal(C.validate({ name: 'Press', muscle: 'chest', equipment: 'barbell', trackingType: 'otro' }).field, 'trackingType');
+  assert.equal(C.validate({ name: 'Press', muscle: 'chest', equipment: 'barbell', trackingType: 'weight_reps', photo: 'javascript:alert(1)' }).field, 'photo');
 
   // Elimina el músculo primario si se envía también en secundarios y evita duplicados.
   const ok = C.validate({
     name: '  Press en anillas  ',
     muscle: 'chest',
     secondaryMuscles: ['chest', 'triceps', 'shoulders', 'triceps', 'invalido'],
+    equipment: 'suspension',
     trackingType: 'weighted_bodyweight',
     photo: '',
   });
   assert.equal(ok.error, undefined);
   assert.equal(ok.name, 'Press en anillas');
+  assert.equal(ok.equipment, 'suspension');
   assert.deepEqual(ok.secondaryMuscles, ['triceps', 'shoulders']);
   assert.equal(ok.photo, null);
 });
@@ -69,34 +73,40 @@ test('crea ejercicios con foto por defecto o foto personalizada, los indexa en b
   const storage = createStorage();
   const store = C.createStore(storage);
 
-  // Sin foto → icono por defecto.
+  // Sin foto → icono por defecto, categoría banda de suspensión.
   const noPhoto = store.save({
     name: 'Fondos en anillas artesanales',
     muscle: 'chest',
     secondaryMuscles: ['triceps', 'shoulders'],
+    equipment: 'suspension',
     trackingType: 'bodyweight_reps',
     photo: null,
   });
   assert.equal(noPhoto.ok, true);
   const ex1 = noPhoto.exercise;
   assert.equal(ex1.photo, null);
+  assert.equal(ex1.equipment, 'suspension');
   assert.equal(FormaSearch.exerciseThumb(ex1.id).image, C.defaultImage);
   assert.ok(FormaSearch.find('anillas artesanales').includes(ex1.id));
   assert.ok(FormaSearch.find('', 'chest').includes(ex1.id));
   assert.ok(FormaSearch.find('', 'triceps').includes(ex1.id));
+  assert.ok(FormaSearch.find('', '', false, 'suspension').includes(ex1.id));
+  assert.equal(FormaSearch.find('', '', false, 'barbell').includes(ex1.id), false);
 
-  // Con foto personalizada (data URL JPEG).
+  // Con foto personalizada (data URL JPEG) y categoría máquina.
   const samplePhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
   const withPhoto = store.save({
     name: 'Paseo con saco',
     muscle: 'full_body',
     secondaryMuscles: ['forearms', 'glutes'],
+    equipment: 'machine',
     trackingType: 'weight_distance',
     photo: samplePhoto,
   });
   assert.equal(withPhoto.ok, true);
   const ex2 = withPhoto.exercise;
   assert.equal(FormaSearch.exerciseThumb(ex2.id).image, samplePhoto);
+  assert.ok(FormaSearch.find('', '', false, 'machine').includes(ex2.id));
 
   // Reparto muscular usa primario (1) + secundarios (0,5 cada uno).
   const dist = FormaInsights.distribution([{ items: [{ exercise: ex1.id, sets: [{ reps: 12 }] }] }]);
@@ -141,6 +151,7 @@ test('registra, valida y guarda los 7 tipos de ejercicio en entrenamientos en vi
       name: 'Ej ' + type.id,
       muscle: 'full_body',
       secondaryMuscles: ['abdominals'],
+      equipment: 'dumbbell',
       trackingType: type.id,
       photo: null,
     });
@@ -231,6 +242,71 @@ test('registra, valida y guarda los 7 tipos de ejercicio en entrenamientos en vi
     routines.getPreviousSet(routine.id, byType.distance_duration.slot, 0),
     { reps: null, kg: null, rir: '', seconds: 1470, km: 5.25 }
   );
+
+  cleanCustomCatalog();
+});
+
+test('eliminar un ejercicio personalizado limpia rutinas, bloquea si está en sesión activa y conserva el historial previo', () => {
+  cleanCustomCatalog();
+  const storage = createStorage();
+  const customStore = C.createStore(storage);
+  const { exercise: customEx } = customStore.save({
+    name: 'Prensa inclinada especial',
+    muscle: 'quadriceps',
+    secondaryMuscles: ['glutes'],
+    equipment: 'machine',
+    trackingType: 'weight_reps',
+    photo: null,
+  });
+
+  const routines = R.createStore(storage, FormaExercises);
+  const { routine: mixed } = routines.save({
+    name: 'Pierna mixta',
+    items: [
+      { exercise: 'squat', sets: 3, kg: 80 },
+      { exercise: customEx.id, sets: 3, kg: 100 },
+    ],
+  });
+  const { routine: solo } = routines.save({
+    name: 'Solo prensa especial',
+    items: [{ exercise: customEx.id, sets: 2, kg: 100 }],
+  });
+
+  // Registra un entreno histórico y deja otra sesión activa usando el ejercicio.
+  const s1 = W.start(solo, routines, 1000);
+  routines.persistSession(s1);
+  Object.assign(s1.items[0].rows[0], { kg: '100', reps: '10', rir: '1' });
+  W.toggleSet(s1, s1.items[0], s1.items[0].rows[0], 2000);
+  assert.equal(routines.finishSession(s1, 60000).ok, true);
+
+  const live = W.start(mixed, routines, 70000);
+  routines.persistSession(live);
+  assert.equal(routines.countExerciseReferences(customEx.id).activeSession, true);
+  assert.equal(routines.removeExerciseReferences(customEx.id).ok, false);
+
+  // Tras descartar la sesión activa, cuenta referencias y permite eliminar limpiamente.
+  routines.discardSession(live);
+  assert.deepEqual(routines.countExerciseReferences(customEx.id), {
+    activeSession: false,
+    routineCount: 2,
+    emptiedRoutines: 1,
+  });
+
+  const refRemoval = routines.removeExerciseReferences(customEx.id);
+  assert.deepEqual(refRemoval, { ok: true, updated: 1, removed: 1 });
+  assert.equal(customStore.remove(customEx.id).ok, true);
+
+  // Ya no aparece en catálogo ni en buscador.
+  assert.equal(Object.hasOwn(FormaExercises, customEx.id), false);
+  assert.equal(FormaSearch.find('Prensa inclinada especial').length, 0);
+
+  // La rutina mixta conserva squat, la rutina solo queda borrada (soft delete) y el historial sigue legible.
+  const reloadedRoutines = R.createStore(storage, FormaExercises);
+  assert.equal(reloadedRoutines.get(mixed.id).items.length, 1);
+  assert.equal(reloadedRoutines.get(mixed.id).items[0].exercise, 'squat');
+  assert.equal(reloadedRoutines.get(solo.id), null);
+  assert.equal(reloadedRoutines.getHistory().length, 1);
+  assert.equal(reloadedRoutines.getHistory()[0].items[0].sets[0].kg, 100);
 
   cleanCustomCatalog();
 });

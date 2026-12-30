@@ -95,6 +95,14 @@ globalThis.FormaCustomExercises = (() => {
     };
   }
 
+  function validEquipment() {
+    return globalThis.FormaSearch?.equipment ?? {
+      barbell: 'Barra', dumbbell: 'Mancuerna', machine: 'Máquina', none: 'Libre',
+      suspension: 'Banda de suspensión', plate: 'Disco', kettlebell: 'Pesa Rusa',
+      resistance_band: 'Bandas de Resistencia', other: 'Otro',
+    };
+  }
+
   function getTrackingType(idOrExercise) {
     if (!idOrExercise) return trackingTypeMap.weight_reps;
     if (typeof idOrExercise === 'string') {
@@ -122,10 +130,19 @@ globalThis.FormaCustomExercises = (() => {
 
   function validate(input) {
     const muscles = validMuscles();
+    const equipmentMap = validEquipment();
     const name = typeof input?.name === 'string' ? input.name.trim() : '';
     if (!name) return { error: 'Indica un nombre para el ejercicio.', field: 'name' };
     if (name.length > maxNameLength) {
       return { error: 'El nombre puede tener como máximo ' + maxNameLength + ' caracteres.', field: 'name' };
+    }
+    const trackingType = typeof input?.trackingType === 'string' ? input.trackingType.trim() : '';
+    if (!trackingType || !Object.hasOwn(trackingTypeMap, trackingType)) {
+      return { error: 'Selecciona un tipo de ejercicio válido.', field: 'trackingType' };
+    }
+    const equipment = typeof input?.equipment === 'string' ? input.equipment.trim() : '';
+    if (!equipment || !Object.hasOwn(equipmentMap, equipment)) {
+      return { error: 'Selecciona una categoría de material.', field: 'equipment' };
     }
     const muscle = typeof input?.muscle === 'string' ? input.muscle.trim() : '';
     if (!muscle || !Object.hasOwn(muscles, muscle)) {
@@ -138,10 +155,6 @@ globalThis.FormaCustomExercises = (() => {
         secondarySet.add(key);
       }
     }
-    const trackingType = typeof input?.trackingType === 'string' ? input.trackingType.trim() : '';
-    if (!trackingType || !Object.hasOwn(trackingTypeMap, trackingType)) {
-      return { error: 'Selecciona un tipo de ejercicio válido.', field: 'trackingType' };
-    }
     const photo = sanitizePhoto(input?.photo);
     if (Number.isNaN(photo)) {
       return { error: 'La imagen seleccionada no es válida o supera el tamaño permitido.', field: 'photo' };
@@ -150,6 +163,7 @@ globalThis.FormaCustomExercises = (() => {
       name,
       muscle,
       secondaryMuscles: [...secondarySet],
+      equipment,
       trackingType,
       photo,
     };
@@ -157,7 +171,7 @@ globalThis.FormaCustomExercises = (() => {
 
   function normalizeRecord(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const checked = validate(raw);
+    const checked = validate({ ...raw, equipment: raw.equipment || 'other' });
     if (checked.error) return null;
     const id = typeof raw.id === 'string' && raw.id.startsWith('custom-') && raw.id.length > 7
       ? raw.id.trim()
@@ -182,7 +196,7 @@ globalThis.FormaCustomExercises = (() => {
       muscle: record.muscle,
       muscles: [record.muscle, ...record.secondaryMuscles],
       secondaryMuscles: [...record.secondaryMuscles],
-      equipment: ['other'],
+      equipment: [record.equipment || 'other'],
       load: type.load,
       pose: 'observe',
       metric: 'Recorrido',
@@ -369,7 +383,7 @@ globalThis.FormaCustomExercises = (() => {
     return draw(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
   }
 
-  function mountCreator({ store, onSaved }) {
+  function mountCreator({ store, onSaved, onRequestDelete }) {
     const byId = id => document.getElementById(id);
     const dialog = byId('customExerciseDialog');
     const titleEl = byId('customExerciseTitle');
@@ -383,9 +397,13 @@ globalThis.FormaCustomExercises = (() => {
     const nameInput = byId('customExerciseName');
     const typeSelect = byId('customExerciseType');
     const typeHint = byId('customExerciseTypeHint');
+    const equipmentSelect = byId('customExerciseEquipment');
     const primarySelect = byId('customPrimaryMuscle');
     const secondaryBox = byId('customSecondaryMuscles');
     const secondarySummary = byId('customSecondarySummary');
+    const existingWrap = byId('customExerciseListWrap');
+    const existingList = byId('customExerciseList');
+    const existingCount = byId('customExerciseCount');
     const errorEl = byId('customExerciseError');
     const saveBtn = byId('saveCustomExercise');
 
@@ -395,6 +413,7 @@ globalThis.FormaCustomExercises = (() => {
     let processingPhoto = false;
 
     const muscles = validMuscles();
+    const equipmentMap = validEquipment();
     const sections = globalThis.FormaSearch?.muscleSections ?? [
       { id: 'all', name: 'Grupos musculares', keys: Object.keys(muscles) },
     ];
@@ -403,6 +422,12 @@ globalThis.FormaCustomExercises = (() => {
     typeSelect.replaceChildren();
     for (const type of trackingTypes) {
       typeSelect.add(new Option(type.label, type.id));
+    }
+
+    // Rellena las categorías de material (Barra, Mancuerna, Máquina...).
+    equipmentSelect.replaceChildren(new Option('Selecciona una categoría', ''));
+    for (const [key, label] of Object.entries(equipmentMap)) {
+      equipmentSelect.add(new Option(label, key));
     }
 
     // Rellena el selector de grupo muscular primario organizado por zonas.
@@ -415,6 +440,49 @@ globalThis.FormaCustomExercises = (() => {
       }
       primarySelect.append(optgroup);
     }
+
+    function renderExistingList() {
+      if (!existingWrap || !existingList) return;
+      const records = store.list();
+      existingWrap.hidden = !records.length;
+      if (existingCount) existingCount.textContent = String(records.length);
+      existingList.replaceChildren(...records.map(record => {
+        const row = document.createElement('div');
+        row.className = 'custom-saved-item';
+
+        const thumb = document.createElement('span');
+        thumb.className = 'exercise-thumb custom-thumb custom-saved-thumb';
+        thumb.setAttribute('aria-hidden', 'true');
+        globalThis.FormaSearch?.applyThumb?.(thumb, record.id);
+
+        const copy = document.createElement('div');
+        copy.className = 'custom-saved-copy';
+        const title = document.createElement('b');
+        title.textContent = record.name;
+        const meta = document.createElement('small');
+        const type = trackingTypeMap[record.trackingType];
+        meta.textContent = [
+          muscles[record.muscle],
+          equipmentMap[record.equipment || 'other'],
+          type?.short || type?.label,
+        ].filter(Boolean).join(' · ');
+        copy.append(title, meta);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'icon-btn danger custom-saved-delete';
+        delBtn.setAttribute('aria-label', 'Eliminar ' + record.name);
+        delBtn.innerHTML = '<svg aria-hidden="true"><use href="#trash"/></svg>';
+        delBtn.onclick = () => onRequestDelete?.(record);
+
+        row.append(thumb, copy, delBtn);
+        return row;
+      }));
+    }
+
+    store.subscribe(() => {
+      if (dialog.open) renderExistingList();
+    });
 
     function showError(message = '') {
       errorEl.hidden = !message;
@@ -506,6 +574,7 @@ globalThis.FormaCustomExercises = (() => {
       updateTypeHint();
       showError('');
     };
+    equipmentSelect.onchange = () => showError('');
     primarySelect.onchange = () => {
       renderSecondaryChips();
       showError('');
@@ -520,6 +589,7 @@ globalThis.FormaCustomExercises = (() => {
         name: nameInput.value,
         muscle: primarySelect.value,
         secondaryMuscles: [...selectedSecondary],
+        equipment: equipmentSelect.value,
         trackingType: typeSelect.value,
         photo: photoData,
       }));
@@ -527,8 +597,9 @@ globalThis.FormaCustomExercises = (() => {
       if (!result.ok) {
         showError(result.error);
         if (result.field === 'name') nameInput.focus();
-        else if (result.field === 'muscle') primarySelect.focus();
         else if (result.field === 'trackingType') typeSelect.focus();
+        else if (result.field === 'equipment') equipmentSelect.focus();
+        else if (result.field === 'muscle') primarySelect.focus();
         return;
       }
       const created = result.exercise;
@@ -551,11 +622,13 @@ globalThis.FormaCustomExercises = (() => {
       selectedSecondary = new Set();
       nameInput.value = typeof initialName === 'string' ? initialName.trim().slice(0, maxNameLength) : '';
       typeSelect.value = 'weight_reps';
+      equipmentSelect.value = '';
       primarySelect.value = '';
       showError('');
       renderPhoto();
       updateTypeHint();
       renderSecondaryChips();
+      renderExistingList();
       dialog.showModal();
       dialog.scrollTop = 0;
     }

@@ -1,4 +1,4 @@
-globalThis.FormaPicker = function setupPicker(onSelect, { onCreateExercise } = {}) {
+globalThis.FormaPicker = function setupPicker(onSelect, { onCreateExercise, onDeleteExercise } = {}) {
   const byId = id => document.getElementById(id);
   const dialog = byId('exercisePicker');
   const titleEl = byId('pickerTitle');
@@ -181,9 +181,23 @@ globalThis.FormaPicker = function setupPicker(onSelect, { onCreateExercise } = {
     if (!buttons.has(id)) {
       const button = byId('exerciseOption').content.firstElementChild.cloneNode(true);
       button.value = id;
-      buttons.set(id, button);
+      if (exercise.custom && onDeleteExercise) {
+        const row = document.createElement('div');
+        row.className = 'exercise-option-row';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'icon-btn danger exercise-delete-btn';
+        del.value = id;
+        del.setAttribute('aria-label', 'Eliminar ' + exercise.name);
+        del.innerHTML = '<svg aria-hidden="true"><use href="#trash"/></svg>';
+        row.append(button, del);
+        buttons.set(id, row);
+      } else {
+        buttons.set(id, button);
+      }
     }
-    const button = buttons.get(id);
+    const itemNode = buttons.get(id);
+    const button = itemNode.matches('button.exercise-option') ? itemNode : itemNode.querySelector('button.exercise-option');
     const titleEl = button.querySelector('b');
     if (titleEl.textContent !== exercise.name) titleEl.textContent = exercise.name;
     const muscle = muscles[group.value || exercise.muscle];
@@ -191,7 +205,7 @@ globalThis.FormaPicker = function setupPicker(onSelect, { onCreateExercise } = {
     const gear = material.value ? equipment[material.value] : exercise.equipment.map(key => equipment[key]).join(' / ');
     const mode = exercise.observe ? 'Medición libre' : exercise.hold ? 'Isometría' : 'Análisis';
     const caption = exercise.custom
-      ? [muscle, customType?.label || 'Personalizado', 'Personalizado'].join(' · ')
+      ? [muscle, gear, customType?.short || customType?.label, 'Personalizado'].filter(Boolean).join(' · ')
       : [muscle, gear, mode].join(' · ');
     const thumbEl = button.querySelector('.exercise-thumb');
     FormaSearch.applyThumb(thumbEl, id, material.value);
@@ -200,7 +214,7 @@ globalThis.FormaPicker = function setupPicker(onSelect, { onCreateExercise } = {
       subtitle.textContent = caption;
     }
     button.setAttribute('aria-current', id === currentId ? 'true' : 'false');
-    return button;
+    return itemNode;
   }
 
   function render() {
@@ -343,24 +357,39 @@ globalThis.FormaPicker = function setupPicker(onSelect, { onCreateExercise } = {
       closeOptions(true);
     }
   };
-  list.onclick = event => select(event.target.closest('button'));
+  list.onclick = event => {
+    const delBtn = event.target.closest('.exercise-delete-btn');
+    if (delBtn) {
+      event.stopPropagation();
+      const details = FormaExercises[delBtn.value];
+      if (details) onDeleteExercise?.({ id: delBtn.value, name: details.name });
+      return;
+    }
+    select(event.target.closest('button.exercise-option'));
+  };
   search.onkeydown = event => {
     if (event.isComposing) return;
     if (event.key === 'Enter' && search.value.trim()) {
       event.preventDefault();
-      select(list.firstElementChild);
+      select(list.querySelector('button.exercise-option'));
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      list.firstElementChild?.focus();
+      list.querySelector('button.exercise-option')?.focus();
     }
   };
   list.onkeydown = event => {
-    const button = event.target;
-    if (event.key === 'ArrowDown') button.nextElementSibling?.focus();
-    else if (event.key === 'ArrowUp') (button.previousElementSibling || search).focus();
+    const items = [...list.querySelectorAll('button.exercise-option')];
+    const idx = items.indexOf(event.target);
+    if (idx < 0) return;
+    if (event.key === 'ArrowDown') items[idx + 1]?.focus();
+    else if (event.key === 'ArrowUp') (items[idx - 1] || search).focus();
     else return;
     event.preventDefault();
   };
 
-  return { open, refresh: () => { if (dialog.open) render(); } };
+  return {
+    open,
+    refresh: () => { if (dialog.open) render(); },
+    forget: id => { buttons.delete(id); },
+  };
 };

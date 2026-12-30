@@ -777,6 +777,11 @@
         <small id="customExerciseTypeHint" class="custom-field-hint"></small>
       </label>
 
+      <label class="field-block" for="customExerciseEquipment">
+        <span>Categoría (material)</span>
+        <select id="customExerciseEquipment"></select>
+      </label>
+
       <label class="field-block" for="customPrimaryMuscle">
         <span>Grupo muscular primario</span>
         <select id="customPrimaryMuscle"></select>
@@ -791,6 +796,14 @@
       </div>
 
       <p id="customExerciseError" role="alert" hidden></p>
+
+      <section id="customExerciseListWrap" class="custom-saved-section" hidden>
+        <div class="custom-saved-head">
+          <h3>Tus ejercicios creados</h3>
+          <span id="customExerciseCount" class="count-pill">0</span>
+        </div>
+        <div id="customExerciseList" class="custom-saved-list"></div>
+      </section>
     </div>
     <div class="custom-ex-footer">
       <button type="button" id="cancelCustomExercise" class="secondary">Cancelar</button>
