@@ -174,13 +174,29 @@
   gap: 0;
   width: 100%;
 }
+.history-entry-top {
+  width: 100%;
+  padding: 0;
+  text-align: left;
+}
+.history-entry-top > span:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.history-entry-top .history-date {
+  display: block;
+  text-align: left;
+}
 .history-entry-top b {
   display: block;
   margin-top: 3px;
   font-size: 18px;
   letter-spacing: -.025em;
   overflow-wrap: anywhere;
+  text-align: left;
 }
+.history-arrow { flex-shrink: 0 }
 .history-arrow svg { width: 17px; transform: rotate(-90deg); color: var(--muted) }
 .history-metrics {
   display: flex;
