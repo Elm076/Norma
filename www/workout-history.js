@@ -8,7 +8,21 @@ globalThis.FormaWorkoutHistory = (() => {
   const dayName = new Intl.DateTimeFormat('es-ES', { weekday: 'short' });
   const stamp = at => new Date(at).toDateString();
   const normalize = text => text.toLowerCase().normalize('NFD').replace(/\p{Mark}/gu, '').trim();
-  const labels = { rm: '1RM', kg: 'Peso máximo', volume: 'Volumen de serie' };
+  const labels = {
+    rm: '1RM',
+    kg: 'Peso máximo',
+    volume: 'Volumen de serie',
+    reps: 'Máx. repeticiones',
+    seconds: 'Mayor duración',
+    km: 'Mayor distancia',
+  };
+
+  function formatMark(key, value) {
+    if (key === 'reps') return value + ' reps';
+    if (key === 'seconds') return FormaWorkout.formatDuration(value);
+    if (key === 'km') return kg(value) + ' km';
+    return kg(value) + ' kg';
+  }
 
   function node(tag, className = '', value = '') {
     const el = document.createElement(tag);
@@ -38,7 +52,7 @@ globalThis.FormaWorkoutHistory = (() => {
 
   function marksText(marks) {
     return Object.entries(labels).filter(([key]) => marks?.[key] > 0)
-      .map(([key, label]) => label + ' ' + kg(marks[key]) + ' kg').join(' · ');
+      .map(([key, label]) => label + ' ' + formatMark(key, marks[key])).join(' · ');
   }
 
   function muscleChart(parts, compact = false) {
@@ -129,7 +143,7 @@ globalThis.FormaWorkoutHistory = (() => {
       content.append(node('h3', 'gold-heading', 'Récord personal'));
       for (const [key, value] of Object.entries(set.records)) {
         const line = node('div', 'mark-detail');
-        line.append(metric('trophy', labels[key]), node('b', '', kg(value) + ' kg'));
+        line.append(metric('trophy', labels[key]), node('b', '', formatMark(key, value)));
         content.append(line);
       }
     }
@@ -203,24 +217,55 @@ globalThis.FormaWorkoutHistory = (() => {
   function setTable(sets, exercise) {
     const table = node('table', 'logged-sets');
     const head = table.createTHead().insertRow();
-    const measure = sets.every(set => set.seconds) ? 'Seg.' : 'Reps';
-    for (const title of ['Serie', 'kg', measure, 'RIR', '1RM (kg)']) head.append(node('th', '', title));
+    const details = FormaExercises[exercise];
+    const tracking = details?.custom
+      ? (details.trackingType || 'weight_reps')
+      : sets.every(set => set.km != null && set.seconds != null) ? 'distance_duration'
+      : sets.every(set => set.km != null) ? 'weight_distance'
+      : sets.every(set => set.seconds != null && set.kg == null) ? 'duration'
+      : sets.every(set => set.reps != null && set.kg == null) ? 'bodyweight_reps'
+      : null;
+
+    let columns;
+    let extract;
+    if (tracking === 'distance_duration') {
+      columns = ['Serie', 'km', 'Duración'];
+      extract = set => [set.number, kg(set.km), FormaWorkout.formatDuration(set.seconds)];
+    } else if (tracking === 'weight_distance') {
+      columns = ['Serie', 'kg', 'km'];
+      extract = set => [set.number, kg(set.kg), kg(set.km)];
+    } else if (tracking === 'duration') {
+      columns = ['Serie', 'Duración'];
+      extract = set => [set.number, FormaWorkout.formatDuration(set.seconds)];
+    } else if (tracking === 'weight_duration') {
+      columns = ['Serie', 'kg', 'Duración'];
+      extract = set => [set.number, kg(set.kg), FormaWorkout.formatDuration(set.seconds)];
+    } else if (tracking === 'bodyweight_reps') {
+      columns = ['Serie', 'Reps', 'RIR'];
+      extract = set => [set.number, set.reps ?? '—', set.rir || '—'];
+    } else {
+      const measure = sets.every(set => set.seconds) ? 'Seg.' : 'Reps';
+      const kgTitle = tracking === 'weighted_bodyweight' ? '+kg' : 'kg';
+      columns = ['Serie', kgTitle, measure, 'RIR', '1RM (kg)'];
+      extract = set => [set.number, kg(set.kg), set.seconds ?? set.reps ?? '—', set.rir || '—', kg(set.rm)];
+    }
+
+    for (const title of columns) head.append(node('th', '', title));
     const body = table.createTBody();
     for (const set of sets) {
       const row = body.insertRow();
-      const values = [set.number, kg(set.kg), set.seconds ?? set.reps ?? '—', set.rir || '—', kg(set.rm)];
-      for (const value of values) row.insertCell().textContent = value;
+      for (const value of extract(set)) row.insertCell().textContent = value;
       if (set.records) row.cells[0].replaceChildren(detailButton(exercise, set, true));
       if (set.analysis) {
         const cell = body.insertRow().insertCell();
-        cell.colSpan = 5;
+        cell.colSpan = columns.length;
         cell.append(detailButton(exercise, set, false));
       }
     }
     return table;
   }
 
-  function mount({ store, exercises, makeStepVisual, buildHevyPlan }) {
+  function mount({ store, exercises, makeStepVisual, buildHevyPlan, onWorkoutUpdated }) {
     const modal = byId('setDetails');
     modal.querySelector('button').onclick = () => modal.close();
     modal.onclose = () => {
@@ -235,6 +280,8 @@ globalThis.FormaWorkoutHistory = (() => {
     const find = byId('findWorkouts');
     const dialog = byId('workoutHistory');
     const content = byId('workoutHistoryContent');
+    const editBtn = byId('editWorkoutBtn');
+    const closeBtn = byId('closeWorkoutHistory');
     const name = id => exercises[id]?.name || 'Ejercicio anterior';
     let history = [];
     let filtered = [];
@@ -251,10 +298,436 @@ globalThis.FormaWorkoutHistory = (() => {
       if (!dialog.open) dialog.showModal();
       dialog.scrollTop = 0;
     }
-    dialog.querySelector('button').onclick = () => dialog.close();
+    closeBtn.onclick = () => dialog.close();
+    dialog.onclose = () => {
+      editBtn.hidden = true;
+      editBtn.onclick = null;
+    };
+
+    function askConfirm(title, text, action, onAccept, danger = false) {
+      const confirmDialog = byId('workoutConfirm');
+      byId('workoutConfirmTitle').textContent = title;
+      byId('workoutConfirmText').textContent = text;
+      const commentWrap = byId('workoutCommentWrap');
+      if (commentWrap) commentWrap.hidden = true;
+      const accept = byId('workoutAccept');
+      accept.textContent = action;
+      accept.className = danger ? 'workout-red' : 'workout-blue';
+      accept.onclick = () => {
+        confirmDialog.close();
+        onAccept();
+      };
+      confirmDialog.showModal();
+    }
+
+    async function executeDeleteWorkout(workout, onError) {
+      dialog.inert = true;
+      const result = await store.commit(store.deleteWorkout(workout.id));
+      dialog.inert = false;
+      if (!result.ok) {
+        onError?.(result.error);
+        return;
+      }
+      if (result.removedVideos?.length && globalThis.FormaWorkoutMedia?.remove) {
+        await Promise.allSettled(result.removedVideos.map(key => FormaWorkoutMedia.remove(key)));
+      }
+      dialog.close();
+      refresh();
+      onWorkoutUpdated?.();
+      const status = byId('workoutResult');
+      if (status) {
+        status.textContent = 'Entrenamiento eliminado del historial.';
+        status.hidden = false;
+      }
+    }
+
+    function requestDeleteWorkout(workout, onError) {
+      if (!workout?.id) return;
+      askConfirm(
+        '¿Eliminar entrenamiento?',
+        workout.name + ' · ' + fullDate.format(workout.at) + ' (' + series(workout.count) + '). Se quitará de tu historial y se actualizarán tus estadísticas y marcas.',
+        'Continuar',
+        () => {
+          askConfirm(
+            '¿Confirmas que quieres eliminarlo?',
+            'Esta acción eliminará «' + workout.name + '» de forma permanente junto con sus vídeos asociados y no se puede deshacer.',
+            'Sí, eliminar',
+            () => executeDeleteWorkout(workout, onError),
+            true
+          );
+        },
+        true
+      );
+    }
+
+    function deleteWorkoutButton(workout, onError) {
+      const box = node('div', 'history-danger-zone');
+      const btn = node('button', 'history-delete-workout');
+      btn.type = 'button';
+      btn.innerHTML = '<svg aria-hidden="true"><use href="#trash"/></svg>Eliminar entrenamiento';
+      btn.onclick = () => requestDeleteWorkout(workout, onError);
+      box.append(btn);
+      return box;
+    }
+
+    function editWorkout(workout) {
+      editBtn.hidden = true;
+      editBtn.onclick = null;
+
+      const resolveTracking = item => {
+        const details = exercises[item.exercise];
+        if (details?.custom) return details.trackingType || 'weight_reps';
+        if (item.sets.length && item.sets.every(set => set.km != null && set.seconds != null)) return 'distance_duration';
+        if (item.sets.length && item.sets.every(set => set.km != null)) return 'weight_distance';
+        if (item.sets.length && item.sets.every(set => set.seconds != null && set.kg == null)) return 'duration';
+        if (item.sets.length && item.sets.every(set => set.seconds != null)) return 'weight_duration';
+        if (item.sets.length && item.sets.every(set => set.reps != null && set.kg == null)) return 'bodyweight_reps';
+        return 'weight_reps';
+      };
+
+      const hasDuration = Number.isFinite(workout.durationMs);
+      const totalSeconds = hasDuration ? Math.max(0, Math.floor(workout.durationMs / 1000)) : null;
+      const draft = {
+        hours: hasDuration ? String(Math.floor(totalSeconds / 3600)) : '',
+        minutes: hasDuration ? String(Math.floor((totalSeconds % 3600) / 60)) : '',
+        seconds: hasDuration ? String(totalSeconds % 60) : '',
+        comment: workout.comment || '',
+        items: workout.items.map(item => {
+          const trackingType = resolveTracking(item);
+          return {
+            slot: item.slot,
+            exercise: item.exercise,
+            notes: item.notes || '',
+            trackingType,
+            sets: item.sets.map(set => ({
+              ...(set.kg != null || ['weight_reps', 'weighted_bodyweight', 'weight_duration', 'weight_distance'].includes(trackingType)
+                ? { kg: set.kg == null ? '' : String(set.kg).replace('.', ',') } : {}),
+              ...(set.reps != null || ['weight_reps', 'bodyweight_reps', 'weighted_bodyweight'].includes(trackingType)
+                ? { reps: set.reps == null ? '' : String(set.reps) } : {}),
+              ...(set.seconds != null || ['duration', 'weight_duration', 'distance_duration'].includes(trackingType)
+                ? { seconds: set.seconds == null ? '' : (set.seconds >= 60 ? FormaWorkout.clock(set.seconds * 1000) : String(set.seconds)) } : {}),
+              ...(set.km != null || ['distance_duration', 'weight_distance'].includes(trackingType)
+                ? { km: set.km == null ? '' : String(set.km).replace('.', ',') } : {}),
+              rir: set.rir == null ? '' : String(set.rir),
+              goal: set.goal,
+              analysis: set.analysis,
+            })),
+          };
+        }),
+      };
+
+      const form = node('div', 'history-edit-form');
+      form.append(node('p', 'history-date', 'Editando · ' + fullDate.format(workout.at)));
+
+      // Duración del entrenamiento
+      const durationSection = node('section', 'history-edit-section');
+      durationSection.append(node('h3', '', 'Duración del entrenamiento'));
+      const durationGrid = node('div', 'history-duration-grid');
+      const durationFields = [
+        ['hours', 'Horas', '0'],
+        ['minutes', 'Minutos', '00'],
+        ['seconds', 'Segundos', '00'],
+      ];
+      for (const [key, labelText, placeholder] of durationFields) {
+        const label = node('label', 'history-duration-field');
+        label.append(node('span', '', labelText));
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.name = key;
+        input.className = 'set-input';
+        input.inputMode = 'numeric';
+        input.maxLength = 2;
+        input.autocomplete = 'off';
+        input.placeholder = placeholder;
+        input.value = draft[key];
+        input.setAttribute('aria-label', labelText + ' de duración');
+        input.oninput = () => {
+          input.removeAttribute('aria-invalid');
+          draft[key] = input.value;
+          showError('');
+        };
+        input.onfocus = () => input.select();
+        label.append(input);
+        durationGrid.append(label);
+      }
+      durationSection.append(durationGrid, node('small', 'history-edit-hint', 'Deja los tres campos vacíos si prefieres no registrar duración.'));
+      form.append(durationSection);
+
+      // Comentario del entrenamiento
+      const commentSection = node('section', 'history-edit-section');
+      const commentLabel = node('label', 'workout-comment-field');
+      commentLabel.append(node('span', '', 'Comentario del entrenamiento'));
+      const commentInput = document.createElement('textarea');
+      commentInput.className = 'history-edit-comment';
+      commentInput.maxLength = 4000;
+      commentInput.rows = 3;
+      commentInput.placeholder = 'Sensaciones, energía, molestias o notas de la sesión…';
+      commentInput.value = draft.comment;
+      commentInput.oninput = () => {
+        draft.comment = commentInput.value;
+        showError('');
+      };
+      commentLabel.append(commentInput);
+      commentSection.append(commentLabel);
+      form.append(commentSection);
+
+      // Aviso de deshacer borrado temporal antes de guardar
+      const undoBar = node('div', 'history-edit-undo');
+      undoBar.hidden = true;
+      const undoText = node('span');
+      const undoBtn = node('button', '', 'Deshacer');
+      undoBtn.type = 'button';
+      undoBar.append(undoText, undoBtn);
+      form.append(undoBar);
+
+      function showUndo(text, restore) {
+        undoBar.hidden = !text;
+        undoText.textContent = text;
+        undoBtn.onclick = restore ? () => {
+          undoBar.hidden = true;
+          restore();
+        } : null;
+      }
+
+      const exercisesBox = node('div', 'history-edit-exercises');
+      form.append(exercisesBox);
+
+      const errorEl = node('p', 'history-edit-error');
+      errorEl.id = 'workoutEditError';
+      errorEl.setAttribute('role', 'alert');
+      errorEl.hidden = true;
+      form.append(errorEl);
+
+      function showError(message = '') {
+        errorEl.hidden = !message;
+        errorEl.textContent = message;
+      }
+
+      form.append(deleteWorkoutButton(workout, showError));
+
+      function renderExercises() {
+        exercisesBox.replaceChildren();
+        if (!draft.items.length) {
+          exercisesBox.append(node('p', 'history-edit-empty', 'No quedan ejercicios. Deshaz el cambio o cancela para conservar el entrenamiento original.'));
+          return;
+        }
+        draft.items.forEach((item, exIndex) => {
+          const card = node('section', 'history-edit-exercise');
+          const head = node('div', 'history-edit-exercise-head');
+          const exName = name(item.exercise);
+          const titleWrap = node('div', 'history-edit-exercise-title');
+          titleWrap.append(makeStepVisual(item.exercise, exIndex, 'draft-thumb'), node('b', '', exName));
+
+          const delEx = node('button', 'icon-btn danger history-delete-exercise');
+          delEx.type = 'button';
+          delEx.setAttribute('aria-label', 'Eliminar ' + exName);
+          delEx.innerHTML = '<svg aria-hidden="true"><use href="#trash"/></svg>';
+          delEx.onclick = () => {
+            const removed = draft.items.splice(exIndex, 1)[0];
+            showError('');
+            showUndo('Ejercicio eliminado', () => {
+              draft.items.splice(exIndex, 0, removed);
+              renderExercises();
+            });
+            renderExercises();
+          };
+          head.append(titleWrap, delEx);
+          card.append(head);
+
+          const table = node('div', 'history-edit-sets');
+          const type = item.trackingType || 'weight_reps';
+          const editCols = type === 'duration' ? ['seconds']
+            : type === 'bodyweight_reps' ? ['reps', 'rir']
+            : type === 'weight_duration' ? ['kg', 'seconds']
+            : type === 'distance_duration' ? ['km', 'seconds']
+            : type === 'weight_distance' ? ['kg', 'km']
+            : ['kg', 'reps', 'rir'];
+          const totalCols = editCols.length + 2;
+          const colLabels = {
+            kg: type === 'weighted_bodyweight' ? '+kg' : 'kg',
+            reps: 'Reps',
+            seconds: 'Tiempo',
+            km: 'km',
+            rir: 'RIR',
+          };
+          const rowHead = node('div', 'history-edit-row history-edit-row-head');
+          rowHead.dataset.cols = String(totalCols);
+          rowHead.setAttribute('aria-hidden', 'true');
+          for (const col of ['Serie', ...editCols.map(c => colLabels[c]), '']) rowHead.append(node('span', '', col));
+          table.append(rowHead);
+
+          item.sets.forEach((set, setIndex) => {
+            const row = node('div', 'history-edit-row');
+            row.dataset.cols = String(totalCols);
+            row.dataset.item = String(exIndex);
+            row.dataset.set = String(setIndex);
+            row.append(node('span', 'history-edit-num', String(setIndex + 1)));
+
+            const makeField = field => {
+              if (field === 'rir') {
+                const rirSelect = document.createElement('select');
+                rirSelect.name = 'rir';
+                rirSelect.className = 'set-select';
+                rirSelect.setAttribute('aria-label', 'RIR · serie ' + (setIndex + 1) + ' de ' + exName);
+                rirSelect.add(new Option('–', ''));
+                for (const option of FormaRoutines.rirOptions) {
+                  rirSelect.add(new Option(option.label, option.value));
+                }
+                rirSelect.value = set.rir ?? '';
+                rirSelect.onchange = () => {
+                  rirSelect.removeAttribute('aria-invalid');
+                  set.rir = rirSelect.value;
+                  showError('');
+                };
+                return rirSelect;
+              }
+              const input = document.createElement('input');
+              input.type = 'text';
+              input.name = field;
+              input.className = 'set-input';
+              input.autocomplete = 'off';
+              if (field === 'kg') {
+                input.inputMode = 'decimal';
+                input.maxLength = 6;
+                input.placeholder = '0';
+                input.setAttribute('aria-label', (type === 'weighted_bodyweight' ? 'Peso añadido en kg' : 'Peso en kg') + ' · serie ' + (setIndex + 1) + ' de ' + exName);
+              } else if (field === 'km') {
+                input.inputMode = 'decimal';
+                input.maxLength = 6;
+                input.placeholder = '0,0';
+                input.setAttribute('aria-label', 'Kilómetros · serie ' + (setIndex + 1) + ' de ' + exName);
+              } else if (field === 'seconds') {
+                input.inputMode = 'text';
+                input.maxLength = 8;
+                input.placeholder = '00:45';
+                input.setAttribute('aria-label', 'Duración · serie ' + (setIndex + 1) + ' de ' + exName);
+              } else {
+                input.inputMode = 'numeric';
+                input.maxLength = 3;
+                input.placeholder = '–';
+                input.setAttribute('aria-label', 'Repeticiones · serie ' + (setIndex + 1) + ' de ' + exName);
+              }
+              input.value = set[field] ?? '';
+              input.oninput = () => {
+                input.removeAttribute('aria-invalid');
+                set[field] = input.value;
+                showError('');
+              };
+              input.onfocus = () => input.select();
+              return input;
+            };
+
+            const delSet = node('button', 'icon-btn danger history-delete-set');
+            delSet.type = 'button';
+            delSet.setAttribute('aria-label', 'Eliminar serie ' + (setIndex + 1) + ' de ' + exName);
+            delSet.innerHTML = '<svg aria-hidden="true"><use href="#trash"/></svg>';
+            delSet.onclick = () => {
+              const removedSet = item.sets.splice(setIndex, 1)[0];
+              const removedExercise = !item.sets.length ? draft.items.splice(exIndex, 1)[0] : null;
+              showError('');
+              showUndo(removedExercise ? 'Ejercicio eliminado al quitar su última serie' : 'Serie eliminada', () => {
+                if (removedExercise) {
+                  removedExercise.sets.splice(setIndex, 0, removedSet);
+                  draft.items.splice(exIndex, 0, removedExercise);
+                } else {
+                  item.sets.splice(setIndex, 0, removedSet);
+                }
+                renderExercises();
+              });
+              renderExercises();
+            };
+
+            row.append(...editCols.map(makeField), delSet);
+            table.append(row);
+          });
+
+          card.append(table);
+          exercisesBox.append(card);
+        });
+      }
+
+      renderExercises();
+
+      const actions = node('div', 'workout-actions history-edit-actions');
+      const cancelBtn = node('button', 'workout-light', 'Cancelar');
+      cancelBtn.type = 'button';
+      cancelBtn.onclick = () => showWorkout(workout);
+
+      const saveBtn = node('button', 'workout-blue', 'Guardar cambios');
+      saveBtn.type = 'button';
+      saveBtn.onclick = async () => {
+        showError('');
+        const hRaw = draft.hours.trim();
+        const mRaw = draft.minutes.trim();
+        const sRaw = draft.seconds.trim();
+        let durationMs = null;
+        if (hRaw || mRaw || sRaw) {
+          const parsePart = (text, max) => {
+            if (!text) return 0;
+            if (!/^\d{1,2}$/.test(text)) return NaN;
+            const value = Number(text);
+            return value <= max ? value : NaN;
+          };
+          const h = parsePart(hRaw, 99);
+          const m = parsePart(mRaw, 59);
+          const s = parsePart(sRaw, 59);
+          if (Number.isNaN(h) || Number.isNaN(m) || Number.isNaN(s)) {
+            const badKey = Number.isNaN(h) ? 'hours' : Number.isNaN(m) ? 'minutes' : 'seconds';
+            showError('Revisa la duración: usa horas (0–99), minutos (0–59) y segundos (0–59).');
+            const badInput = durationGrid.querySelector('[name="' + badKey + '"]');
+            badInput?.setAttribute('aria-invalid', 'true');
+            badInput?.focus();
+            return;
+          }
+          durationMs = (h * 3600 + m * 60 + s) * 1000;
+        }
+
+        dialog.inert = true;
+        const result = await store.commit(store.updateWorkout(workout.id, {
+          durationMs,
+          comment: draft.comment,
+          items: draft.items,
+        }));
+        dialog.inert = false;
+
+        if (!result.ok) {
+          showError(result.error);
+          if (result.itemIndex != null && result.setIndex != null && result.field) {
+            const invalid = exercisesBox.querySelector(
+              '.history-edit-row[data-item="' + result.itemIndex + '"][data-set="' + result.setIndex + '"] [name="' + result.field + '"]'
+            );
+            invalid?.setAttribute('aria-invalid', 'true');
+            invalid?.focus();
+          }
+          return;
+        }
+
+        if (result.removedVideos?.length && globalThis.FormaWorkoutMedia?.remove) {
+          await Promise.allSettled(result.removedVideos.map(key => FormaWorkoutMedia.remove(key)));
+        }
+        refresh();
+        onWorkoutUpdated?.();
+        const updated = history.find(entry => entry.id === workout.id);
+        if (updated) showWorkout(updated);
+        else dialog.close();
+      };
+
+      actions.append(cancelBtn, saveBtn);
+      form.append(actions);
+
+      content.replaceChildren(form);
+      show(workout.name);
+    }
 
     function showWorkout(workout, scroll = 0) {
+      editBtn.hidden = !workout.id;
+      editBtn.onclick = workout.id ? () => editWorkout(workout) : null;
       content.replaceChildren(node('p', 'history-date', fullDate.format(workout.at)), metrics(workout));
+      if (workout.comment) {
+        const commentBox = node('section', 'history-workout-comment');
+        commentBox.append(node('h3', '', 'Comentario del entrenamiento'), node('p', '', workout.comment));
+        content.append(commentBox);
+      }
       content.append(muscleChart(FormaInsights.distribution([workout])));
       const displayed = new Set();
       workout.items.forEach((item, index) => {
@@ -279,11 +752,23 @@ globalThis.FormaWorkoutHistory = (() => {
         section.append(setTable(item.sets, item.exercise));
         content.append(section);
       });
+      if (workout.id) {
+        const detailError = node('p', 'history-edit-error');
+        detailError.setAttribute('role', 'alert');
+        detailError.hidden = true;
+        const showDetailError = msg => {
+          detailError.hidden = !msg;
+          detailError.textContent = msg;
+        };
+        content.append(detailError, deleteWorkoutButton(workout, showDetailError));
+      }
       show(workout.name);
       dialog.scrollTop = scroll;
     }
 
     function showExercise(item, back) {
+      editBtn.hidden = true;
+      editBtn.onclick = null;
       const marks = marksText(store.getBests()[item.exercise]);
       content.replaceChildren(node('h3', '', 'Mejores marcas'), node('p', 'history-records', marks || 'Aún no hay marcas guardadas.'));
       if (back) {
@@ -317,6 +802,9 @@ globalThis.FormaWorkoutHistory = (() => {
       arrow.innerHTML = '<svg aria-hidden="true"><use href="#chevron"/></svg>';
       top.append(heading, arrow);
       button.append(top, metrics(workout));
+      if (workout.comment) {
+        button.append(node('span', 'history-comment-snippet', workout.comment));
+      }
       const preview = node('span', 'history-preview');
       const items = workout.items.slice(0, 3);
       for (const item of items) {
@@ -344,6 +832,7 @@ globalThis.FormaWorkoutHistory = (() => {
     function filterWorkouts() {
       const query = normalize(filter.value);
       filtered = query ? history.filter(workout => normalize(workout.name).includes(query) ||
+        normalize(workout.comment || '').includes(query) ||
         workout.items.some(item => normalize(name(item.exercise)).includes(query))) : history;
       byId('workoutTotal').textContent = filtered.length;
       byId('noMatchingWorkouts').hidden = !query || filtered.length > 0;
