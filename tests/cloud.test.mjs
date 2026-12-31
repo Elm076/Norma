@@ -10,7 +10,7 @@ import '../www/workout.js';
 import '../www/series.js';
 import '../www/routines.js';
 import '../www/cloud.js';
-import '../www/custom-exercises.js';
+import '../www/photo-crop.js';
 import '../www/profile.js';
 
 function memoryStorage(initial = {}) {
@@ -274,8 +274,10 @@ test('el editor conserva el borrador durante la sincronización y permite guarda
   assert.equal(el('profileWeight')['aria-invalid'], 'true');
   assert.equal(client.getPendingCount(), 0);
   el('profileWeight').value = '70,3';
-  t.mock.method(FormaCustomExercises, 'compressPhoto', async (file, size) => {
+  const crop = t.mock.method(FormaPhotoCrop, 'edit', async (file, { owner, size, round }) => {
+    assert.equal(owner, el('profileEditor'));
     assert.equal(size, 320);
+    assert.equal(round, true);
     return avatar;
   });
   el('profilePhotoGallery').files = [{ type: 'image/jpeg', size: 2048 }];
@@ -292,9 +294,18 @@ test('el editor conserva el borrador durante la sincronización y permite guarda
   assert.equal(el('accountHeight').textContent, '170 cm');
   assert.equal(el('accountWeight').textContent, '70,3 kg');
   assert.equal(el('accountAvatar').src, avatar);
+  el('viewProfilePhoto').onclick();
+  assert.equal(el('profilePhotoDialog').open, true);
+  assert.equal(el('profilePhotoFull').src, avatar);
+  el('closeProfilePhoto').onclick();
+  assert.equal(el('profilePhotoDialog').open, false);
+  assert.equal(el('profilePhotoFull').src, undefined);
   await advance(500);
   assert.equal(server.tables.profiles.get(user.id).avatar_data_url, avatar);
   el('editProfileBtn').onclick();
+  crop.mock.mockImplementationOnce(async () => null);
+  await el('profilePhotoGallery').onchange();
+  assert.equal(el('profilePreview').src, avatar);
   el('removeProfilePhoto').onclick();
   el('profileHeight').value = '180';
   el('cancelProfileEditor').onclick();
@@ -309,6 +320,7 @@ test('el editor conserva el borrador durante la sincronización y permite guarda
   assert.equal(server.tables.profiles.get(user.id).avatar_data_url, null);
   assert.equal(server.tables.profiles.get(user.id).weight_kg, null);
   assert.equal(el('accountInitials').hidden, false);
+  assert.equal(el('viewProfilePhoto').disabled, true);
 });
 
 test('el perfil sobrevive al reinicio sin conexión y fusiona cambios independientes de dos móviles', async () => {

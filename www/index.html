@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="workout.css">
   <script defer src="hevy.js"></script>
   <script defer src="exercises.js"></script>
+  <script defer src="photo-crop.js"></script>
   <script defer src="custom-exercises.js"></script>
   <script defer src="search.js"></script>
   <script defer src="picker.js"></script>
@@ -453,10 +454,10 @@
       <div id="profileAccount" class="profile-stack" hidden>
         <div class="card account-card">
           <div class="account-head">
-            <span class="account-avatar" aria-hidden="true">
-              <span id="accountInitials"></span>
+            <button type="button" class="account-avatar" id="viewProfilePhoto" aria-label="Ampliar foto de perfil" aria-haspopup="dialog" aria-controls="profilePhotoDialog" disabled>
+              <span id="accountInitials" aria-hidden="true"></span>
               <img id="accountAvatar" alt="" hidden>
-            </span>
+            </button>
             <div class="account-meta">
               <strong id="accountTitle"></strong>
               <span id="accountFullName" hidden></span>
@@ -666,6 +667,37 @@
       </button>
     </div>
   </nav>
+
+  <dialog id="photoCropDialog" aria-labelledby="photoCropTitle">
+    <div class="dialog-heading">
+      <h2 id="photoCropTitle" tabindex="-1" autofocus>Recortar foto</h2>
+      <button type="button" class="round" id="closePhotoCrop" aria-label="Cerrar recorte"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <p id="photoCropHint">Arrastra la foto para encuadrarla. Ajusta el zoom con el deslizador o con dos dedos.</p>
+    <div id="photoCropStage" tabindex="0" role="group" aria-label="Encuadre de la foto. Usa las flechas para moverla." aria-describedby="photoCropHint">
+      <canvas id="photoCropCanvas" width="512" height="512" aria-hidden="true"></canvas>
+    </div>
+    <div class="photo-crop-controls">
+      <label class="photo-crop-zoom">
+        <span>Zoom <span id="photoCropZoomValue" aria-hidden="true">100%</span></span>
+        <input id="photoCropZoom" type="range" min="100" max="400" value="100">
+      </label>
+      <button type="button" class="secondary" id="resetPhotoCrop">Restablecer</button>
+    </div>
+    <p id="photoCropError" class="auth-feedback" data-tone="error" role="alert" hidden></p>
+    <div class="profile-form-buttons">
+      <button type="button" class="secondary" id="cancelPhotoCrop">Cancelar</button>
+      <button type="button" class="primary" id="applyPhotoCrop">Usar recorte</button>
+    </div>
+  </dialog>
+
+  <dialog id="profilePhotoDialog" aria-labelledby="profilePhotoTitle">
+    <div class="dialog-heading">
+      <h2 id="profilePhotoTitle">Foto de perfil</h2>
+      <button type="button" class="round" id="closeProfilePhoto" aria-label="Cerrar foto de perfil" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <img id="profilePhotoFull" alt="Foto de perfil ampliada">
+  </dialog>
 
   <dialog id="history" aria-labelledby="historyTitle">
     <div class="dialog-heading">

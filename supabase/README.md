@@ -19,7 +19,7 @@ La aplicación está lista para funcionar en modo **Local-First** (como invitado
 
 El nombre de usuario es el alias visible de Norma (`display_name`). El inicio de sesión sigue usando el proveedor de identidad o el correo. El editor permite modificar el nombre completo, el sexo, la altura y el peso. Al vaciar un valor opcional se guarda `null`.
 
-La app recorta la foto al centro y la convierte a JPEG de 320 × 320 píxeles. La copia reducida se guarda en `avatar_data_url` dentro de la fila privada del perfil, con la política `own_profile`. Se sincroniza únicamente cuando cambia el perfil. El archivo original permanece en el dispositivo. Si falta la migración 003, los datos nuevos quedan pendientes en el dispositivo y la app sigue sincronizando los entrenamientos.
+La app convierte el recorte elegido por el usuario a JPEG de 320 × 320 píxeles. La copia reducida se guarda en `avatar_data_url` dentro de la fila privada del perfil, con la política `own_profile`. Se sincroniza únicamente cuando cambia el perfil. El archivo original permanece en el dispositivo. Si falta la migración 003, los datos nuevos quedan pendientes en el dispositivo y la app sigue sincronizando los entrenamientos.
 
 ### Si ya funciona el acceso con Google y aparece `permission denied for table profiles`
 

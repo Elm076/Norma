@@ -110,8 +110,8 @@ globalThis.FormaProfile = (() => {
         showError();
         preview();
         try {
-          if (file.size > 20 * 1024 * 1024) throw new Error('Elige una imagen de hasta 20 MB.');
-          current.avatar = await FormaCustomExercises.compressPhoto(file, 320);
+          const crop = await FormaPhotoCrop.edit(file, { owner: dialog, size: 320, round: true, maxLength: 160000 });
+          if (crop && draft === current && dialog.open) current.avatar = crop;
         } catch (err) {
           if (draft === current && dialog.open) showError(err.message || 'No se pudo preparar la foto.');
         } finally {
@@ -174,6 +174,9 @@ globalThis.FormaProfile = (() => {
     const authSubmit = byId('authSubmit');
 
     const avatarEl = byId('accountAvatar');
+    const viewPhoto = byId('viewProfilePhoto');
+    const photoDialog = byId('profilePhotoDialog');
+    const photoFull = byId('profilePhotoFull');
     const accountTitle = byId('accountTitle');
     const accountEmail = byId('accountEmail');
     const accountProvider = byId('accountProvider');
@@ -196,6 +199,17 @@ globalThis.FormaProfile = (() => {
 
     let authMode = 'signin';
     let busy = false;
+
+    viewPhoto.onclick = () => {
+      const { session, sync } = cloud.getState();
+      if (!session || !sync.profile.avatar || photoDialog.open) return;
+      photoFull.src = sync.profile.avatar;
+      photoDialog.showModal();
+    };
+    byId('closeProfilePhoto').onclick = () => photoDialog.close();
+    photoDialog.onclose = () => {
+      if (!photoDialog.open) photoFull.removeAttribute('src');
+    };
 
     function setFeedback(message = '', tone = 'info') {
       authFeedback.hidden = !message;
@@ -239,6 +253,12 @@ globalThis.FormaProfile = (() => {
     function render(state = cloud.getState()) {
       const signedIn = Boolean(state.session);
       checkEditorSession(state.session?.user);
+      const photo = signedIn ? state.sync.profile.avatar : null;
+      viewPhoto.disabled = !photo;
+      if (photoDialog.open) {
+        if (!photo) photoDialog.close();
+        else if (photoFull.src !== photo) photoFull.src = photo;
+      }
       guestPanel.hidden = signedIn;
       accountPanel.hidden = !signedIn;
       setupNotice.hidden = state.configured;

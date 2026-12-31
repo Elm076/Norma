@@ -2664,6 +2664,52 @@ html:has(dialog[open]) { overflow: hidden }
   padding: 14px var(--gutter) 16px;
 }
 .profile-form-buttons button { min-height: 46px; height: auto; padding: 10px 6px; font-size: 14px }
+#viewProfilePhoto:disabled { opacity: 1 }
+#viewProfilePhoto:enabled:hover { box-shadow: 0 0 0 3px var(--border-strong) }
+#profilePhotoDialog { width: min(92vw, 500px); max-height: 92dvh; padding: clamp(14px, 4vw, 22px) }
+#profilePhotoFull {
+  display: block;
+  width: 100%;
+  max-height: 74dvh;
+  margin: 14px auto 0;
+  border-radius: var(--radius);
+  object-fit: contain;
+}
+
+#photoCropDialog { --gutter: clamp(14px, 4vw, 22px); max-height: 94dvh; padding: var(--gutter) }
+#photoCropDialog .dialog-heading button, #profilePhotoDialog .dialog-heading button { flex-shrink: 0 }
+#photoCropHint { font-size: 13px; margin: 4px 0 12px }
+#photoCropStage {
+  position: relative;
+  width: min(100%, 51dvh, 360px);
+  margin-inline: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--inset);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#photoCropStage[data-dragging] { cursor: grabbing }
+#photoCropStage canvas { display: block; width: 100%; height: 100%; pointer-events: none }
+#photoCropStage::after {
+  content: "";
+  position: absolute;
+  inset: 0.5px;
+  border: 1px solid #fff;
+  pointer-events: none;
+}
+#photoCropStage[data-shape="circle"]::after {
+  border-radius: 50%;
+  box-shadow: 0 0 0 200px rgb(0 0 0 / 60%);
+}
+.photo-crop-controls { display: flex; align-items: flex-end; gap: 12px; margin-top: 12px }
+.photo-crop-zoom { flex: 1; min-width: 0; font-size: 13px; font-weight: 600 }
+.photo-crop-zoom > span { display: flex; justify-content: space-between; gap: 8px }
+#photoCropZoom { width: 100%; display: block; height: 34px; margin: 0; accent-color: var(--action) }
+#resetPhotoCrop { width: auto; height: 36px; padding: 0 12px; font-size: 13px }
+#photoCropDialog .profile-form-buttons { margin-top: 10px; padding: 12px 0 0 }
 @media (max-width: 345px) {
   .profile-photo-row .account-avatar { width: 60px; height: 60px }
   .profile-photo-row { gap: 10px }

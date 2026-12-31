@@ -1,8 +1,8 @@
-const cacheName = 'forma-v31';
+const cacheName = 'forma-v32';
 const shell = [
   './index.html', './style.css', './workout.css', './workout.js', './workout-storage.js',
   './workout-insights.js', './workout-media.js', './workout-history.js', './workout-view.js',
-  './app.js', './capture.js', './hevy.js', './exercises.js', './custom-exercises.js', './motion.js',
+  './app.js', './capture.js', './hevy.js', './exercises.js', './photo-crop.js', './custom-exercises.js', './motion.js',
   './picker.js', './search.js', './performance.js', './series.js', './routines.js', './hevy-routines.js', './video.js', './replay.js',
   './supabase-config.js', './cloud.js', './profile.js',
   './poses.js', './demo.js', './overlay.js', './app.webmanifest', './assets/ejercicios.png',
