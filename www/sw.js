@@ -1,7 +1,12 @@
-const cacheName = 'forma-v33';
+const cacheName = 'forma-v34';
 const shell = [
   './index.html', './style.css', './workout.css', './workout.js', './workout-storage.js',
   './workout-insights.js', './workout-media.js', './workout-history.js', './workout-view.js',
+  './exercise-detail.css', './exercise-detail.js', './exercise-progress.js',
+  './avatar/arms.js', './avatar/body.js', './avatar/core.js', './avatar/equipment.js',
+  './avatar/full-body.js', './avatar/geometry.js', './avatar/lower.js', './avatar/movement.js',
+  './avatar/package.json', './avatar/player.js', './avatar/render.js', './avatar/rig.js',
+  './avatar/scene.js', './avatar/upper.js', './avatar/variants.js', './avatar/worker.js',
   './app.js', './capture.js', './catalog.js', './exercises.js', './photo-crop.js', './custom-exercises.js', './motion.js',
   './picker.js', './search.js', './performance.js', './series.js', './routines.js', './video.js', './replay.js',
   './supabase-config.js', './cloud.js', './profile.js',

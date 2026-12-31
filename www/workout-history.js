@@ -214,7 +214,7 @@ globalThis.FormaWorkoutHistory = (() => {
     } catch { state.textContent = 'Vídeo no disponible en este dispositivo.'; }
   }
 
-  function setTable(sets, exercise) {
+  function setTable(sets, exercise, rowsBySet) {
     const table = node('table', 'logged-sets');
     const head = table.createTHead().insertRow();
     const details = FormaExercises[exercise];
@@ -254,6 +254,7 @@ globalThis.FormaWorkoutHistory = (() => {
     const body = table.createTBody();
     for (const set of sets) {
       const row = body.insertRow();
+      rowsBySet?.set(set, row);
       for (const value of extract(set)) row.insertCell().textContent = value;
       if (set.records) row.cells[0].replaceChildren(detailButton(exercise, set, true));
       if (set.analysis) {
@@ -793,17 +794,18 @@ globalThis.FormaWorkoutHistory = (() => {
     }
 
     function entry(workout) {
-      const button = node('button', 'workout-block history-entry');
-      button.type = 'button';
-      const top = node('span', 'history-entry-top');
+      const card = node('article', 'workout-block history-entry');
+      const top = node('button', 'history-entry-top');
+      top.type = 'button';
+      top.onclick = () => showWorkout(workout);
       const heading = node('span');
       heading.append(node('small', 'history-date', fullDate.format(workout.at)), node('b', '', workout.name));
       const arrow = node('span', 'history-arrow');
       arrow.innerHTML = '<svg aria-hidden="true"><use href="#chevron"/></svg>';
       top.append(heading, arrow);
-      button.append(top, metrics(workout));
+      card.append(top, metrics(workout));
       if (workout.comment) {
-        button.append(node('span', 'history-comment-snippet', workout.comment));
+        card.append(node('span', 'history-comment-snippet', workout.comment));
       }
       const preview = node('span', 'history-preview');
       const items = workout.items.slice(0, 3);
@@ -815,9 +817,8 @@ globalThis.FormaWorkoutHistory = (() => {
       }
       const extra = workout.items.length - items.length;
       if (extra) preview.append(node('small', 'history-extra', '+ ' + extra + (extra === 1 ? ' ejercicio' : ' ejercicios')));
-      button.append(preview);
-      button.onclick = () => showWorkout(workout);
-      return button;
+      card.append(preview);
+      return card;
     }
 
     function showMore(limit = 10) {
@@ -865,5 +866,5 @@ globalThis.FormaWorkoutHistory = (() => {
     return { refresh, showExercise, refreshWeek: () => showWeek(history) };
   }
 
-  return { mount, marksText, kg, series, showSet };
+  return { mount, marksText, kg, series, showSet, setTable };
 })();

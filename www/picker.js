@@ -208,7 +208,7 @@ globalThis.FormaPicker = function setupPicker(onSelect, { onCreateExercise, onDe
       ? [muscle, gear, customType?.short || customType?.label, 'Personalizado'].filter(Boolean).join(' · ')
       : [muscle, gear, mode].join(' · ');
     const thumbEl = button.querySelector('.exercise-thumb');
-    FormaSearch.applyThumb(thumbEl, id, material.value);
+    FormaExerciseDetail.thumbnail(thumbEl, id, material.value);
     const subtitle = button.querySelector('small');
     if (subtitle.textContent !== caption) {
       subtitle.textContent = caption;

@@ -358,6 +358,8 @@ globalThis.FormaCustomExercises = (() => {
     const errorEl = byId('customExerciseError');
     const saveBtn = byId('saveCustomExercise');
 
+    previewEl.onclick = () => FormaExerciseDetail.preview(nameInput.value.trim(), photoData || defaultImage);
+
     let photoData = null;
     let selectedSecondary = new Set();
     let onCreatedCallback = null;
@@ -401,10 +403,9 @@ globalThis.FormaCustomExercises = (() => {
         const row = document.createElement('div');
         row.className = 'custom-saved-item';
 
-        const thumb = document.createElement('span');
+        const thumb = document.createElement('button');
         thumb.className = 'exercise-thumb custom-thumb custom-saved-thumb';
-        thumb.setAttribute('aria-hidden', 'true');
-        globalThis.FormaSearch?.applyThumb?.(thumb, record.id);
+        FormaExerciseDetail.thumbnail(thumb, record.id);
 
         const copy = document.createElement('div');
         copy.className = 'custom-saved-copy';

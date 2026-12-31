@@ -1,5 +1,5 @@
 // Instala la versión de desarrollo y deja una copia de Norma en los archivos privados de la app.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -26,9 +26,14 @@ function transfer() {
     throw new Error('Conecta un único móvil Android con depuración USB y autoriza el ordenador en la pantalla del móvil.');
   }
   const target = ['-s', devices[0][0]];
-  const javaHome = '/Applications/Android Studio.app/Contents/jbr/Contents/Home';
   const env = { ...process.env };
-  if (!env.JAVA_HOME && existsSync(javaHome)) env.JAVA_HOME = javaHome;
+  if (!env.JAVA_HOME) {
+    const installedJdk = spawnSync('/usr/libexec/java_home', ['-v', '21'], { encoding: 'utf8' });
+    const androidStudioJdk = '/Applications/Android Studio.app/Contents/jbr/Contents/Home';
+    if (!installedJdk.error && installedJdk.status === 0) env.JAVA_HOME = installedJdk.stdout.trim();
+    else if (existsSync(androidStudioJdk)) env.JAVA_HOME = androidStudioJdk;
+  }
+  if (env.JAVA_HOME) console.log('Usando Java de ' + env.JAVA_HOME);
   execFileSync('npm', ['run', 'android'], { cwd: root, stdio: 'inherit', env });
   execFileSync('./gradlew', [':app:assembleDebug'], { cwd: join(root, 'android'), stdio: 'inherit', env });
   const apk = join(root, 'android/app/build/outputs/apk/debug/app-debug.apk');

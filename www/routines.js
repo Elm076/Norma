@@ -1326,6 +1326,12 @@ globalThis.FormaRoutines = (() => {
   function mount({ picker, onApply, onAnalyze, onChange, onFinished, onReturn, beforeExit, exercises = globalThis.FormaExercises }) {
     const byId = id => document.getElementById(id);
     const store = createStore(undefined, exercises);
+    FormaExerciseDetail.mount({
+      getHistory: () => store.getHistory(),
+      getBests: () => store.getBests(),
+      marksText: FormaWorkoutHistory.marksText,
+      setTable: FormaWorkoutHistory.setTable,
+    });
     const listEl = byId('routineList');
     const emptyEl = byId('routinesEmpty');
     const countEl = byId('routineCount');
@@ -1353,10 +1359,9 @@ globalThis.FormaRoutines = (() => {
     function makeStepVisual(exerciseId, index, thumbClass) {
       const visual = document.createElement('span');
       visual.className = 'step-visual';
-      const thumbEl = document.createElement('span');
+      const thumbEl = document.createElement('button');
       thumbEl.className = 'exercise-thumb ' + thumbClass;
-      thumbEl.setAttribute('aria-hidden', 'true');
-      globalThis.FormaSearch?.applyThumb?.(thumbEl, exerciseId);
+      FormaExerciseDetail.thumbnail(thumbEl, exerciseId);
       const num = document.createElement('span');
       num.className = 'step-num';
       num.textContent = String(index + 1);
@@ -1539,8 +1544,8 @@ globalThis.FormaRoutines = (() => {
         const chevUse = document.createElementNS('http://www.w3.org/2000/svg', 'use');
         chevUse.setAttribute('href', '#chevron');
         chevron.append(chevUse);
-        btn.append(visual, body, chevron);
-        row.append(btn);
+        btn.append(body, chevron);
+        row.append(visual, btn);
         card.append(row);
         activeSteps.append(card);
 

@@ -89,6 +89,7 @@
     if (selected) weights.set(selected, byId('kg').value);
     selected = exercise;
     byId('exerciseName').textContent = details.name;
+    FormaExerciseDetail.thumbnail(byId('selectedThumb'), exercise);
     byId('kg').value = weights.get(exercise) ?? '0';
     byId('view').textContent = details.view;
     byId('demoLabel').textContent = details.observe ? 'Probar medición' : 'Probar demo';
