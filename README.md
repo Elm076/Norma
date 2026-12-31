@@ -96,7 +96,9 @@ En **Inicio**, usa la lupa para filtrar por rutina o ejercicio. Pulsa un entrena
 
 El volumen suma los kilos registrados multiplicados por las repeticiones. Forma calcula tres marcas por ejercicio del catálogo, compartidas entre rutinas. Son el mayor peso por repetición, el mayor volumen de una serie y el mayor 1RM estimado. La primera marca positiva sirve como referencia y los empates la conservan. Se aplica la fórmula de Epley de esta app con RIR cero si queda vacío. Las series por tiempo cuentan como completadas sin convertir segundos en repeticiones.
 
-Los datos se guardan solo en el dispositivo. En Android e iOS, Forma copia las rutinas, borradores e historial anteriores de `localStorage` a IndexedDB al abrir la nueva versión por primera vez. Al finalizar, guarda el historial y cierra la sesión activa en una sola transacción. Si falla la escritura, puedes reintentarlo. La versión web sigue utilizando `localStorage`.
+Como invitado, los datos se guardan solo en el dispositivo. Con una cuenta y [Supabase configurado](supabase/README.md), se sincronizan automáticamente el perfil, las rutinas, los entrenamientos finalizados y las métricas de las series guardadas. Los vídeos permanecen en el dispositivo. La app comprueba los cambios al abrirse, iniciar sesión, guardar, recuperar la conexión o volver al primer plano y cada cinco minutos mientras esté visible. **Perfil** muestra el estado, los cambios pendientes y la última sincronización. Si falla la conexión, la app vuelve a intentarlo automáticamente.
+
+En Android e iOS, Forma copia las rutinas, borradores e historial anteriores de `localStorage` a IndexedDB al abrir la nueva versión por primera vez. Al finalizar, guarda el historial y cierra la sesión activa en una sola transacción. Si falla la escritura, puedes reintentarlo. La versión web sigue utilizando `localStorage`.
 
 Cada entrenamiento conserva su nombre y sus datos al cambiar o borrar la rutina. Los entrenamientos antiguos sin cronómetro se muestran sin duración. Borrar los datos de la app o del sitio elimina los registros. El comparador de la cámara mantiene su propio historial de métricas.
 

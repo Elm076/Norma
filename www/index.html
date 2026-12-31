@@ -91,7 +91,6 @@
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="nav-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5a1.5 1.5 0 0 1 3 0V21h4a1 1 0 0 0 1-1V9.5"/></symbol>
     <symbol id="nav-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
-    <symbol id="sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14 4.9L20 16m0 4v-4h-4"/></symbol>
     <symbol id="provider-google" viewBox="0 0 24 24">
       <path stroke="none" fill="currentColor" d="M21.35 11.1H12v3.2h5.35c-.25 1.5-1.7 4.35-5.35 4.35-3.22 0-5.85-2.67-5.85-5.95S8.78 6.75 12 6.75c1.84 0 3.07.78 3.77 1.46l2.57-2.48C16.69 4.2 14.55 3.25 12 3.25 6.9 3.25 2.75 7.4 2.75 12.5S6.9 21.75 12 21.75c5.35 0 8.9-3.76 8.9-9.05 0-.6-.06-1.08-.15-1.6Z"/>
     </symbol>
@@ -389,7 +388,7 @@
     <section id="profileView" class="tab-view" aria-labelledby="profileTitle" hidden>
       <div class="profile-head">
         <h1 id="profileTitle">Perfil</h1>
-        <p class="page-sub">Cuenta personal y sincronización Local-First en la nube.</p>
+        <p class="page-sub">Cuenta y sincronización automática.</p>
       </div>
 
       <div id="profileGuest" class="profile-stack">
@@ -407,7 +406,7 @@
 
         <div id="supabaseSetupNotice" class="card supabase-notice" hidden>
           <b>Instancia de Supabase pendiente de configurar</b>
-          <p>La autenticación (Google, Apple y correo) y la sincronización están listas. Cuando crees tu proyecto, pega <code>url</code> y <code>anonKey</code> en <code>www/supabase-config.js</code> y ejecuta <code>supabase/migrations/001_initial_schema.sql</code>.</p>
+          <p>Configura <code>url</code> y <code>anonKey</code> en <code>www/supabase-config.js</code> y ejecuta los archivos de <code>supabase/migrations</code> en orden.</p>
         </div>
 
         <div class="card auth-card">
@@ -447,7 +446,7 @@
           </form>
         </div>
 
-        <p class="privacy"><svg><use href="#lock"/></svg>Solo se sincronizan rutinas y métricas ligeras en JSON. Los vídeos nunca salen de tu dispositivo.</p>
+        <p class="privacy"><svg><use href="#lock"/></svg>Al iniciar sesión se sincronizan tu perfil, tus rutinas, tus entrenamientos y las métricas de tus series. Los vídeos se quedan en tu dispositivo.</p>
       </div>
 
       <div id="profileAccount" class="profile-stack" hidden>
@@ -473,18 +472,12 @@
         </div>
 
         <div class="card sync-card">
-          <div class="sync-head">
-            <div class="sync-state-wrap">
-              <span id="syncDot" class="sync-dot" data-state="synced" aria-hidden="true"></span>
-              <div>
-                <b id="syncStatusLabel">Sincronizado</b>
-                <small id="syncPendingText"></small>
-              </div>
+          <div class="sync-state-wrap" role="status" aria-atomic="true">
+            <span id="syncDot" class="sync-dot" data-state="pending" aria-hidden="true"></span>
+            <div>
+              <b id="syncStatusLabel">Sincronización automática</b>
+              <small id="syncPendingText"></small>
             </div>
-            <button id="syncNowBtn" type="button" class="text-action sync-now-btn">
-              <svg aria-hidden="true"><use href="#sync"/></svg>
-              <span>Sincronizar</span>
-            </button>
           </div>
           <div class="sync-details">
             <small id="syncLastAt"></small>
@@ -498,7 +491,7 @@
           <button id="deleteAccountBtn" type="button" class="danger-action full">Eliminar cuenta y datos en la nube</button>
         </div>
 
-        <p class="privacy"><svg><use href="#lock"/></svg>Las rutinas y métricas se sincronizan con seguridad por usuario (RLS). Los vídeos permanecen solo en tu dispositivo.</p>
+        <p class="privacy"><svg><use href="#lock"/></svg>Tus cambios se guardan en este dispositivo y se sincronizan automáticamente cuando hay conexión. Los vídeos permanecen en el dispositivo.</p>
       </div>
     </section>
 

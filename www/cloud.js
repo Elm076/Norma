@@ -6,6 +6,9 @@ globalThis.FormaCloud = (() => {
   const syncKey = 'forma.sync.v1';
   const pkceKey = 'forma.auth.pkce.v1';
   const defaultNativeRedirect = 'app.normagym.coach://auth-callback';
+  const initialRetryMs = 2_000;
+  const maxRetryMs = 60_000;
+  const foregroundRefreshMs = 5 * 60_000;
 
   function toHex(bytes) {
     let out = '';
@@ -99,6 +102,8 @@ globalThis.FormaCloud = (() => {
   function mapErrorMessage(raw) {
     const text = String(raw || '').toLowerCase();
     if (!text) return 'No se pudo completar la operación. Inténtalo de nuevo.';
+    const denied = text.match(/permission denied for (?:table|schema) (\w+)/);
+    if (denied) return `Faltan permisos en Supabase (${denied[1]}). Tus cambios siguen guardados en este dispositivo.`;
     if (text.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
     if (text.includes('email not confirmed')) return 'Confirma tu correo electrónico antes de iniciar sesión.';
     if (text.includes('already registered') || text.includes('already exists')) return 'Ya existe una cuenta con ese correo electrónico.';
@@ -173,8 +178,9 @@ globalThis.FormaCloud = (() => {
     };
     let status = 'idle'; // idle | syncing | synced | offline | error
     let lastError = '';
-    let syncing = false;
-    let resyncQueued = false;
+    let activeSync = null;
+    let lifecycleAttached = false;
+    let retryDelay = initialRetryMs;
     let syncTimer = null;
     let currentRoutinesStore = routinesStore;
     let storeUnsub = null;
@@ -284,7 +290,7 @@ globalThis.FormaCloud = (() => {
       return () => listeners.delete(listener);
     }
 
-    async function request(path, { method = 'GET', body, token, headers = {} } = {}) {
+    async function request(path, { method = 'GET', body, token, headers = {}, signal } = {}) {
       const cfg = getConfig();
       if (!cfg.url || !cfg.anonKey) {
         return { ok: false, status: 0, error: 'Configura tus claves de Supabase en www/supabase-config.js.' };
@@ -301,6 +307,7 @@ globalThis.FormaCloud = (() => {
       try {
         const res = await fetchImpl(cfg.url + path, {
           method,
+          signal,
           headers: reqHeaders,
           ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         });
@@ -322,14 +329,16 @@ globalThis.FormaCloud = (() => {
       }
     }
 
-    async function ensureValidSession() {
+    async function ensureValidSession(signal) {
       if (!session) return null;
       if (session.expiresAt - Date.now() > 60_000) return session;
       if (!session.refreshToken) return session;
       const res = await request('/auth/v1/token?grant_type=refresh_token', {
         method: 'POST',
+        signal,
         body: { refresh_token: session.refreshToken },
       });
+      if (signal?.aborted) throw new Error('Se agotó el tiempo de sincronización.');
       if (!res.ok) {
         if (res.status === 400 || res.status === 401) {
           saveSession(null);
@@ -338,6 +347,7 @@ globalThis.FormaCloud = (() => {
           emit();
           return null;
         }
+        if (signal) throw new Error(res.error);
         return session;
       }
       const refreshed = extractSession(res.data, session.user.provider);
@@ -349,6 +359,7 @@ globalThis.FormaCloud = (() => {
     }
 
     async function onSignedIn(nextSession) {
+      stopSync();
       saveSession(nextSession);
       lastError = '';
       // Fusión invitado → cuenta: migra IDs heredados a UUID y sube datos locales + baja nube.
@@ -362,7 +373,7 @@ globalThis.FormaCloud = (() => {
           profile: {
             displayName: nextSession.user.displayName || syncState.profile.displayName || '',
             activeRoutineId: currentRoutinesStore?.getActiveId?.() ?? null,
-            updatedAt: Date.now(),
+            updatedAt: 0,
           },
           pendingProfile: true,
         };
@@ -599,7 +610,6 @@ globalThis.FormaCloud = (() => {
         writeJson(authKey, session);
       }
       saveSyncState();
-      emit();
       scheduleSync();
       return { ok: true, displayName: clean };
     }
@@ -670,28 +680,77 @@ globalThis.FormaCloud = (() => {
       };
     }
 
-    async function sync({ reason = 'manual' } = {}) {
+    function clearSyncTimer() {
+      if (syncTimer !== null) clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+
+    function stopSync() {
+      clearSyncTimer();
+      if (activeSync) {
+        clearTimeout(activeSync.timeout);
+        activeSync.controller.abort();
+      }
+      activeSync = null;
+      retryDelay = initialRetryMs;
+    }
+
+    // Un único temporizador agrupa escrituras, reintentos y consultas entre dispositivos.
+    function armSync(delay, reason) {
+      clearSyncTimer();
+      if (!session || !isOnline() || globalThis.document?.hidden) return;
+      syncTimer = setTimeout(() => sync({ reason }), delay);
+      syncTimer.unref?.();
+    }
+
+    function scheduleSync(delay = debounceMs, reason = 'mutation') {
+      if (session && isConfigured()) {
+        if (activeSync) {
+          if (reason === 'mutation') activeSync.edited = true;
+        } else {
+          if (reason === 'mutation') status = 'idle';
+          armSync(delay, reason);
+        }
+      }
+      emit();
+    }
+
+    async function sync({ reason = 'automatic' } = {}) {
+      clearSyncTimer();
       if (!isConfigured() || !session) return { ok: false, skipped: true };
       if (!isOnline()) {
         status = 'offline';
+        lastError = '';
         emit();
         return { ok: false, offline: true, pendingCount: getPendingCount() };
       }
-      if (syncing) {
-        resyncQueued = true;
-        return { ok: true, queued: true };
-      }
-      syncing = true;
+      if (activeSync) return activeSync.promise;
+      const job = { controller: new AbortController(), edited: false };
+      activeSync = job;
+      job.promise = performSync(job, reason);
+      return job.promise;
+    }
+
+    async function performSync(job, reason) {
+      const { signal } = job.controller;
+      job.timeout = setTimeout(() => job.controller.abort(), 30_000);
       status = 'syncing';
       lastError = '';
       emit();
 
       try {
-        const activeSession = await ensureValidSession();
+        const activeSession = await ensureValidSession(signal);
+        if (activeSync !== job) return { ok: false, skipped: true };
         if (!activeSession) return { ok: false, error: lastError || 'Sesión no disponible.' };
         const token = activeSession.accessToken;
         const userId = activeSession.user.id;
         const upsertHeaders = { Prefer: 'resolution=merge-duplicates,return=representation' };
+        async function syncRequest(path, options) {
+          const res = await request(path, { ...options, token, signal });
+          if (signal.aborted) throw new Error('Se agotó el tiempo de sincronización.');
+          if (!res.ok) throw Object.assign(new Error(res.error), { status: res.status });
+          return res;
+        }
 
         // Garantiza UUID válidos antes de cualquier push.
         currentRoutinesStore?.migrateForSync?.({ markAllPending: false });
@@ -700,31 +759,29 @@ globalThis.FormaCloud = (() => {
         const activeRoutineId = currentRoutinesStore?.getActiveId?.() ?? null;
         const validActiveRoutine = activeRoutineId && FormaRoutines?.isUuid?.(activeRoutineId) ? activeRoutineId : null;
         if (syncState.pendingProfile || !syncState.lastPullAt) {
-          const profRes = await request('/rest/v1/profiles?on_conflict=user_id', {
+          const { displayName, updatedAt } = syncState.profile;
+          // Un inicio de sesión en otro dispositivo no debe sobrescribir el nombre elegido.
+          await syncRequest('/rest/v1/profiles?on_conflict=user_id', {
             method: 'POST',
-            token,
-            headers: upsertHeaders,
+            headers: updatedAt ? upsertHeaders : { Prefer: 'resolution=ignore-duplicates' },
             body: [{
               user_id: userId,
-              display_name: syncState.profile.displayName || activeSession.user.displayName || null,
+              display_name: displayName || activeSession.user.displayName || null,
               active_routine_id: validActiveRoutine,
             }],
           });
-          if (!profRes.ok) throw new Error(profRes.error);
-          syncState.pendingProfile = false;
+          syncState.pendingProfile = syncState.profile.displayName !== displayName;
           syncState.profile.activeRoutineId = validActiveRoutine;
         }
 
         const pendingRoutines = currentRoutinesStore?.getPendingRoutines?.() ?? [];
         if (pendingRoutines.length) {
           const pushedAtById = new Map(pendingRoutines.map(r => [r.id, r.updatedAt]));
-          const res = await request('/rest/v1/routines?on_conflict=id', {
+          const res = await syncRequest('/rest/v1/routines?on_conflict=id', {
             method: 'POST',
-            token,
             headers: upsertHeaders,
             body: pendingRoutines.map(r => routineToRemote(r, userId)),
           });
-          if (!res.ok) throw new Error(res.error);
           const returned = Array.isArray(res.data) ? res.data : [];
           const acks = pendingRoutines.map(r => {
             const match = returned.find(row => row.id === r.id);
@@ -739,13 +796,11 @@ globalThis.FormaCloud = (() => {
 
         const pendingSeries = seriesApi?.exportForSync?.({ markAllPending: false, storage: seriesStorage }) ?? [];
         if (pendingSeries.length) {
-          const res = await request('/rest/v1/series_history?on_conflict=id', {
+          const res = await syncRequest('/rest/v1/series_history?on_conflict=id', {
             method: 'POST',
-            token,
             headers: upsertHeaders,
             body: pendingSeries.map(entry => seriesToRemote(entry, userId)),
           });
-          if (!res.ok) throw new Error(res.error);
           const returned = Array.isArray(res.data) ? res.data : [];
           const acks = pendingSeries.map(entry => {
             const match = returned.find(row => row.id === entry.record.id);
@@ -760,13 +815,11 @@ globalThis.FormaCloud = (() => {
         const pendingWorkouts = currentRoutinesStore?.getPendingWorkouts?.() ?? [];
         if (pendingWorkouts.length) {
           const pushedAtById = new Map(pendingWorkouts.map(w => [w.id, w.updatedAt]));
-          const res = await request('/rest/v1/workout_logs?on_conflict=id', {
+          const res = await syncRequest('/rest/v1/workout_logs?on_conflict=id', {
             method: 'POST',
-            token,
             headers: upsertHeaders,
             body: pendingWorkouts.map(w => workoutToRemote(w, userId)),
           });
-          if (!res.ok) throw new Error(res.error);
           const returned = Array.isArray(res.data) ? res.data : [];
           const acks = pendingWorkouts.map(w => {
             const match = returned.find(row => row.id === w.id);
@@ -786,14 +839,17 @@ globalThis.FormaCloud = (() => {
         const uidFilter = 'user_id=eq.' + encodeURIComponent(userId);
 
         const [profPull, routinesPull, seriesPull, workoutsPull] = await Promise.all([
-          request(`/rest/v1/profiles?select=*&${uidFilter}`, { token }),
-          request(`/rest/v1/routines?select=*&${uidFilter}${sinceFilter}&order=updated_at.asc`, { token }),
-          request(`/rest/v1/series_history?select=*&${uidFilter}${sinceFilter}&order=updated_at.asc`, { token }),
-          request(`/rest/v1/workout_logs?select=*&${uidFilter}${sinceFilter}&order=updated_at.asc`, { token }),
+          syncRequest(`/rest/v1/profiles?select=*&${uidFilter}`),
+          syncRequest(`/rest/v1/routines?select=*&${uidFilter}${sinceFilter}&order=updated_at.asc`),
+          syncRequest(`/rest/v1/series_history?select=*&${uidFilter}${sinceFilter}&order=updated_at.asc`),
+          syncRequest(`/rest/v1/workout_logs?select=*&${uidFilter}${sinceFilter}&order=updated_at.asc`),
         ]);
 
-        for (const res of [profPull, routinesPull, seriesPull, workoutsPull]) {
-          if (!res.ok) throw new Error(res.error);
+        // Si hubo ediciones durante la petición, conserva la versión local y repite la lectura.
+        if (job.edited) {
+          status = 'idle';
+          emit();
+          return { ok: true, queued: true };
         }
 
         let serverWatermark = syncState.lastPullAt;
@@ -832,14 +888,17 @@ globalThis.FormaCloud = (() => {
         const workoutsChanged = currentRoutinesStore?.applyRemoteWorkouts?.(workoutsPull.data)?.changed ?? false;
 
         if (currentRoutinesStore?.commit) {
-          await currentRoutinesStore.commit({ ok: true });
+          const saved = await currentRoutinesStore.commit({ ok: true });
+          if (activeSync !== job) return { ok: false, skipped: true };
+          if (saved?.ok === false) throw new Error(saved.error);
         }
 
         syncState.userId = userId;
         if (serverWatermark) syncState.lastPullAt = serverWatermark;
         syncState.lastSyncAt = Date.now();
         saveSyncState();
-        status = 'synced';
+        status = getPendingCount() ? 'idle' : 'synced';
+        retryDelay = initialRetryMs;
         lastError = '';
         if (routinesChanged || seriesChanged || workoutsChanged) {
           try { onRemoteChange?.({ routinesChanged, seriesChanged, workoutsChanged }); } catch {}
@@ -857,37 +916,30 @@ globalThis.FormaCloud = (() => {
           lastPullAt: syncState.lastPullAt,
         };
       } catch (err) {
+        if (activeSync !== job) return { ok: false, skipped: true };
         status = isOnline() ? 'error' : 'offline';
         lastError = mapErrorMessage(err?.message);
+        if (err.status === 403) retryDelay = maxRetryMs;
         emit();
         return { ok: false, error: lastError };
       } finally {
-        syncing = false;
-        if (resyncQueued) {
-          resyncQueued = false;
-          scheduleSync(150);
+        clearTimeout(job.timeout);
+        if (activeSync === job) {
+          activeSync = null;
+          if (status === 'error' && lifecycleAttached) {
+            armSync(retryDelay, 'retry');
+            retryDelay = Math.min(maxRetryMs, retryDelay * 2);
+          } else if (job.edited) {
+            armSync(debounceMs, 'mutation');
+          } else if (lifecycleAttached) {
+            armSync(foregroundRefreshMs, 'refresh');
+          }
         }
       }
     }
 
-    function scheduleSync(delay = debounceMs) {
-      if (!isConfigured() || !session) {
-        emit();
-        return;
-      }
-      if (syncTimer) clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => {
-        syncTimer = null;
-        sync({ reason: 'mutation' });
-      }, delay);
-      emit();
-    }
-
     async function wipeLocalAccountData() {
-      if (syncTimer) {
-        clearTimeout(syncTimer);
-        syncTimer = null;
-      }
+      stopSync();
       saveSession(null);
       writeJson(pkceKey, null);
       syncState = {
@@ -914,7 +966,8 @@ globalThis.FormaCloud = (() => {
       const pendingBefore = getPendingCount();
       if (pendingBefore > 0 && !force) {
         if (isOnline() && isConfigured()) {
-          await sync({ reason: 'signout' });
+          if (activeSync) await activeSync.promise;
+          if (getPendingCount()) await sync({ reason: 'signout' });
         }
         const remaining = getPendingCount();
         if (remaining > 0) {
@@ -926,6 +979,8 @@ globalThis.FormaCloud = (() => {
           };
         }
       }
+      stopSync();
+      if (!session) return { ok: true };
       const token = session.accessToken;
       const provider = session.user?.provider;
       if (token && isOnline() && isConfigured()) {
@@ -975,9 +1030,12 @@ globalThis.FormaCloud = (() => {
     }
 
     function attachLifecycle() {
+      lifecycleAttached = true;
       const cleanups = [];
       subscribeStore();
       cleanups.push(() => {
+        lifecycleAttached = false;
+        stopSync();
         if (storeUnsub) {
           storeUnsub();
           storeUnsub = null;
@@ -987,9 +1045,11 @@ globalThis.FormaCloud = (() => {
         cleanups.push(seriesApi.onSave(() => scheduleSync()));
       }
       if (typeof window !== 'undefined') {
-        const onOnline = () => sync({ reason: 'online' });
+        const onOnline = () => scheduleSync(150, 'online');
         const onOffline = () => {
+          clearSyncTimer();
           if (session) status = 'offline';
+          lastError = '';
           emit();
         };
         window.addEventListener('online', onOnline);
@@ -1001,7 +1061,8 @@ globalThis.FormaCloud = (() => {
       }
       if (typeof document !== 'undefined') {
         const onVis = () => {
-          if (!document.hidden && session) sync({ reason: 'visibility' });
+          if (document.hidden) clearSyncTimer();
+          else if (session) scheduleSync(150, 'resume');
         };
         document.addEventListener('visibilitychange', onVis);
         cleanups.push(() => document.removeEventListener('visibilitychange', onVis));

@@ -2631,12 +2631,6 @@ html:has(dialog[open]) { overflow: hidden }
   color: var(--success);
 }
 
-.sync-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
 .sync-state-wrap {
   display: flex;
   align-items: center;
@@ -2672,13 +2666,6 @@ html:has(dialog[open]) { overflow: hidden }
 .sync-dot[data-state="error"] {
   background: var(--danger);
 }
-.sync-now-btn {
-  height: 36px;
-  padding: 0 13px;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.sync-now-btn svg { width: 15px; height: 15px }
 .sync-details {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import '../www/hevy.js';
 import '../www/exercises.js';
 import '../www/performance.js';
@@ -9,6 +10,7 @@ import '../www/workout.js';
 import '../www/series.js';
 import '../www/routines.js';
 import '../www/cloud.js';
+import '../www/profile.js';
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -192,6 +194,7 @@ function createMockSupabase() {
           if (row.user_id !== user.id) return jsonResponse(403, { message: 'RLS violation' });
           const serverNow = tick();
           const key = tableName === 'profiles' ? row.user_id : row.id;
+          if (table.has(key) && options.headers.Prefer?.includes('resolution=ignore-duplicates')) continue;
           const stored = { ...row, updated_at: serverNow };
           table.set(key, stored);
           saved.push(stored);
@@ -214,6 +217,190 @@ function createMockSupabase() {
 
   return { fetchImpl, tables, users, calls, tick, seedUser, registerOAuthCode, makeFakeIdToken };
 }
+
+function automaticClient(t, options = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const server = createMockSupabase();
+  const storage = memoryStorage();
+  const routines = FormaRoutines.createStore(storage, FormaExercises);
+  const client = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key' },
+    storage,
+    routinesStore: routines,
+    fetchImpl: (...args) => server.fetchImpl(...args),
+    ...options,
+  });
+  const detach = client.attachLifecycle();
+  t.after(detach);
+  async function advance(ms) {
+    t.mock.timers.tick(ms);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  return { client, routines, server, storage, advance, detach };
+}
+
+test('Google inicia sesión aunque profiles devuelva 42501 y la sincronización se recupera sola', async t => {
+  const html = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /syncNowBtn|>Sincronizar<\/span>/);
+  const elements = new Map(Array.from(html.matchAll(/\bid="([^"]+)"/g), ([, id]) => [id, { dataset: {}, setAttribute() {} }]));
+  globalThis.document = Object.assign(new EventTarget(), { getElementById: id => elements.get(id) });
+  t.after(() => { delete globalThis.document; });
+  const { client, routines, server, advance } = automaticClient(t);
+  FormaProfile.mount({ cloud: client });
+  const user = server.seedUser({ provider: 'google', displayName: 'Google' });
+  server.tables.profiles.get(user.id).display_name = 'Alias de la cuenta';
+  routines.save({ name: 'Empuje', items: [{ exercise: 'bench', sets: 3, kg: 60 }] });
+  const fetchImpl = server.fetchImpl;
+  let forbidden = 0;
+  server.fetchImpl = (url, opts) => {
+    if (!url.includes('/rest/v1/profiles')) return fetchImpl(url, opts);
+    assert.equal(opts.headers.Authorization, 'Bearer ' + client.getSession().accessToken);
+    forbidden++;
+    return Response.json({ code: '42501', message: 'permission denied for table profiles' }, { status: 403 });
+  };
+  const result = await client.signInWithIdToken({ idToken: server.makeFakeIdToken({ sub: user.id, email: user.email }) });
+  assert.equal(result.ok, true);
+  assert.equal(client.getState().status, 'error');
+  assert.equal(client.getPendingCount(), 2);
+  assert.match(elements.get('syncErrorText').textContent, /permisos.*profiles/);
+  assert.match(elements.get('syncStatusLabel').textContent, /automáticamente/);
+  assert.equal(client.getState().sync.lastSyncAt, null);
+  await advance(59999);
+  assert.equal(forbidden, 1);
+  server.fetchImpl = fetchImpl;
+  await advance(1);
+  assert.equal(server.tables.routines.size, 1);
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(client.getState().sync.profile.displayName, 'Alias de la cuenta');
+  assert.equal(elements.get('syncStatusLabel').textContent, 'Sincronizado');
+  assert.equal(elements.get('syncErrorText').hidden, true);
+});
+
+test('agrupa ediciones sin conexión, reanuda una sola vez y comprueba cambios de otros dispositivos', async t => {
+  globalThis.window = new EventTarget();
+  globalThis.document = Object.assign(new EventTarget(), { hidden: false, getElementById() {} });
+  t.after(() => { delete globalThis.document; delete globalThis.window; });
+  let online = true;
+  const { client, routines, server, advance, detach } = automaticClient(t, { isOnline: () => online });
+  const user = server.seedUser();
+  await client.signInWithEmail(user);
+  const before = server.calls.length;
+  online = false;
+  window.dispatchEvent(new Event('offline'));
+  client.updateDisplayName('Nuevo nombre');
+  const routine = routines.save({ name: 'Torso', items: [{ exercise: 'bench', sets: 1, kg: 60 }] }).routine;
+  const session = FormaWorkout.start(routine, routines, 1000);
+  session.items[0].rows[0].reps = '8';
+  FormaWorkout.toggleSet(session, session.items[0], session.items[0].rows[0], 2000);
+  routines.persistSession(session);
+  assert.equal(routines.finishSession(session, 60000).ok, true);
+  await advance(300000);
+  assert.equal(client.getPendingCount(), 3);
+  assert.equal(server.calls.length, before);
+  assert.equal(client.getState().status, 'offline');
+  online = true;
+  window.dispatchEvent(new Event('online'));
+  document.dispatchEvent(new Event('visibilitychange'));
+  client.scheduleSync(150, 'resume');
+  await advance(150);
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(server.tables.profiles.get(user.id).display_name, 'Nuevo nombre');
+  assert.equal(server.tables.workout_logs.size, 1);
+  assert.equal(server.calls.slice(before).filter(c => c.method === 'GET').length, 4);
+  const remote = server.tables.routines.get(routine.id);
+  remote.name = 'Torso remoto';
+  remote.updated_at = server.tick();
+  await advance(300000);
+  assert.equal(routines.get(routine.id).name, 'Torso remoto');
+  document.hidden = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  const hiddenAt = server.calls.length;
+  await advance(300000);
+  assert.equal(server.calls.length, hiddenAt);
+  document.hidden = false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  await advance(150);
+  assert.equal(server.calls.length, hiddenAt + 4);
+  detach();
+  window.dispatchEvent(new Event('online'));
+  await advance(300000);
+  assert.equal(server.calls.length, hiddenAt + 4);
+});
+
+test('reintenta errores transitorios con espera creciente y conserva ediciones durante una subida', async t => {
+  const { client, server, advance } = automaticClient(t);
+  const user = server.seedUser();
+  await client.signInWithEmail(user);
+  const fetchImpl = server.fetchImpl;
+  let attempts = 0;
+  let release;
+  server.fetchImpl = async (url, opts) => {
+    if (url.includes('/rest/v1/profiles') && opts.method === 'POST') {
+      attempts++;
+      if (attempts <= 2) throw new Error('Failed to fetch');
+      if (attempts === 3) await new Promise(resolve => { release = resolve; });
+    }
+    return fetchImpl(url, opts);
+  };
+  client.updateDisplayName('Uno');
+  client.updateDisplayName('Dos');
+  await advance(499);
+  assert.equal(attempts, 0);
+  await advance(1);
+  assert.equal(client.getState().status, 'error');
+  await advance(2000);
+  await advance(3999);
+  assert.equal(attempts, 2);
+  await advance(1);
+  assert.equal(client.getState().status, 'syncing');
+  client.updateDisplayName('Tres');
+  release();
+  await advance(0);
+  assert.equal(client.getPendingCount(), 1);
+  await advance(500);
+  assert.equal(attempts, 4);
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(server.tables.profiles.get(user.id).display_name, 'Tres');
+  assert.equal(client.getState().status, 'synced');
+  await client.signOut();
+  const end = server.calls.length;
+  await advance(300000);
+  assert.equal(server.calls.length, end);
+});
+
+test('una consulta bloqueada caduca y el cierre de sesión cancela cualquier lectura pendiente', async t => {
+  const { client, server, advance } = automaticClient(t);
+  const user = server.seedUser();
+  await client.signInWithEmail(user);
+  const fetchImpl = server.fetchImpl;
+  let blockedSignal;
+  function blockProfile(url, opts) {
+    if (!url.includes('/rest/v1/profiles')) return fetchImpl(url, opts);
+    blockedSignal = opts.signal;
+    return new Promise((resolve, reject) => {
+      opts.signal.addEventListener('abort', () => reject(opts.signal.reason), { once: true });
+    });
+  }
+  server.fetchImpl = blockProfile;
+  await advance(300000);
+  assert.equal(client.getState().status, 'syncing');
+  await advance(30000);
+  assert.equal(blockedSignal.aborted, true);
+  assert.equal(client.getState().status, 'error');
+  assert.equal(client.getPendingCount(), 0);
+  server.fetchImpl = fetchImpl;
+  await advance(2000);
+  assert.equal(client.getState().status, 'synced');
+  server.fetchImpl = blockProfile;
+  await advance(300000);
+  assert.equal(blockedSignal.aborted, false);
+  await client.signOut();
+  assert.equal(blockedSignal.aborted, true);
+  await advance(300000);
+  assert.equal(client.getState().status, 'idle');
+  assert.equal(client.getSession(), null);
+  assert.equal(client.getState().sync.lastSyncAt, null);
+});
 
 test('modo invitado sin configurar Supabase funciona en local y avisa limpiamente al intentar acceder', async () => {
   const storage = memoryStorage();

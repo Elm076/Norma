@@ -12,6 +12,15 @@ La aplicación está lista para funcionar en modo **Local-First** (como invitado
    - `public.series_history` (métricas de cámara + `metrics` en `jsonb`, sin vídeos)
    - `public.workout_logs` (entrenamientos completos sin blobs de vídeo)
    - Políticas **RLS** por usuario (`auth.uid() = user_id`), triggers de reloj de servidor y creación automática de perfil.
+3. Ejecuta [002_sync_permissions.sql](migrations/002_sync_permissions.sql) en el mismo proyecto. El resultado debe mostrar cuatro filas con todos los indicadores en `true`.
+
+### Si ya funciona el acceso con Google y aparece `permission denied for table profiles`
+
+Si ya aplicaste la migración 001, abre el [SQL Editor de Supabase](https://supabase.com/dashboard/project/_/sql/new) del proyecto configurado en `www/supabase-config.js`, pega **solo el contenido completo del archivo 002** y pulsa **Run**. Se puede ejecutar de nuevo sin borrar datos. Si falta alguna tabla o la columna `politica` muestra `false`, revisa que sea el proyecto correcto y que [001_initial_schema.sql](migrations/001_initial_schema.sql) se haya aplicado por completo.
+
+El rol `authenticated` necesita permisos de lectura, inserción y actualización en las cuatro tablas. Las políticas por fila limitan el acceso a los datos del usuario conectado. La migración retira los permisos directos a `anon` y reserva los borrados físicos para el servidor. Consulta los [permisos de la API de Supabase](https://supabase.com/docs/guides/api/securing-your-api).
+
+Vuelve a la app con la sesión iniciada y abre **Perfil**. El estado debe pasar a **Sincronizado**. Si mantienes la app en primer plano, un fallo de permisos se vuelve a intentar al cabo de un minuto. Mientras haya cambios pendientes, conserva la sesión y los datos de la app en el dispositivo.
 
 ## 2. Configurar autenticación (Correo, Google y Apple)
 

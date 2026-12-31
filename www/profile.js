@@ -53,7 +53,6 @@ globalThis.FormaProfile = (() => {
     const syncPendingText = byId('syncPendingText');
     const accountLocalStats = byId('accountLocalStats');
     const syncErrorText = byId('syncErrorText');
-    const syncNowBtn = byId('syncNowBtn');
 
     const signOutBtn = byId('signOutBtn');
     const deleteAccountBtn = byId('deleteAccountBtn');
@@ -88,7 +87,6 @@ globalThis.FormaProfile = (() => {
       oauthGoogle.disabled = active;
       oauthApple.disabled = active;
       authSubmit.disabled = active;
-      if (syncNowBtn) syncNowBtn.disabled = active || !cloud.getState().online;
       if (signOutBtn) signOutBtn.disabled = active;
       if (deleteAccountBtn) deleteAccountBtn.disabled = active;
     }
@@ -133,24 +131,22 @@ globalThis.FormaProfile = (() => {
         syncing: ['Sincronizando…', 'syncing'],
         synced: ['Sincronizado', 'synced'],
         offline: ['Sin conexión · Guardado en local', 'offline'],
-        error: ['Error de sincronización', 'error'],
-        idle: [state.pendingCount ? 'Cambios pendientes' : 'Listo para sincronizar', state.pendingCount ? 'pending' : 'synced'],
-      }[state.status] || ['Listo', 'synced'];
+        error: ['Se reintentará automáticamente', 'error'],
+        idle: [state.pendingCount ? 'Cambios guardados en el dispositivo' : 'Sincronización automática', 'pending'],
+      }[state.status];
 
       syncStatusLabel.textContent = statusInfo[0];
       syncDot.dataset.state = statusInfo[1];
       syncLastAt.textContent = state.sync.lastSyncAt
         ? 'Última sincronización: ' + timeFmt.format(state.sync.lastSyncAt)
         : 'Aún no se ha completado la primera sincronización.';
-      syncPendingText.textContent = state.pendingCount === 0
-        ? 'Todo al día en la nube'
-        : state.pendingCount === 1
-          ? '1 cambio pendiente de subir'
-          : state.pendingCount + ' cambios pendientes de subir';
+      syncPendingText.textContent = state.pendingCount
+        ? (state.pendingCount === 1 ? '1 cambio pendiente de subir' : state.pendingCount + ' cambios pendientes de subir')
+        : state.status === 'offline' ? 'Se sincronizará al recuperar la conexión.' : '';
+      syncPendingText.hidden = !syncPendingText.textContent;
       accountLocalStats.textContent = summary;
       syncErrorText.hidden = !state.error;
       syncErrorText.textContent = state.error;
-      syncNowBtn.disabled = busy || state.status === 'syncing' || !state.online;
     }
 
     modeSignIn.onclick = () => setAuthMode('signin');
@@ -209,13 +205,6 @@ globalThis.FormaProfile = (() => {
       setTimeout(() => { displayNameFeedback.hidden = true; }, 2200);
     };
 
-    syncNowBtn.onclick = async () => {
-      if (busy) return;
-      setBusy(true);
-      await cloud.sync({ reason: 'manual' });
-      setBusy(false);
-    };
-
     signOutBtn.onclick = async () => {
       if (busy) return;
       setBusy(true);
@@ -224,7 +213,7 @@ globalThis.FormaProfile = (() => {
       if (!res.ok && res.needsConfirmation) {
         openConfirm({
           title: 'Cambios sin sincronizar',
-          text: res.error + ' Si cierras sesión ahora sin conexión, esos cambios se perderán en este dispositivo.',
+          text: res.error + ' Si cierras sesión ahora, esos cambios se perderán en este dispositivo.',
           acceptLabel: 'Cerrar sesión igualmente',
           danger: true,
           async onAccept() {

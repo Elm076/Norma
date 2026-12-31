@@ -870,7 +870,7 @@
         });
       });
       app.addListener('appStateChange', ({ isActive }) => {
-        if (isActive && cloud.getSession()) cloud.sync({ reason: 'appStateChange' });
+        if (isActive && cloud.getSession()) cloud.scheduleSync(150, 'resume');
       });
       if (Capacitor.getPlatform() === 'android') {
         app.addListener('backButton', ({ canGoBack }) => {
