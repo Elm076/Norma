@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import '../www/hevy.js';
+import { readFileSync } from 'node:fs';
+import '../www/catalog.js';
 import '../www/exercises.js';
 import '../www/performance.js';
-import '../www/hevy-routines.js';
 import '../www/workout.js';
 import '../www/series.js';
 import '../www/routines.js';
 import '../www/cloud.js';
+import '../www/photo-crop.js';
+import '../www/profile.js';
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -91,6 +93,12 @@ function createMockSupabase() {
     pkceCodes.set(code, { userId: user.id, challenge, provider: user.provider });
   }
 
+  function makeFakeIdToken({ sub, email, name = '', nonce = '', aud = '' }) {
+    const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ sub, email, name, nonce, aud })).toString('base64url');
+    return `${header}.${payload}.fake-signature`;
+  }
+
   async function fetchImpl(rawUrl, options = {}) {
     const url = new URL(rawUrl);
     const method = options.method || 'GET';
@@ -124,6 +132,33 @@ function createMockSupabase() {
         if (digest !== entry.challenge) return jsonResponse(400, { error_description: 'Invalid code verifier' });
         pkceCodes.delete(body.auth_code);
         return jsonResponse(200, issueSession(users.get(entry.userId)));
+      }
+      if (grant === 'id_token') {
+        const parts = String(body.id_token || '').split('.');
+        if (parts.length !== 3) return jsonResponse(400, { error_description: 'Invalid id_token' });
+        let claims;
+        try {
+          claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+        } catch {
+          return jsonResponse(400, { error_description: 'Invalid id_token payload' });
+        }
+        if (claims.nonce || body.nonce) {
+          const expectedDigest = body.nonce
+            ? crypto.createHash('sha256').update(String(body.nonce)).digest('hex')
+            : '';
+          if (!body.nonce || !claims.nonce || expectedDigest !== claims.nonce) {
+            return jsonResponse(400, { msg: 'Passed nonce and nonce in id_token mismatch' });
+          }
+        }
+        let user = [...users.values()].find(u => u.email === claims.email);
+        if (!user) {
+          user = seedUser({
+            email: claims.email || 'native@gmail.com',
+            provider: body.provider || 'google',
+            displayName: claims.name || '',
+          });
+        }
+        return jsonResponse(200, issueSession(user));
       }
     }
     if (url.pathname === '/auth/v1/logout' && method === 'POST') {
@@ -159,7 +194,8 @@ function createMockSupabase() {
           if (row.user_id !== user.id) return jsonResponse(403, { message: 'RLS violation' });
           const serverNow = tick();
           const key = tableName === 'profiles' ? row.user_id : row.id;
-          const stored = { ...row, updated_at: serverNow };
+          if (table.has(key) && options.headers.Prefer?.includes('resolution=ignore-duplicates')) continue;
+          const stored = { ...table.get(key), ...row, updated_at: serverNow };
           table.set(key, stored);
           saved.push(stored);
         }
@@ -179,8 +215,351 @@ function createMockSupabase() {
     return jsonResponse(404, { error: 'Not found: ' + url.pathname });
   }
 
-  return { fetchImpl, tables, users, calls, tick, seedUser, registerOAuthCode };
+  return { fetchImpl, tables, users, calls, tick, seedUser, registerOAuthCode, makeFakeIdToken };
 }
+
+function automaticClient(t, options = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const server = createMockSupabase();
+  const storage = memoryStorage();
+  const routines = FormaRoutines.createStore(storage, FormaExercises);
+  const client = FormaCloud.createClient({
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key' },
+    storage,
+    routinesStore: routines,
+    fetchImpl: (...args) => server.fetchImpl(...args),
+    ...options,
+  });
+  const detach = client.attachLifecycle();
+  t.after(detach);
+  async function advance(ms) {
+    t.mock.timers.tick(ms);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  return { client, routines, server, storage, advance, detach };
+}
+
+function mountProfileScreen(t, client) {
+  const html = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /syncNowBtn|>Sincronizar<\/span>/);
+  const elements = new Map(Array.from(html.matchAll(/\bid="([^"]+)"/g), ([, id]) => [id, {
+    dataset: {}, setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; },
+    focus() {}, scrollIntoView() {}, reset() {}, querySelector() { return {}; },
+    showModal() { this.open = true; }, close() { this.open = false; this.onclose?.(); },
+  }]));
+  globalThis.document = Object.assign(new EventTarget(), { getElementById: id => elements.get(id) });
+  t.after(() => { delete globalThis.document; });
+  FormaProfile.mount({ cloud: client });
+  return elements;
+}
+
+const avatar = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+
+test('el editor conserva el borrador durante la sincronización y permite guardar, cancelar y quitar la foto', async t => {
+  const { client, server, advance } = automaticClient(t);
+  const elements = mountProfileScreen(t, client);
+  const el = id => elements.get(id);
+  const submit = () => el('profileForm').onsubmit({ preventDefault() {} });
+  const user = server.seedUser({ displayName: 'Ana' });
+  await client.signInWithEmail(user);
+  el('editProfileBtn').onclick();
+  el('displayNameInput').value = '  ana.fit ';
+  el('profileFullName').value = 'Ana García';
+  el('profileSex').value = 'female';
+  el('profileHeight').value = '170';
+  el('profileWeight').value = '70,33';
+  submit();
+  assert.equal(el('profileEditor').open, true);
+  assert.equal(el('profileWeight')['aria-invalid'], 'true');
+  assert.equal(client.getPendingCount(), 0);
+  el('profileWeight').value = '70,3';
+  const crop = t.mock.method(FormaPhotoCrop, 'edit', async (file, { owner, size, round }) => {
+    assert.equal(owner, el('profileEditor'));
+    assert.equal(size, 320);
+    assert.equal(round, true);
+    return avatar;
+  });
+  el('profilePhotoGallery').files = [{ type: 'image/jpeg', size: 2048 }];
+  await el('profilePhotoGallery').onchange();
+  assert.equal(el('profilePreview').src, avatar);
+  await advance(300000);
+  assert.equal(el('displayNameInput').value, '  ana.fit ');
+  assert.equal(el('accountTitle').textContent, 'Ana');
+  submit();
+  assert.equal(el('profileEditor').open, false);
+  assert.equal(el('accountTitle').textContent, 'ana.fit');
+  assert.equal(el('accountFullName').textContent, 'Ana García');
+  assert.equal(el('accountSex').textContent, 'Mujer');
+  assert.equal(el('accountHeight').textContent, '170 cm');
+  assert.equal(el('accountWeight').textContent, '70,3 kg');
+  assert.equal(el('accountAvatar').src, avatar);
+  el('viewProfilePhoto').onclick();
+  assert.equal(el('profilePhotoDialog').open, true);
+  assert.equal(el('profilePhotoFull').src, avatar);
+  el('closeProfilePhoto').onclick();
+  assert.equal(el('profilePhotoDialog').open, false);
+  assert.equal(el('profilePhotoFull').src, undefined);
+  await advance(500);
+  assert.equal(server.tables.profiles.get(user.id).avatar_data_url, avatar);
+  el('editProfileBtn').onclick();
+  crop.mock.mockImplementationOnce(async () => null);
+  await el('profilePhotoGallery').onchange();
+  assert.equal(el('profilePreview').src, avatar);
+  el('removeProfilePhoto').onclick();
+  el('profileHeight').value = '180';
+  el('cancelProfileEditor').onclick();
+  assert.equal(client.getPendingCount(), 0);
+  el('editProfileBtn').onclick();
+  assert.equal(el('profilePreview').src, avatar);
+  assert.equal(el('profileHeight').value, '170');
+  el('removeProfilePhoto').onclick();
+  el('profileWeight').value = '';
+  submit();
+  await advance(500);
+  assert.equal(server.tables.profiles.get(user.id).avatar_data_url, null);
+  assert.equal(server.tables.profiles.get(user.id).weight_kg, null);
+  assert.equal(el('accountInitials').hidden, false);
+  assert.equal(el('viewProfilePhoto').disabled, true);
+});
+
+test('el perfil sobrevive al reinicio sin conexión y fusiona cambios independientes de dos móviles', async () => {
+  const server = createMockSupabase();
+  const user = server.seedUser({ displayName: 'Usuario anterior' });
+  const a = memoryStorage();
+  const b = memoryStorage();
+  const config = { url: 'https://demo.supabase.co', anonKey: 'anon-key' };
+  let online = true;
+  const device = storage => FormaCloud.createClient({ storage, config, fetchImpl: server.fetchImpl, isOnline: () => online });
+  const first = device(a);
+  await first.signInWithEmail(user);
+  const data = { displayName: 'luna', fullName: 'Luna López', avatar, heightCm: 172.5, weightKg: 61, sex: 'female' };
+  assert.equal(first.updateProfile(data).ok, true);
+  await first.sync();
+  const other = device(b);
+  await other.signInWithEmail(user);
+  for (const [field, value] of Object.entries(data)) assert.equal(other.getState().sync.profile[field], value);
+  online = false;
+  other.updateProfile({ weightKg: '62,5' });
+  const restarted = device(b);
+  assert.equal(restarted.getState().sync.profile.weightKg, 62.5);
+  assert.equal(restarted.getPendingCount(), 1);
+  online = true;
+  first.updateProfile({ fullName: 'Luna Pérez', avatar: null });
+  await first.sync();
+  await restarted.sync();
+  const lastPost = server.calls.filter(c => c.method === 'POST' && c.path.includes('profiles')).at(-1);
+  assert.deepEqual(lastPost.body, [{ user_id: user.id, weight_kg: 62.5 }]);
+  assert.equal(restarted.getState().sync.profile.fullName, 'Luna Pérez');
+  assert.equal(restarted.getState().sync.profile.avatar, null);
+  await first.sync();
+  assert.equal(first.getState().sync.profile.weightKg, 62.5);
+  await restarted.signOut();
+  assert.equal(b.getItem(FormaCloud.syncKey), null);
+  const secondUser = server.seedUser({ email: 'otro@forma.app' });
+  await restarted.signInWithEmail(secondUser);
+  assert.equal(restarted.getState().sync.profile.fullName, '');
+  assert.equal(restarted.getState().sync.profile.weightKg, null);
+});
+
+test('rechaza valores de perfil inválidos y avisa si falla el almacenamiento local', async t => {
+  const { client, server, storage } = automaticClient(t);
+  assert.equal(client.updateProfile({ displayName: 'Sin cuenta' }).ok, false);
+  await client.signInWithEmail(server.seedUser());
+  const before = client.getState().sync;
+  for (const [field, value] of [
+    ['displayName', '   '], ['fullName', 'x'.repeat(121)], ['heightCm', '180 cm'], ['heightCm', '301'],
+    ['weightKg', '-1'], ['weightKg', '1e2'], ['weightKg', '0'], ['sex', 'invalid'],
+    ['avatar', 'https://example.org/avatar.jpg'], ['avatar', 'data:image/svg+xml;base64,AAAA'],
+    ['avatar', avatar + 'A'.repeat(160000)],
+  ]) {
+    const result = client.updateProfile({ [field]: value });
+    assert.equal(result.ok, false);
+    assert.equal(result.field, field);
+  }
+  storage.setItem = () => { throw new Error('QuotaExceededError'); };
+  const failed = client.updateProfile({ displayName: 'Prueba', avatar });
+  assert.equal(failed.ok, false);
+  assert.deepEqual(client.getState().sync, before);
+});
+
+test('una migración de perfil pendiente no bloquea la subida de rutinas y se reintenta automáticamente', async t => {
+  const { client, server, routines, advance } = automaticClient(t);
+  const user = server.seedUser();
+  await client.signInWithEmail(user);
+  const fetchImpl = server.fetchImpl;
+  server.fetchImpl = (url, opts) => url.includes('profiles') && opts.method === 'POST'
+    ? Response.json({ code: 'PGRST204', message: 'missing height_cm' }, { status: 400 })
+    : fetchImpl(url, opts);
+  client.updateProfile({ heightCm: '175,4' });
+  routines.save({ name: 'Fuerza', items: [{ exercise: 'bench', sets: 3, kg: 55 }] });
+  await advance(500);
+  assert.equal(server.tables.routines.size, 1);
+  assert.match(client.getState().error, /003/);
+  assert.equal(client.getPendingCount(), 1);
+  server.fetchImpl = fetchImpl;
+  await advance(60000);
+  assert.equal(server.tables.profiles.get(user.id).height_cm, 175.4);
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(client.getState().status, 'synced');
+});
+
+test('Google inicia sesión aunque profiles devuelva 42501 y la sincronización se recupera sola', async t => {
+  const { client, routines, server, advance } = automaticClient(t);
+  const elements = mountProfileScreen(t, client);
+  const user = server.seedUser({ provider: 'google', displayName: 'Google' });
+  server.tables.profiles.get(user.id).display_name = 'Alias de la cuenta';
+  routines.save({ name: 'Empuje', items: [{ exercise: 'bench', sets: 3, kg: 60 }] });
+  const fetchImpl = server.fetchImpl;
+  let forbidden = 0;
+  server.fetchImpl = (url, opts) => {
+    if (!url.includes('/rest/v1/profiles')) return fetchImpl(url, opts);
+    assert.equal(opts.headers.Authorization, 'Bearer ' + client.getSession().accessToken);
+    forbidden++;
+    return Response.json({ code: '42501', message: 'permission denied for table profiles' }, { status: 403 });
+  };
+  const result = await client.signInWithIdToken({ idToken: server.makeFakeIdToken({ sub: user.id, email: user.email }) });
+  assert.equal(result.ok, true);
+  assert.equal(client.getState().status, 'error');
+  assert.equal(client.getPendingCount(), 2);
+  assert.match(elements.get('syncErrorText').textContent, /permisos.*profiles/);
+  assert.match(elements.get('syncStatusLabel').textContent, /automáticamente/);
+  assert.equal(client.getState().sync.lastSyncAt, null);
+  await advance(59999);
+  assert.equal(forbidden, 1);
+  server.fetchImpl = fetchImpl;
+  await advance(1);
+  assert.equal(server.tables.routines.size, 1);
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(client.getState().sync.profile.displayName, 'Alias de la cuenta');
+  assert.equal(elements.get('syncStatusLabel').textContent, 'Sincronizado');
+  assert.equal(elements.get('syncErrorText').hidden, true);
+});
+
+test('agrupa ediciones sin conexión, reanuda una sola vez y comprueba cambios de otros dispositivos', async t => {
+  globalThis.window = new EventTarget();
+  globalThis.document = Object.assign(new EventTarget(), { hidden: false, getElementById() {} });
+  t.after(() => { delete globalThis.document; delete globalThis.window; });
+  let online = true;
+  const { client, routines, server, advance, detach } = automaticClient(t, { isOnline: () => online });
+  const user = server.seedUser();
+  await client.signInWithEmail(user);
+  const before = server.calls.length;
+  online = false;
+  window.dispatchEvent(new Event('offline'));
+  client.updateDisplayName('Nuevo nombre');
+  const routine = routines.save({ name: 'Torso', items: [{ exercise: 'bench', sets: 1, kg: 60 }] }).routine;
+  const session = FormaWorkout.start(routine, routines, 1000);
+  session.items[0].rows[0].reps = '8';
+  FormaWorkout.toggleSet(session, session.items[0], session.items[0].rows[0], 2000);
+  routines.persistSession(session);
+  assert.equal(routines.finishSession(session, 60000).ok, true);
+  await advance(300000);
+  assert.equal(client.getPendingCount(), 3);
+  assert.equal(server.calls.length, before);
+  assert.equal(client.getState().status, 'offline');
+  online = true;
+  window.dispatchEvent(new Event('online'));
+  document.dispatchEvent(new Event('visibilitychange'));
+  client.scheduleSync(150, 'resume');
+  await advance(150);
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(server.tables.profiles.get(user.id).display_name, 'Nuevo nombre');
+  assert.equal(server.tables.workout_logs.size, 1);
+  assert.equal(server.calls.slice(before).filter(c => c.method === 'GET').length, 4);
+  const remote = server.tables.routines.get(routine.id);
+  remote.name = 'Torso remoto';
+  remote.updated_at = server.tick();
+  await advance(300000);
+  assert.equal(routines.get(routine.id).name, 'Torso remoto');
+  document.hidden = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  const hiddenAt = server.calls.length;
+  await advance(300000);
+  assert.equal(server.calls.length, hiddenAt);
+  document.hidden = false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  await advance(150);
+  assert.equal(server.calls.length, hiddenAt + 4);
+  detach();
+  window.dispatchEvent(new Event('online'));
+  await advance(300000);
+  assert.equal(server.calls.length, hiddenAt + 4);
+});
+
+test('reintenta errores transitorios con espera creciente y conserva ediciones durante una subida', async t => {
+  const { client, server, advance } = automaticClient(t);
+  const user = server.seedUser();
+  await client.signInWithEmail(user);
+  const fetchImpl = server.fetchImpl;
+  let attempts = 0;
+  let release;
+  server.fetchImpl = async (url, opts) => {
+    if (url.includes('/rest/v1/profiles') && opts.method === 'POST') {
+      attempts++;
+      if (attempts <= 2) throw new Error('Failed to fetch');
+      if (attempts === 3) await new Promise(resolve => { release = resolve; });
+    }
+    return fetchImpl(url, opts);
+  };
+  client.updateDisplayName('Uno');
+  client.updateDisplayName('Dos');
+  await advance(499);
+  assert.equal(attempts, 0);
+  await advance(1);
+  assert.equal(client.getState().status, 'error');
+  await advance(2000);
+  await advance(3999);
+  assert.equal(attempts, 2);
+  await advance(1);
+  assert.equal(client.getState().status, 'syncing');
+  client.updateDisplayName('Tres');
+  release();
+  await advance(0);
+  assert.equal(client.getPendingCount(), 1);
+  await advance(500);
+  assert.equal(attempts, 4);
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(server.tables.profiles.get(user.id).display_name, 'Tres');
+  assert.equal(client.getState().status, 'synced');
+  await client.signOut();
+  const end = server.calls.length;
+  await advance(300000);
+  assert.equal(server.calls.length, end);
+});
+
+test('una consulta bloqueada caduca y el cierre de sesión cancela cualquier lectura pendiente', async t => {
+  const { client, server, advance } = automaticClient(t);
+  const user = server.seedUser();
+  await client.signInWithEmail(user);
+  const fetchImpl = server.fetchImpl;
+  let blockedSignal;
+  function blockProfile(url, opts) {
+    if (!url.includes('/rest/v1/profiles')) return fetchImpl(url, opts);
+    blockedSignal = opts.signal;
+    return new Promise((resolve, reject) => {
+      opts.signal.addEventListener('abort', () => reject(opts.signal.reason), { once: true });
+    });
+  }
+  server.fetchImpl = blockProfile;
+  await advance(300000);
+  assert.equal(client.getState().status, 'syncing');
+  await advance(30000);
+  assert.equal(blockedSignal.aborted, true);
+  assert.equal(client.getState().status, 'error');
+  assert.equal(client.getPendingCount(), 0);
+  server.fetchImpl = fetchImpl;
+  await advance(2000);
+  assert.equal(client.getState().status, 'synced');
+  server.fetchImpl = blockProfile;
+  await advance(300000);
+  assert.equal(blockedSignal.aborted, false);
+  await client.signOut();
+  assert.equal(blockedSignal.aborted, true);
+  await advance(300000);
+  assert.equal(client.getState().status, 'idle');
+  assert.equal(client.getSession(), null);
+  assert.equal(client.getState().sync.lastSyncAt, null);
+});
 
 test('modo invitado sin configurar Supabase funciona en local y avisa limpiamente al intentar acceder', async () => {
   const storage = memoryStorage();
@@ -206,10 +585,10 @@ test('modo invitado sin configurar Supabase funciona en local y avisa limpiament
   assert.match(oauthAttempt.error, /supabase-config\.js/);
 });
 
-test('invitado → cuenta migra IDs heredados a UUID, fusiona nube + local sin vídeos y conserva deduplicación Hevy', async () => {
+test('invitado → cuenta migra IDs heredados a UUID, fusiona nube + local sin vídeos y evita duplicados', async () => {
   const server = createMockSupabase();
   const storage = memoryStorage({
-    // Rutina heredada con ID rt-* y rutina importada de Hevy
+    // Rutina heredada con ID rt-*
     [FormaRoutines.storageKey]: JSON.stringify([
       { id: 'rt-legacy-1', name: 'Torso invitado', items: [{ exercise: 'bench', goal: 0, sets: 3, kg: 70 }], createdAt: 1000, updatedAt: 1000 },
     ]),
@@ -220,23 +599,24 @@ test('invitado → cuenta migra IDs heredados a UUID, fusiona nube + local sin v
   });
 
   const routines = FormaRoutines.createStore(storage, FormaExercises);
-  assert.equal(routines.importHevy([{ id: 'hevy1', title: 'Hevy Push', exercises: [{ title: 'EMOM Fondos', exercise_template_id: 'custom', sets: [{ reps: 8 }] }] }]).ok, true);
+  const secondRoutine = routines.save({
+    name: 'Empuje', items: [{ exercise: 'dip', sets: 1, kg: 10 }],
+  }).routine;
 
   // Guarda un entrenamiento con una referencia de vídeo local que NO debe subir a Supabase.
-  const hevyRoutine = routines.get('hevy-hevy1');
   const workoutRes = routines.finishSession;
   assert.ok(typeof workoutRes === 'function');
   const session = {
     id: crypto.randomUUID(),
-    routineId: hevyRoutine.id,
-    name: hevyRoutine.name,
+    routineId: secondRoutine.id,
+    name: secondRoutine.name,
     startedAt: 1700000001000,
     pausedAt: null,
     pausedMs: 0,
     rest: null,
     occurrences: { dip: 1 },
     items: [{
-      ...hevyRoutine.items[0],
+      ...secondRoutine.items[0],
       slot: 'dip#0',
       rows: [{ id: crypto.randomUUID(), done: true, kg: '10', reps: '8', rir: '1', order: 1, analysis: { score: 100, video: 'local-clip-id-123' } }],
     }],
@@ -296,9 +676,8 @@ test('invitado → cuenta migra IDs heredados a UUID, fusiona nube + local sin v
   assert.ok(mergedRoutines.every(r => FormaRoutines.isUuid(r.id)));
   assert.equal(server.tables.routines.size, 3);
 
-  // Reimportar la misma rutina de Hevy NO crea duplicado pese a la migración a UUID.
-  const reimport = routines.importHevy([{ id: 'hevy1', title: 'Hevy Push', exercises: [{ title: 'EMOM Fondos', exercise_template_id: 'custom', sets: [{ reps: 8 }] }] }]);
-  assert.deepEqual(reimport, { ok: true, added: 0, existing: 1 });
+  await client.sync();
+  assert.equal(routines.list().length, 3);
 
   // El historial de series se fusionó sin duplicados (1 local + 1 remota = 2).
   assert.equal(FormaSeries.countLocal(storage), 2);
@@ -321,7 +700,7 @@ test('OAuth PKCE S256 (Google nativo y Apple web) construye URL correcta e inter
   let browserClosed = false;
 
   const nativeClient = FormaCloud.createClient({
-    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key', redirectUrl: 'app.formagym.coach://auth-callback' },
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key', redirectUrl: 'app.normagym.coach://auth-callback' },
     storage,
     fetchImpl: server.fetchImpl,
     routinesStore: routines,
@@ -337,14 +716,14 @@ test('OAuth PKCE S256 (Google nativo y Apple web) construye URL correcta e inter
   const authUrl = new URL(openedUrl);
   assert.equal(authUrl.pathname, '/auth/v1/authorize');
   assert.equal(authUrl.searchParams.get('provider'), 'google');
-  assert.equal(authUrl.searchParams.get('redirect_to'), 'app.formagym.coach://auth-callback');
+  assert.equal(authUrl.searchParams.get('redirect_to'), 'app.normagym.coach://auth-callback');
   assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256');
   const challenge = authUrl.searchParams.get('code_challenge');
   assert.ok(challenge && challenge.length >= 40);
 
   // Simula el retorno por deep link desde el navegador del sistema.
   server.registerOAuthCode('code-google-999', googleUser, challenge);
-  const cb = await nativeClient.handleAuthCallback('app.formagym.coach://auth-callback?code=code-google-999');
+  const cb = await nativeClient.handleAuthCallback('app.normagym.coach://auth-callback?code=code-google-999');
   assert.equal(cb.ok, true);
   assert.equal(cb.handled, true);
   assert.equal(browserClosed, true);
@@ -531,8 +910,11 @@ test('comentario de entrenamiento y ediciones posteriores se sincronizan entre d
   const fin = routinesA.finishSession(session, 1801000, 'Muy buena sesión de fuerza');
   assert.equal(fin.ok, true);
   assert.equal((await deviceA.sync()).ok, true);
+  const payload = server.tables.workout_logs.get(fin.workout.id).payload;
+  payload.setsBySlot = Object.fromEntries(Object.entries(payload.setsBySlot).reverse());
   assert.equal((await deviceB.sync()).ok, true);
 
+  assert.deepEqual(routinesB.getHistory()[0].items.map(item => item.exercise), ['bench', 'curl']);
   assert.equal(routinesB.getHistory()[0].comment, 'Muy buena sesión de fuerza');
   assert.equal(routinesB.getHistory()[0].durationMs, 1800000);
 
@@ -570,4 +952,204 @@ test('comentario de entrenamiento y ediciones posteriores se sincronizan entre d
   assert.equal(server.tables.workout_logs.get(w.id).deleted_at !== null, true);
   assert.equal((await deviceB.sync()).ok, true);
   assert.equal(routinesB.getHistory().length, 0);
+});
+
+test('Google Sign-In nativo usa id_token + nonce SHA-256, migra datos de invitado y cierra sesión nativa', async () => {
+  const pair = await FormaCloud.generateNoncePair();
+  assert.match(pair.rawNonce, /^[0-9a-f]{64}$/);
+  assert.equal(pair.nonceDigest, crypto.createHash('sha256').update(pair.rawNonce).digest('hex'));
+
+  const server = createMockSupabase();
+  const storage = memoryStorage({
+    [FormaRoutines.storageKey]: JSON.stringify([
+      { id: 'rt-guest-google', name: 'Full Body Invitado', items: [{ exercise: 'squat', goal: 0, sets: 3, kg: 80 }], createdAt: 1000, updatedAt: 1000 },
+    ]),
+  });
+  const routines = FormaRoutines.createStore(storage, FormaExercises);
+  let browserOpened = false;
+  let receivedNativeArgs = null;
+  let nativeSignedOut = false;
+
+  const client = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      redirectUrl: 'app.normagym.coach://auth-callback',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routines,
+    seriesApi: FormaSeries,
+    isNative: () => true,
+    platform: () => 'android',
+    openExternalUrl: async () => { browserOpened = true; },
+    nativeGoogleSignIn: async args => {
+      receivedNativeArgs = args;
+      return {
+        idToken: server.makeFakeIdToken({
+          sub: 'google-sub-1',
+          email: 'norma.athlete@gmail.com',
+          name: 'Adrián Norma',
+          nonce: args.nonce,
+          aud: args.webClientId,
+        }),
+        accessToken: 'ya29.fake-access-token',
+      };
+    },
+    nativeGoogleSignOut: async () => { nativeSignedOut = true; },
+  });
+
+  const res = await client.startOAuth('google');
+  assert.equal(res.ok, true);
+  assert.equal(res.native, true);
+  assert.equal(browserOpened, false);
+  assert.equal(receivedNativeArgs.webClientId, '123456-web.apps.googleusercontent.com');
+  assert.equal(receivedNativeArgs.platform, 'android');
+  assert.match(receivedNativeArgs.nonce, /^[0-9a-f]{64}$/);
+
+  const tokenCall = server.calls.find(c => c.path === '/auth/v1/token?grant_type=id_token');
+  assert.ok(tokenCall);
+  assert.equal(tokenCall.body.provider, 'google');
+  assert.equal(crypto.createHash('sha256').update(tokenCall.body.nonce).digest('hex'), receivedNativeArgs.nonce);
+  assert.equal(client.getSession().user.email, 'norma.athlete@gmail.com');
+  assert.equal(client.getSession().user.provider, 'google');
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(server.tables.routines.size, 1);
+  assert.ok(FormaRoutines.isUuid(routines.list()[0].id));
+
+  const out = await client.signOut();
+  assert.equal(out.ok, true);
+  assert.equal(nativeSignedOut, true);
+  assert.equal(client.getSession(), null);
+});
+
+test('Google Sign-In nativo gestiona cancelación sin error, rechaza nonce inválido, mapea SHA-1 y cae a PKCE si falta config', async () => {
+  const server = createMockSupabase();
+
+  // 1. Cancelación del usuario en el selector nativo -> sin mensaje de error ni estado error.
+  const cancelledClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'android',
+    nativeGoogleSignIn: async () => {
+      const err = new Error('Google Sign-In cancelled by user');
+      err.code = 'USER_CANCELLED';
+      throw err;
+    },
+  });
+  const cancelRes = await cancelledClient.startOAuth('google');
+  assert.deepEqual(cancelRes, { ok: false, cancelled: true, error: '' });
+  assert.equal(cancelledClient.getState().status, 'idle');
+  assert.equal(cancelledClient.getState().error, '');
+
+  // 2. Nonce manipulado -> Supabase lo rechaza con mensaje claro en español.
+  const badNonceClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'android',
+    nativeGoogleSignIn: async () => ({
+      idToken: server.makeFakeIdToken({ sub: 's2', email: 'bad@gmail.com', nonce: 'wrong-digest' }),
+    }),
+  });
+  const badNonceRes = await badNonceClient.startOAuth('google');
+  assert.equal(badNonceRes.ok, false);
+  assert.match(badNonceRes.error, /nonce/i);
+
+  // 3. Error de Google Cloud Console (28444 / SHA-1) -> mensaje claro de configuración.
+  const misconfigClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'android',
+    nativeGoogleSignIn: async () => {
+      throw new Error('Google Sign-In failed: Google Cloud OAuth is not configured for this installed build ([28444])');
+    },
+  });
+  const misconfigRes = await misconfigClient.startOAuth('google');
+  assert.equal(misconfigRes.ok, false);
+  assert.match(misconfigRes.error, /SHA-1/i);
+
+  // 4. En iOS sin googleIosClientId, o en web aunque exista googleWebClientId -> usa respaldo PKCE.
+  let iosFallbackUrl = '';
+  const iosNoClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      redirectUrl: 'app.normagym.coach://auth-callback',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+      googleIosClientId: '',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'ios',
+    nativeGoogleSignIn: async () => { throw new Error('No debería invocarse sin googleIosClientId'); },
+    openExternalUrl: async url => { iosFallbackUrl = url; },
+  });
+  const iosRes = await iosNoClient.startOAuth('google');
+  assert.equal(iosRes.ok, true);
+  assert.match(iosFallbackUrl, /\/auth\/v1\/authorize/);
+
+  let webFallbackUrl = '';
+  const webClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      webRedirectUrl: 'http://127.0.0.1:8000/',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => false,
+    platform: () => 'web',
+    nativeGoogleSignIn: async () => { throw new Error('No debería invocarse en web'); },
+    openExternalUrl: async url => { webFallbackUrl = url; },
+  });
+  const webRes = await webClient.startOAuth('google');
+  assert.equal(webRes.ok, true);
+  assert.match(webFallbackUrl, /\/auth\/v1\/authorize/);
+
+  // 5. En iOS CON googleIosClientId -> usa flujo nativo pasando iosClientId + webClientId.
+  let iosNativeArgs = null;
+  const iosNativeClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+      googleIosClientId: '999999-ios.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'ios',
+    nativeGoogleSignIn: async args => {
+      iosNativeArgs = args;
+      return {
+        idToken: server.makeFakeIdToken({ sub: 'ios-1', email: 'ios@gmail.com', nonce: args.nonce }),
+      };
+    },
+  });
+  const iosNativeRes = await iosNativeClient.startOAuth('google');
+  assert.equal(iosNativeRes.ok, true);
+  assert.equal(iosNativeRes.native, true);
+  assert.equal(iosNativeArgs.iosClientId, '999999-ios.apps.googleusercontent.com');
+  assert.equal(iosNativeArgs.webClientId, '123456-web.apps.googleusercontent.com');
 });

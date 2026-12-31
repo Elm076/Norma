@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../www/hevy.js';
+import '../www/catalog.js';
 import '../www/exercises.js';
 import '../www/custom-exercises.js';
 import '../www/search.js';
 import '../www/performance.js';
-import '../www/hevy-routines.js';
 import '../www/workout.js';
 import '../www/workout-insights.js';
 import '../www/workout-storage.js';

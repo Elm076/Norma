@@ -1,0 +1,287 @@
+/* Ficha de ejercicio · una única columna, también sobre el editor o el buscador. */
+#exerciseDetail {
+  --side: clamp(12px, 4vw, 22px);
+  --line: #3469b6;
+  width: min(100%, 560px);
+  max-width: 100%;
+  max-height: min(94dvh, 1050px);
+  padding: 0;
+  background: var(--bg);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding: calc(85px + env(safe-area-inset-top)) 0 30px;
+}
+@media (prefers-color-scheme: dark) {
+  #exerciseDetail { --line: #91bbff }
+}
+@media (max-width: 580px) {
+  #exerciseDetail {
+    border: none;
+    border-radius: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0 auto;
+    scrollbar-width: none;
+  }
+}
+.detail-heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 70px;
+  padding: calc(12px + env(safe-area-inset-top)) var(--side) 12px;
+  background: color-mix(in srgb, var(--bg) 93%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--border);
+}
+#closeDetail { flex-shrink: 0; background: var(--surface); width: 40px; height: 40px }
+#closeDetail svg, #earlierPoint svg { transform: rotate(90deg) }
+#detailTitle {
+  text-transform: none;
+  color: var(--ink);
+  font-size: 19px;
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+#detailTitle:focus { outline: none }
+#detailSubtitle { font-size: 12.5px; font-weight: 500; color: var(--muted); line-height: 1.4 }
+.detail-material {
+  position: relative;
+  color: var(--training-link);
+  font-weight: 630;
+  padding: 2px 6px 2px 2px;
+  white-space: nowrap;
+}
+.detail-material::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  transform: translateY(-3px) rotate(45deg);
+  margin-left: 6px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+}
+.detail-material select {
+  position: absolute;
+  inset: -7px -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 14px);
+  opacity: 0;
+  font-size: 16px;
+}
+.detail-material:focus-within { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px }
+.detail-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: var(--side) var(--side) calc(28px + env(safe-area-inset-bottom));
+}
+#detailFigure {
+  position: relative;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: radial-gradient(ellipse at 50% 30%, #fff, #eff2f6 76%, #e6eaf0);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+#detailStage {
+  display: grid;
+  height: clamp(216px, 31dvh, 355px);
+  place-items: center;
+  position: relative;
+  transition: height .22s ease-out;
+}
+#detailStage:has(#detailPhoto:not([hidden])) { height: clamp(228px, 35dvh, 370px) }
+#exerciseDetail.expanded-media #detailStage { height: calc(85dvh - 106px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) }
+#detailPhoto, #detailAvatar { position: absolute; inset: 0; width: 100%; height: 100% }
+#detailPhoto { object-fit: contain; cursor: zoom-in; background: var(--surface-subtle) }
+.expanded-media #detailPhoto { cursor: zoom-out }
+#detailAvatar { touch-action: pan-y pinch-zoom; cursor: grab }
+#detailAvatar:active { cursor: grabbing }
+#detailPoster { width: auto; height: 88%; max-width: 100%; aspect-ratio: 1; background-color: transparent; box-shadow: none; border: 0 }
+#detailFigure:has(#detailPoster:not([hidden])) { padding-bottom: 42px }
+#detailRotate {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  color: #4c5360;
+  gap: 4px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  letter-spacing: -.01em;
+  font-weight: 650;
+  height: 36px;
+  border-radius: 22px;
+  background: #ffffffa6;
+}
+#detailRotate svg { width: 18px; height: 18px }
+#expandDetail {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #11121417;
+  color: #242831;
+  background: #ffffffd9;
+}
+#detailPlayback {
+  display: flex;
+  padding: 0 6px;
+  gap: 6px;
+  color: #242831;
+  align-items: center;
+}
+#detailPlayback button { width: 44px; height: 42px; font-size: 13px; font-weight: 650 }
+#detailPlayback svg { width: 18px; height: 18px; fill: currentColor }
+#detailSpeed[aria-pressed=true] { color: #275baf }
+#detailSeek {
+  height: 38px;
+  margin: 0;
+  flex: 1;
+  width: 0;
+  padding: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+#detailSeek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #313b4b var(--position,0%), #c9cfd9 var(--position,0%));
+}
+#detailSeek::-webkit-slider-thumb {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: #313b4b;
+}
+@media (prefers-color-scheme: dark) {
+  #detailFigure { background: radial-gradient(ellipse at 50% 38%, #393d46, #22252b 72%, #1c1e23) }
+  #detailPlayback { color: #ecedf2 }
+  #detailSeek::-webkit-slider-runnable-track { background: linear-gradient(to right, #eeeff4 var(--position,0%), #535966 var(--position,0%)) }
+  #detailSeek::-webkit-slider-thumb { background: #eeeff4 }
+  #detailSpeed[aria-pressed=true] { color: #a7c8fa }
+  #detailRotate { color: #ebedf3; background: #292c32ad }
+  #expandDetail { background: #292c32dd; color: #f0f3f6; border-color: var(--border-strong) }
+}
+
+#detailProgress { padding: clamp(10px, 3.5vw, 16px) }
+.detail-tabs {
+  display: flex;
+  align-items: stretch;
+  background: var(--inset);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 2px;
+}
+.detail-tabs button {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  letter-spacing: -.01em;
+  font-weight: 600;
+  color: var(--muted);
+  min-height: 35px;
+  border-radius: 9px;
+}
+.detail-tabs button[aria-pressed="true"] { color: var(--ink); background: var(--surface); box-shadow: var(--shadow-sm) }
+#detailPeriods { background: transparent; padding: 0; margin-top: 6px }
+#detailPeriods button { font-size: 12.5px }
+#detailPeriods button[aria-pressed="true"] { color: var(--training-link); background: var(--training-soft); box-shadow: none }
+.point-info { display: flex; align-items: center; justify-content: space-between; margin-block: 10px 4px }
+#earlierPoint, #laterPoint { width: 36px; height: 42px; flex-shrink: 0; color: var(--ink-secondary); border-radius: 12px }
+#laterPoint svg { transform: rotate(-90deg) }
+#earlierPoint:disabled, #laterPoint:disabled { opacity: .24 }
+#pointLink { flex-direction: column; min-width: 0; gap: 3px; padding: 3px 0; border-radius: 8px }
+#pointValue { font-size: 24px; letter-spacing: -.035em; color: var(--ink) }
+#pointStamp { font-size: 11.5px; line-height: 1.35; color: var(--training-link); font-weight: 560; text-wrap: balance }
+#detailChart {
+  width: 100%;
+  height: 172px;
+  display: block;
+  stroke: var(--line);
+  color: var(--line);
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+#detailChart:focus:not(:focus-visible) { outline: none }
+#detailChart:focus-visible { outline: 2px solid var(--training-link); outline-offset: 3px; border-radius: 7px }
+#detailChart text { fill: var(--muted); stroke: none; font-size: 10.5px; font-weight: 520 }
+#detailChart .tick { stroke: var(--border); stroke-width: 1 }
+#detailChart .mark { stroke-width: 2; fill: var(--surface) }
+#detailChart .cursor { stroke-width: 1.1; stroke-dasharray: 3 4; opacity: .7 }
+#detailChart .halo { fill: var(--line); stroke: none; opacity: .16 }
+#detailChart .current { fill: var(--line); stroke: var(--surface); stroke-width: 2 }
+@media (prefers-reduced-motion: no-preference) {
+  #detailChart > g { animation: detail-plot-in .16s ease-out }
+  .detail-tabs button { transition: color .14s, background-color .14s }
+}
+@keyframes detail-plot-in {
+  from { opacity: .35; transform: translateY(3px) }
+  to { opacity: 1; transform: translateY(0) }
+}
+#exerciseDetail .detail-empty {
+  padding: 24px 12px;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.55;
+  text-align: center;
+  margin: 0;
+  text-wrap: balance;
+}
+#noPoints { display: grid; min-height: 96px; place-items: center }
+.detail-section-title, .session-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.detail-section-title { padding: 8px 2px 12px }
+#detailHistory h3 { margin: 0; color: var(--ink); font-size: 19px; letter-spacing: -.025em }
+#detailCount, .session-heading small { font-size: 12.5px; font-weight: 510; color: var(--muted) }
+#detailExtras details { margin: 0 0 12px }
+.detail-marks summary { cursor: pointer; color: var(--training-gold); font-size: 13px; font-weight: 590; padding: 5px 2px }
+#detailEntries { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr) }
+#detailEntries h4 { margin: 0; font-size: 16px; letter-spacing: -.015em }
+#detailEntries .session-name { margin: 2px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
+#detailEntries .session-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--ink-secondary);
+  padding: 3px 0 3px 11px;
+  border-left: 2px solid var(--border-strong);
+  margin: 14px 0;
+  line-height: 1.5;
+}
+.detail-session .logged-sets:last-child { margin-bottom: 0 }
+.detail-session tr:last-child td { border-bottom: 0 }
+.detail-session .chosen-set { background: var(--training-soft); color: var(--training-link); font-weight: 660 }
+.more-entries { display: grid; justify-items: center; align-items: start }
+.more-entries button { min-height: 44px }
+@media (max-width: 370px) {
+  #detailPeriods button, #pointStamp { font-size: 11px }
+  #earlierPoint, #laterPoint { width: 30px }
+  #detailEntries .logged-sets { font-size: 12px }
+}
+@media (max-height: 430px) {
+  .detail-heading { position: static }
+  #exerciseDetail { scroll-padding-top: 12px }
+  #exerciseDetail.expanded-media #detailStage { height: calc(100dvh - 60px - env(safe-area-inset-bottom)) }
+}
+@media (prefers-reduced-motion: reduce) {
+  #exerciseDetail[open] { animation: none }
+  #detailStage { transition: none }
+}

@@ -295,7 +295,7 @@ globalThis.FormaWorkoutView = (() => {
         session = W.start(routine, store);
         if (!save()) {
           session = null;
-          const status = byId('hevyImportStatus');
+          const status = byId('routinesStatus');
           status.textContent = 'No se pudo iniciar el entrenamiento. Comprueba el almacenamiento.';
           status.hidden = false;
           return false;

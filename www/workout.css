@@ -174,13 +174,29 @@
   gap: 0;
   width: 100%;
 }
+.history-entry-top {
+  width: 100%;
+  padding: 0;
+  text-align: left;
+}
+.history-entry-top > span:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.history-entry-top .history-date {
+  display: block;
+  text-align: left;
+}
 .history-entry-top b {
   display: block;
   margin-top: 3px;
   font-size: 18px;
   letter-spacing: -.025em;
   overflow-wrap: anywhere;
+  text-align: left;
 }
+.history-arrow { flex-shrink: 0 }
 .history-arrow svg { width: 17px; transform: rotate(-90deg); color: var(--muted) }
 .history-metrics {
   display: flex;
@@ -214,7 +230,7 @@
 .history-preview .history-thumb { width: 36px; height: 36px; border-radius: 9px }
 #workoutHistory .dialog-heading h2 { overflow-wrap: anywhere; min-width: 0 }
 #workoutHistory .round, #workoutHelp .round { flex-shrink: 0 }
-#workoutHistory .step-hevy-plan { margin-top: 12px }
+#workoutHistory .step-set-plan { margin-top: 12px }
 .logged-exercise { padding-top: 15px; border-top: 1px solid var(--border); margin-top: 16px }
 .logged-exercise h3 { display: flex; gap: 12px; align-items: center; margin: 0 }
 .logged-exercise-link { width: 100%; text-align: left; justify-content: flex-start; gap: 12px }

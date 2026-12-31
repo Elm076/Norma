@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import '../www/hevy.js';
+import '../www/catalog.js';
 import '../www/exercises.js';
 import '../www/search.js';
 import '../www/performance.js';
@@ -12,26 +12,18 @@ import '../www/demo.js';
 const { find } = FormaSearch;
 const entries = Object.entries(FormaExercises);
 
-test('cada plantilla del catálogo de Hevy tiene una única ficha y se encuentra por sus títulos', () => {
+test('cada ficha del catálogo tiene un ID estable y se encuentra por su nombre y sus alias', () => {
   const ids = new Set();
   const names = new Set();
-  let custom = 0;
-  for (const { key, name, templates = [], aliases = [] } of FormaHevy) {
-    const id = key ?? templates[0][0];
+  for (const { id, name, aliases } of FormaCatalog) {
+    assert.ok(id && !ids.has(id), id);
+    ids.add(id);
     assert.ok(!names.has(name), name);
     names.add(name);
     assert.equal(find(name)[0], id, name);
     assert.ok(FormaExercises[id].group && FormaExercises[id].setup, name);
-    for (const [template, english, spanish] of templates) {
-      assert.ok(!ids.has(template), template);
-      ids.add(template);
-      for (const title of [english, spanish]) assert.ok(find(title).includes(id), title);
-    }
     for (const alias of aliases) assert.ok(find(alias).includes(id), alias);
-    custom += aliases.length;
   }
-  assert.equal(ids.size, 451);
-  assert.equal(custom, 26);
   assert.equal(names.size, 431);
   assert.equal(entries.length, names.size);
   assert.equal(find().length, names.size);
@@ -74,7 +66,7 @@ test('el buscador admite acentos, términos desordenados, grupos y filtros combi
   assert.ok(rows.every(id => FormaExercises[id].group === 'Espalda' && !FormaExercises[id].observe));
 });
 
-test('los filtros de Hevy cubren el catálogo y conservan los materiales de cada variante agrupada', () => {
+test('los filtros de material y músculo cubren el catálogo y conservan los materiales de cada variante agrupada', () => {
   const { muscles, muscleSections, equipment } = FormaSearch;
   assert.equal(Object.keys(muscles).length, 20);
   assert.equal(Object.keys(equipment).length, 9);

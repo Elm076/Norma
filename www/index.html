@@ -13,8 +13,10 @@
   <link rel="icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="workout.css">
-  <script defer src="hevy.js"></script>
+  <link rel="stylesheet" href="exercise-detail.css">
+  <script defer src="catalog.js"></script>
   <script defer src="exercises.js"></script>
+  <script defer src="photo-crop.js"></script>
   <script defer src="custom-exercises.js"></script>
   <script defer src="search.js"></script>
   <script defer src="picker.js"></script>
@@ -27,11 +29,12 @@
   <script defer src="capture.js"></script>
   <script defer src="replay.js"></script>
   <script defer src="series.js"></script>
-  <script defer src="hevy-routines.js"></script>
   <script defer src="workout.js"></script>
   <script defer src="workout-storage.js"></script>
   <script defer src="workout-insights.js"></script>
   <script defer src="workout-media.js"></script>
+  <script defer src="exercise-progress.js"></script>
+  <script defer src="exercise-detail.js"></script>
   <script defer src="workout-history.js"></script>
   <script defer src="workout-view.js"></script>
   <script defer src="routines.js"></script>
@@ -85,13 +88,13 @@
     <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2c0 4 1 7 5 7m11-7h4c0 4-1 7-5 7m-5 4v5m-4 0h8"/></symbol>
     <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 14q0 1 1 1h10q1 0 1-1l1-14m-9 4v7m4-7v7"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="profile-pencil" viewBox="0 0 24 24"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4"/></symbol>
     <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></symbol>
     <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="nav-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5a1.5 1.5 0 0 1 3 0V21h4a1 1 0 0 0 1-1V9.5"/></symbol>
     <symbol id="nav-profile" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
-    <symbol id="sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14 4.9L20 16m0 4v-4h-4"/></symbol>
     <symbol id="provider-google" viewBox="0 0 24 24">
       <path stroke="none" fill="currentColor" d="M21.35 11.1H12v3.2h5.35c-.25 1.5-1.7 4.35-5.35 4.35-3.22 0-5.85-2.67-5.85-5.95S8.78 6.75 12 6.75c1.84 0 3.07.78 3.77 1.46l2.57-2.48C16.69 4.2 14.55 3.25 12 3.25 6.9 3.25 2.75 7.4 2.75 12.5S6.9 21.75 12 21.75c5.35 0 8.9-3.76 8.9-9.05 0-.6-.06-1.08-.15-1.6Z"/>
     </symbol>
@@ -154,6 +157,7 @@
         <button type="button" class="workout-blue" id="retryStorage">Volver a intentar</button>
       </div>
       <p id="workoutResult" class="workout-save-status" role="status" hidden></p>
+      <p id="restoreNotice" class="workout-save-status" role="status" hidden></p>
       <h1 id="homeTitle">Mis entrenamientos</h1>
       <section id="weekOverview" class="workout-block" aria-label="Actividad del periodo">
         <div id="periodOptions" role="group" aria-label="Periodo de actividad">
@@ -235,6 +239,7 @@
             <span id="exerciseName"></span>
             <svg class="select-chevron" aria-hidden="true"><use href="#chevron"/></svg>
           </button>
+          <button type="button" id="selectedThumb" class="exercise-thumb detail-entry-thumb" aria-label="Ver detalle del ejercicio seleccionado"></button>
           <button id="openHistory" hidden></button>
         </div>
 
@@ -306,15 +311,13 @@
           </div>
           <div class="routine-actions">
             <button id="newCustomExercise" type="button" class="text-action">Crear ejercicio</button>
-            <button id="importHevy" type="button" class="text-action">Importar Hevy</button>
-            <input id="hevyFile" type="file" accept=".json,application/json" hidden>
             <button id="newRoutine" type="button" class="pill-action">
               <svg aria-hidden="true"><use href="#plus"/></svg>
               Nueva rutina
             </button>
           </div>
         </div>
-        <p id="hevyImportStatus" class="hevy-import-status" role="status" hidden></p>
+        <p id="routinesStatus" class="routines-status" role="status" hidden></p>
         <div id="routinesEmpty" class="routines-empty">
           <p>Agrupa tus ejercicios habituales para cargar peso, objetivo y técnica en un toque.</p>
         </div>
@@ -389,7 +392,7 @@
     <section id="profileView" class="tab-view" aria-labelledby="profileTitle" hidden>
       <div class="profile-head">
         <h1 id="profileTitle">Perfil</h1>
-        <p class="page-sub">Cuenta personal y sincronización Local-First en la nube.</p>
+        <p class="page-sub">Cuenta y sincronización automática.</p>
       </div>
 
       <div id="profileGuest" class="profile-stack">
@@ -407,7 +410,7 @@
 
         <div id="supabaseSetupNotice" class="card supabase-notice" hidden>
           <b>Instancia de Supabase pendiente de configurar</b>
-          <p>La autenticación (Google, Apple y correo) y la sincronización están listas. Cuando crees tu proyecto, pega <code>url</code> y <code>anonKey</code> en <code>www/supabase-config.js</code> y ejecuta <code>supabase/migrations/001_initial_schema.sql</code>.</p>
+          <p>Configura <code>url</code> y <code>anonKey</code> en <code>www/supabase-config.js</code> y ejecuta los archivos de <code>supabase/migrations</code> en orden.</p>
         </div>
 
         <div class="card auth-card">
@@ -431,7 +434,7 @@
 
           <form id="authForm" class="auth-form" novalidate>
             <label id="authNameRow" class="field-block" for="authName" hidden>
-              <span>Nombre visible (opcional)</span>
+              <span>Nombre de usuario (opcional)</span>
               <input id="authName" type="text" maxlength="60" autocomplete="name" placeholder="Cómo quieres aparecer">
             </label>
             <label class="field-block" for="authEmail">
@@ -447,44 +450,41 @@
           </form>
         </div>
 
-        <p class="privacy"><svg><use href="#lock"/></svg>Solo se sincronizan rutinas y métricas ligeras en JSON. Los vídeos nunca salen de tu dispositivo.</p>
+        <p class="privacy"><svg><use href="#lock"/></svg>Al iniciar sesión se sincronizan tu perfil, tus rutinas, tus entrenamientos y las métricas de tus series. Los vídeos se quedan en tu dispositivo.</p>
       </div>
 
       <div id="profileAccount" class="profile-stack" hidden>
         <div class="card account-card">
           <div class="account-head">
-            <span id="accountAvatar" class="account-avatar" aria-hidden="true"></span>
+            <button type="button" class="account-avatar" id="viewProfilePhoto" aria-label="Ampliar foto de perfil" aria-haspopup="dialog" aria-controls="profilePhotoDialog" disabled>
+              <span id="accountInitials" aria-hidden="true"></span>
+              <img id="accountAvatar" alt="" hidden>
+            </button>
             <div class="account-meta">
               <strong id="accountTitle"></strong>
+              <span id="accountFullName" hidden></span>
               <small id="accountEmail"></small>
               <span id="accountProvider" class="profile-badge"></span>
             </div>
           </div>
-          <form id="displayNameForm" class="display-name-form">
-            <label class="field-block" for="displayNameInput">
-              <span>Nombre visible</span>
-              <div class="display-name-row">
-                <input id="displayNameInput" type="text" maxlength="60" autocomplete="name" placeholder="Tu nombre">
-                <button type="submit" class="text-action">Guardar</button>
-              </div>
-            </label>
-            <p id="displayNameFeedback" class="display-name-feedback" role="status" hidden></p>
-          </form>
+          <dl class="profile-measures">
+            <div><dt>Sexo</dt><dd id="accountSex">—</dd></div>
+            <div><dt>Altura</dt><dd id="accountHeight">—</dd></div>
+            <div><dt>Peso</dt><dd id="accountWeight">—</dd></div>
+          </dl>
+          <button type="button" class="secondary" id="editProfileBtn" aria-haspopup="dialog" aria-controls="profileEditor">
+            <svg aria-hidden="true"><use href="#profile-pencil"/></svg>Editar perfil
+          </button>
+          <p id="profileSaved" role="status" hidden>Perfil actualizado</p>
         </div>
 
         <div class="card sync-card">
-          <div class="sync-head">
-            <div class="sync-state-wrap">
-              <span id="syncDot" class="sync-dot" data-state="synced" aria-hidden="true"></span>
-              <div>
-                <b id="syncStatusLabel">Sincronizado</b>
-                <small id="syncPendingText"></small>
-              </div>
+          <div class="sync-state-wrap" role="status" aria-atomic="true">
+            <span id="syncDot" class="sync-dot" data-state="pending" aria-hidden="true"></span>
+            <div>
+              <b id="syncStatusLabel">Sincronización automática</b>
+              <small id="syncPendingText"></small>
             </div>
-            <button id="syncNowBtn" type="button" class="text-action sync-now-btn">
-              <svg aria-hidden="true"><use href="#sync"/></svg>
-              <span>Sincronizar</span>
-            </button>
           </div>
           <div class="sync-details">
             <small id="syncLastAt"></small>
@@ -498,7 +498,7 @@
           <button id="deleteAccountBtn" type="button" class="danger-action full">Eliminar cuenta y datos en la nube</button>
         </div>
 
-        <p class="privacy"><svg><use href="#lock"/></svg>Las rutinas y métricas se sincronizan con seguridad por usuario (RLS). Los vídeos permanecen solo en tu dispositivo.</p>
+        <p class="privacy"><svg><use href="#lock"/></svg>Tus cambios se guardan en este dispositivo y se sincronizan automáticamente cuando hay conexión. Los vídeos permanecen en el dispositivo.</p>
       </div>
     </section>
 
@@ -669,6 +669,37 @@
       </button>
     </div>
   </nav>
+
+  <dialog id="photoCropDialog" aria-labelledby="photoCropTitle">
+    <div class="dialog-heading">
+      <h2 id="photoCropTitle" tabindex="-1" autofocus>Recortar foto</h2>
+      <button type="button" class="round" id="closePhotoCrop" aria-label="Cerrar recorte"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <p id="photoCropHint">Arrastra la foto para encuadrarla. Ajusta el zoom con el deslizador o con dos dedos.</p>
+    <div id="photoCropStage" tabindex="0" role="group" aria-label="Encuadre de la foto. Usa las flechas para moverla." aria-describedby="photoCropHint">
+      <canvas id="photoCropCanvas" width="512" height="512" aria-hidden="true"></canvas>
+    </div>
+    <div class="photo-crop-controls">
+      <label class="photo-crop-zoom">
+        <span>Zoom <span id="photoCropZoomValue" aria-hidden="true">100%</span></span>
+        <input id="photoCropZoom" type="range" min="100" max="400" value="100">
+      </label>
+      <button type="button" class="secondary" id="resetPhotoCrop">Restablecer</button>
+    </div>
+    <p id="photoCropError" class="auth-feedback" data-tone="error" role="alert" hidden></p>
+    <div class="profile-form-buttons">
+      <button type="button" class="secondary" id="cancelPhotoCrop">Cancelar</button>
+      <button type="button" class="primary" id="applyPhotoCrop">Usar recorte</button>
+    </div>
+  </dialog>
+
+  <dialog id="profilePhotoDialog" aria-labelledby="profilePhotoTitle">
+    <div class="dialog-heading">
+      <h2 id="profilePhotoTitle">Foto de perfil</h2>
+      <button type="button" class="round" id="closeProfilePhoto" aria-label="Cerrar foto de perfil" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <img id="profilePhotoFull" alt="Foto de perfil ampliada">
+  </dialog>
 
   <dialog id="history" aria-labelledby="historyTitle">
     <div class="dialog-heading">
@@ -903,6 +934,75 @@
     </div>
     <div id="setContent"></div>
   </dialog>
+  <dialog id="profileEditor" aria-labelledby="profileEditorTitle">
+    <form id="profileForm" novalidate>
+      <div class="dialog-heading">
+        <h2 id="profileEditorTitle" tabindex="-1" autofocus>Editar perfil</h2>
+        <button type="button" class="round" id="closeProfileEditor" aria-label="Cerrar sin guardar"><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
+      <div class="profile-form-body">
+        <div class="profile-photo-row">
+          <span class="account-avatar" aria-hidden="true">
+            <span id="profileInitials"></span>
+            <img id="profilePreview" alt="" hidden>
+          </span>
+          <div class="profile-photo-actions">
+            <span id="profilePhotoLabel" role="status">Foto de perfil</span>
+            <div class="custom-photo-buttons">
+              <button type="button" id="takeProfilePhoto" class="custom-photo-btn"><svg aria-hidden="true"><use href="#camera"/></svg>Cámara</button>
+              <button type="button" id="pickProfilePhoto" class="custom-photo-btn"><svg aria-hidden="true"><use href="#image"/></svg>Galería</button>
+            </div>
+            <button type="button" id="removeProfilePhoto" class="custom-photo-reset" hidden>Quitar foto</button>
+            <input id="profilePhotoCamera" type="file" accept="image/*" capture="user" hidden>
+            <input id="profilePhotoGallery" type="file" accept="image/*" hidden>
+          </div>
+        </div>
+        <label class="field-block" for="displayNameInput">
+          <span>Nombre de usuario</span>
+          <input id="displayNameInput" type="text" maxlength="60" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Tu nombre en Norma" required>
+        </label>
+        <label class="field-block" for="profileFullName">
+          <span>Nombre completo</span>
+          <input id="profileFullName" type="text" maxlength="120" autocomplete="name" placeholder="Nombre y apellidos">
+        </label>
+        <label class="field-block" for="profileSex">
+          <span>Sexo</span>
+          <select id="profileSex">
+            <option value="">Prefiero no indicarlo</option>
+            <option value="female">Mujer</option>
+            <option value="male">Hombre</option>
+            <option value="other">Otro</option>
+          </select>
+        </label>
+        <div class="profile-size-fields">
+          <label class="field-block" for="profileHeight">
+            <span>Altura (cm)</span>
+            <input id="profileHeight" type="text" inputmode="decimal" maxlength="5" placeholder="Ej. 175">
+          </label>
+          <label class="field-block" for="profileWeight">
+            <span>Peso (kg)</span>
+            <input id="profileWeight" type="text" inputmode="decimal" maxlength="5" placeholder="Ej. 72,5">
+          </label>
+        </div>
+        <p class="profile-help">Solo el nombre de usuario es obligatorio. Tus datos y tu foto se sincronizan con tu cuenta de Norma.</p>
+        <p id="profileEditError" class="auth-feedback" data-tone="error" role="alert" hidden></p>
+      </div>
+      <div class="profile-form-buttons">
+        <button type="button" class="secondary" id="cancelProfileEditor">Cancelar</button>
+        <button type="submit" class="primary" id="saveProfile">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="restoreTraining" aria-labelledby="restoreTitle" aria-describedby="restoreMessage">
+    <div class="dialog-heading"><h2 id="restoreTitle">Recuperar entrenamientos</h2></div>
+    <p id="restoreMessage" role="status"></p>
+    <div class="account-confirm-actions">
+      <button type="button" class="secondary" id="restoreCancel" autofocus>Más tarde</button>
+      <button type="button" class="primary" id="restoreAccept">Añadir a mi cuenta</button>
+    </div>
+  </dialog>
+
   <dialog id="accountConfirm" aria-labelledby="accountConfirmTitle" aria-describedby="accountConfirmText">
     <div class="dialog-heading"><h2 id="accountConfirmTitle"></h2></div>
     <p id="accountConfirmText"></p>
@@ -924,6 +1024,66 @@
       <button type="button" id="workoutAccept"></button>
     </div>
   </dialog>
+  <dialog id="exerciseDetail" aria-labelledby="detailTitle">
+    <div class="detail-heading">
+      <button type="button" class="round" id="closeDetail" aria-label="Volver"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
+      <div>
+        <h2 id="detailTitle" tabindex="-1" autofocus></h2>
+        <small id="detailSubtitle"></small>
+      </div>
+    </div>
+    <div class="detail-body">
+      <figure id="detailFigure">
+        <div id="detailStage">
+          <img id="detailPhoto" alt="" hidden>
+          <div id="detailPoster" class="exercise-thumb" aria-hidden="true" hidden></div>
+          <canvas id="detailAvatar" role="img" aria-label="Ejecución en 3D" hidden></canvas>
+        </div>
+        <button type="button" id="detailRotate" aria-label="Girar la vista del ejercicio 90 grados" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8C1 9 0 14 7 15.5s14-1 14-4c0-1.6-2-3-5-3.5M9 12l4 4-4 4"/></svg>360°
+        </button>
+        <button type="button" class="round" id="expandDetail" aria-label="Ampliar imagen" aria-expanded="false">
+          <svg aria-hidden="true"><use href="#fullscreen"/></svg>
+        </button>
+        <div id="detailPlayback" hidden>
+          <button type="button" id="detailPlay"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+          <input type="range" min="0" max="1000" value="0" step="1" id="detailSeek" aria-label="Posición de la repetición">
+          <button type="button" id="detailSpeed" aria-label="Cámara lenta" aria-pressed="false">1×</button>
+        </div>
+      </figure>
+      <section id="detailProgress" class="workout-block" aria-label="Progreso por entrenamiento">
+        <div class="detail-tabs" id="detailMetrics" role="group" aria-label="Métrica">
+          <button type="button" value="rm">1RM</button>
+          <button type="button" value="volume">Volumen</button>
+          <button type="button" value="kg">Peso</button>
+        </div>
+        <div id="detailPlot">
+          <div class="point-info">
+            <button type="button" id="earlierPoint" aria-label="Entrenamiento anterior"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
+            <button type="button" id="pointLink">
+              <strong id="pointValue"></strong>
+              <span id="pointStamp"></span>
+            </button>
+            <button type="button" id="laterPoint" aria-label="Entrenamiento siguiente"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
+          </div>
+          <svg id="detailChart" role="slider" aria-label="Entrenamiento en la gráfica" tabindex="0" aria-valuemin="1"></svg>
+        </div>
+        <p id="noPoints" class="detail-empty" hidden></p>
+        <div id="detailPeriods" class="detail-tabs" role="group" aria-label="Periodo de la gráfica">
+          <button type="button" value="1" aria-label="Último mes">1 mes</button>
+          <button type="button" value="3">3 meses</button>
+          <button type="button" value="12">1 año</button>
+          <button type="button" value="all">Histórico</button>
+        </div>
+      </section>
+      <section id="detailHistory">
+        <div class="detail-section-title"><h3>Historial</h3><span id="detailCount"></span></div>
+        <div id="detailExtras"></div>
+        <div id="detailEntries"></div>
+      </section>
+    </div>
+  </dialog>
+
   <dialog id="workoutHistory" aria-labelledby="workoutHistoryTitle">
     <div class="dialog-heading">
       <h2 id="workoutHistoryTitle" tabindex="-1" autofocus></h2>

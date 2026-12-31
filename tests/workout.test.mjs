@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../www/hevy.js';
+import '../www/catalog.js';
 import '../www/exercises.js';
 import '../www/performance.js';
-import '../www/hevy-routines.js';
 import '../www/workout.js';
 import '../www/workout-insights.js';
 import '../www/workout-media.js';
 import '../www/search.js';
 import '../www/workout-storage.js';
 import '../www/routines.js';
+import { restoreTraining } from '../www/training-restore.mjs';
 
 const W = FormaWorkout;
 const R = FormaRoutines;
@@ -37,7 +37,7 @@ function complete(session, item, index, input = {}, at = 2000) {
   return row;
 }
 
-test('la sesión toma los descansos de Hevy y respeta cero explícito, alta manual y datos antiguos', () => {
+test('la sesión toma los descansos del plan y respeta cero explícito, alta manual y datos antiguos', () => {
   const { store, reload, routine } = fixture();
   const base = { exercise: 'curl', sets: 2, plan: { restSeconds: 75, sets: [{ reps: 6 }, { reps: 8 }] } };
   const edited = store.save({ ...routine, items: [base, { ...base, restSeconds: 0 }, { ...base, restSeconds: 15 }] });
@@ -273,6 +273,49 @@ test('en móvil se confirman juntos historial y cierre y se puede reintentar un 
   assert.equal(reopened.getSession(), null);
   assert.equal(reopened.getHistory().length, 1);
   assert.equal(reopened.getBests().bench.rm, 72);
+});
+
+test('la recuperación privada enlaza rutinas anteriores, conserva notas y confirma una única transacción', async () => {
+  const { values, routine } = fixture();
+  const id = crypto.randomUUID();
+  routine.sourceId = 'legacy-' + id;
+  routine.items[0].notes = 'Ajuste local';
+  values.set(R.storageKey, JSON.stringify([routine]));
+  const sessionBefore = values.get(R.sessionKey);
+  const copy = {
+    format: 'norma.training.v1', id: crypto.randomUUID(),
+    routines: [{ ...routine, id, name: 'Otro título', items: [{ exercise: 'bench', sets: 2, kg: 55 }] }],
+    workouts: [2, 1].map(n => ({
+      id: crypto.randomUUID(), routineId: id, name: 'Otro título',
+      startedAt: n * 10000, savedAt: n * 10000 + 3000,
+      notes: { 'bench#0': 'Nota de sesión' }, comment: 'Comentario',
+      setsBySlot: { 'bench#0': [{ kg: 55, reps: 6 }], 'lateralHold#0': [{ kg: 10, seconds: 30 }] },
+    })),
+  };
+  let blocked = true;
+  const storage = FormaWorkoutStorage.buffered(values, changes => {
+    if (blocked) throw new Error('Disco lleno');
+    for (const [key, value] of changes) values.set(key, value);
+  });
+  await assert.rejects(restoreTraining(storage, copy), /guardar/);
+  assert.equal(storage.getItem(R.logsKey), null);
+  assert.equal(storage.getItem(R.receiptKey), null);
+  blocked = false;
+  assert.deepEqual(await restoreTraining(storage, copy), { routines: 0, workouts: 2 });
+  const store = R.createStore(storage);
+  assert.equal(store.get(routine.id).items[0].notes, 'Ajuste local');
+  assert.equal(store.getPendingWorkouts().length, 2);
+  assert.equal(storage.getItem(R.sessionKey), sessionBefore);
+  const [recent, first] = store.getHistory();
+  assert.equal(recent.routineId, routine.id);
+  assert.equal(recent.items[1].sets[0].seconds, 30);
+  assert.equal(recent.items[0].notes, 'Nota de sesión');
+  assert.equal(recent.comment, 'Comentario');
+  assert.equal(recent.volume, 330);
+  assert.equal(recent.recordCount, 0);
+  assert.ok(first.recordCount > 0);
+  assert.deepEqual(await restoreTraining(storage, copy), { routines: 0, workouts: 0 });
+  assert.deepEqual(await restoreTraining(storage, { ...copy, id: crypto.randomUUID() }), { routines: 0, workouts: 0 });
 });
 
 test('una escritura que falla no borra una corrección introducida mientras se guardaba', async () => {
