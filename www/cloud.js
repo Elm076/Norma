@@ -9,6 +9,57 @@ globalThis.FormaCloud = (() => {
   const initialRetryMs = 2_000;
   const maxRetryMs = 60_000;
   const foregroundRefreshMs = 5 * 60_000;
+  const profileColumns = {
+    displayName: 'display_name', fullName: 'full_name', sex: 'sex',
+    heightCm: 'height_cm', weightKg: 'weight_kg', avatar: 'avatar_data_url',
+  };
+  const profileFields = Object.keys(profileColumns);
+
+  function measure(value, max) {
+    const text = String(value ?? '').trim().replace(',', '.');
+    if (!text) return null;
+    const amount = Number(text);
+    return /^\d{1,3}(\.\d)?$/.test(text) && amount > 0 && amount <= max ? amount : NaN;
+  }
+
+  function validAvatar(value) {
+    return typeof value === 'string' && value.length <= 160000 &&
+      /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(value);
+  }
+
+  // El perfil se restaura también desde versiones que solo guardaban el nombre.
+  function readProfile(raw = {}) {
+    return {
+      displayName: String(raw.displayName ?? '').trim().slice(0, 60),
+      fullName: String(raw.fullName ?? '').trim().slice(0, 120),
+      sex: ['female', 'male', 'other'].includes(raw.sex) ? raw.sex : null,
+      heightCm: measure(raw.heightCm, 300) || null,
+      weightKg: measure(raw.weightKg, 999.9) || null,
+      avatar: validAvatar(raw.avatar) ? raw.avatar : null,
+      activeRoutineId: raw.activeRoutineId ?? null,
+      updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
+    };
+  }
+
+  function validateProfile(patch) {
+    const problem = (field, error) => ({ ok: false, field, error });
+    const value = readProfile(patch);
+    if ('displayName' in patch && (!value.displayName || String(patch.displayName).trim().length > 60)) {
+      return problem('displayName', 'Escribe un nombre de usuario de entre 1 y 60 caracteres.');
+    }
+    if (String(patch.fullName ?? '').trim().length > 120) {
+      return problem('fullName', 'El nombre completo admite hasta 120 caracteres.');
+    }
+    if (patch.sex && !value.sex) return problem('sex', 'Selecciona una de las opciones de sexo.');
+    if (Number.isNaN(measure(patch.heightCm, 300))) {
+      return problem('heightCm', 'Introduce una altura mayor que 0 y de hasta 300 cm, con un decimal como máximo.');
+    }
+    if (Number.isNaN(measure(patch.weightKg, 999.9))) {
+      return problem('weightKg', 'Introduce un peso mayor que 0 y de hasta 999,9 kg, con un decimal como máximo.');
+    }
+    if (patch.avatar && !value.avatar) return problem('avatar', 'Selecciona otra foto. Esta imagen no es válida o es demasiado grande.');
+    return { ok: true, value };
+  }
 
   function toHex(bytes) {
     let out = '';
@@ -173,7 +224,8 @@ globalThis.FormaCloud = (() => {
       userId: null,
       lastPullAt: null,
       lastSyncAt: null,
-      profile: { displayName: '', activeRoutineId: null, updatedAt: 0 },
+      profile: readProfile(),
+      pendingFields: [],
       pendingProfile: false,
     };
     let status = 'idle'; // idle | syncing | synced | offline | error
@@ -213,11 +265,12 @@ globalThis.FormaCloud = (() => {
     }
 
     function writeJson(key, value) {
-      if (!storage) return;
+      if (!storage) return false;
       try {
         if (value == null) storage.removeItem(key);
         else storage.setItem(key, JSON.stringify(value));
-      } catch {}
+        return true;
+      } catch { return false; }
     }
 
     function loadLocalState() {
@@ -229,11 +282,11 @@ globalThis.FormaCloud = (() => {
           userId: storedSync.userId ?? null,
           lastPullAt: storedSync.lastPullAt ?? null,
           lastSyncAt: Number.isFinite(storedSync.lastSyncAt) ? storedSync.lastSyncAt : null,
-          profile: {
-            displayName: String(storedSync.profile?.displayName ?? ''),
-            activeRoutineId: storedSync.profile?.activeRoutineId ?? null,
-            updatedAt: Number.isFinite(storedSync.profile?.updatedAt) ? storedSync.profile.updatedAt : 0,
-          },
+          profile: readProfile(storedSync.profile ?? {}),
+          profileCursor: storedSync.profileCursor ?? null,
+          pendingFields: Array.isArray(storedSync.pendingFields)
+            ? storedSync.pendingFields.filter(field => profileFields.includes(field))
+            : storedSync.pendingProfile && storedSync.profile?.updatedAt ? ['displayName'] : [],
           pendingProfile: Boolean(storedSync.pendingProfile),
         };
       }
@@ -250,7 +303,7 @@ globalThis.FormaCloud = (() => {
     }
 
     function saveSyncState() {
-      writeJson(syncKey, syncState);
+      return writeJson(syncKey, syncState);
     }
 
     function getPendingCount() {
@@ -370,11 +423,11 @@ globalThis.FormaCloud = (() => {
           userId: nextSession.user.id,
           lastPullAt: null,
           lastSyncAt: null,
-          profile: {
-            displayName: nextSession.user.displayName || syncState.profile.displayName || '',
+          profile: readProfile({
+            displayName: nextSession.user.displayName,
             activeRoutineId: currentRoutinesStore?.getActiveId?.() ?? null,
-            updatedAt: 0,
-          },
+          }),
+          pendingFields: [],
           pendingProfile: true,
         };
         saveSyncState();
@@ -600,18 +653,32 @@ globalThis.FormaCloud = (() => {
       return { ok: true, handled: true, session: getState().session };
     }
 
-    function updateDisplayName(name) {
-      const clean = String(name ?? '').trim().slice(0, 60);
-      syncState.profile.displayName = clean;
-      syncState.profile.updatedAt = Date.now();
-      syncState.pendingProfile = true;
-      if (session) {
-        session.user.displayName = clean;
+    function updateProfile(patch = {}) {
+      if (!session) return { ok: false, error: 'Inicia sesión para editar tu perfil.' };
+      const result = validateProfile(patch);
+      if (!result.ok) return result;
+      const fields = profileFields.filter(field => Object.hasOwn(patch, field) && result.value[field] !== syncState.profile[field]);
+      if (!fields.length) return { ok: true, changed: false };
+      const profile = { ...syncState.profile };
+      for (const field of fields) profile[field] = result.value[field];
+      const next = {
+        ...syncState, profile, pendingProfile: true,
+        pendingFields: [...new Set([...syncState.pendingFields, ...fields])],
+      };
+      if (!writeJson(syncKey, next)) {
+        return { ok: false, error: 'No hay espacio para guardar el perfil en el dispositivo. Libera espacio y vuelve a intentarlo.' };
+      }
+      syncState = next;
+      if (fields.includes('displayName')) {
+        session.user.displayName = profile.displayName;
         writeJson(authKey, session);
       }
-      saveSyncState();
       scheduleSync();
-      return { ok: true, displayName: clean };
+      return { ok: true, changed: true };
+    }
+
+    function updateDisplayName(name) {
+      return { ...updateProfile({ displayName: name }), displayName: syncState.profile.displayName };
     }
 
     function routineToRemote(routine, userId) {
@@ -748,7 +815,7 @@ globalThis.FormaCloud = (() => {
         async function syncRequest(path, options) {
           const res = await request(path, { ...options, token, signal });
           if (signal.aborted) throw new Error('Se agotó el tiempo de sincronización.');
-          if (!res.ok) throw Object.assign(new Error(res.error), { status: res.status });
+          if (!res.ok) throw Object.assign(new Error(res.error), { status: res.status, code: res.data?.code });
           return res;
         }
 
@@ -758,20 +825,31 @@ globalThis.FormaCloud = (() => {
         // --- A. PUSH ---
         const activeRoutineId = currentRoutinesStore?.getActiveId?.() ?? null;
         const validActiveRoutine = activeRoutineId && FormaRoutines?.isUuid?.(activeRoutineId) ? activeRoutineId : null;
+        let profileMigrationPending = false;
         if (syncState.pendingProfile || !syncState.lastPullAt) {
-          const { displayName, updatedAt } = syncState.profile;
-          // Un inicio de sesión en otro dispositivo no debe sobrescribir el nombre elegido.
-          await syncRequest('/rest/v1/profiles?on_conflict=user_id', {
-            method: 'POST',
-            headers: updatedAt ? upsertHeaders : { Prefer: 'resolution=ignore-duplicates' },
-            body: [{
-              user_id: userId,
-              display_name: displayName || activeSession.user.displayName || null,
-              active_routine_id: validActiveRoutine,
-            }],
-          });
-          syncState.pendingProfile = syncState.profile.displayName !== displayName;
-          syncState.profile.activeRoutineId = validActiveRoutine;
+          // Solo enviamos los campos editados para preservar los cambios de otros dispositivos.
+          const { profile, pendingFields } = syncState;
+          const row = { user_id: userId };
+          if (!pendingFields.length) {
+            row.display_name = profile.displayName || activeSession.user.displayName || null;
+            row.active_routine_id = validActiveRoutine;
+          }
+          for (const field of pendingFields) row[profileColumns[field]] = profile[field] === '' ? null : profile[field];
+          try {
+            await syncRequest('/rest/v1/profiles?on_conflict=user_id', {
+              method: 'POST',
+              headers: { Prefer: pendingFields.length ? 'resolution=merge-duplicates' : 'resolution=ignore-duplicates' },
+              body: [row],
+            });
+            syncState.pendingFields = syncState.pendingFields.filter(field =>
+              !pendingFields.includes(field) || syncState.profile[field] !== profile[field]);
+            syncState.pendingProfile = syncState.pendingFields.length > 0;
+            syncState.profileCursor = null;
+          } catch (err) {
+            // Una instalación anterior puede seguir guardando rutinas mientras se actualiza el esquema.
+            if (!['PGRST204', '42703'].includes(err.code)) throw err;
+            profileMigrationPending = true;
+          }
         }
 
         const pendingRoutines = currentRoutinesStore?.getPendingRoutines?.() ?? [];
@@ -837,9 +915,11 @@ globalThis.FormaCloud = (() => {
           ? '&updated_at=gt.' + encodeURIComponent(syncState.lastPullAt)
           : '';
         const uidFilter = 'user_id=eq.' + encodeURIComponent(userId);
+        const profileFilter = syncState.profileCursor
+          ? '&updated_at=gt.' + encodeURIComponent(syncState.profileCursor) : '';
 
         const [profPull, routinesPull, seriesPull, workoutsPull] = await Promise.all([
-          syncRequest(`/rest/v1/profiles?select=*&${uidFilter}`),
+          syncRequest(`/rest/v1/profiles?select=*&${uidFilter}${profileFilter}`),
           syncRequest(`/rest/v1/routines?select=*&${uidFilter}${sinceFilter}&order=updated_at.asc`),
           syncRequest(`/rest/v1/series_history?select=*&${uidFilter}${sinceFilter}&order=updated_at.asc`),
           syncRequest(`/rest/v1/workout_logs?select=*&${uidFilter}${sinceFilter}&order=updated_at.asc`),
@@ -869,18 +949,19 @@ globalThis.FormaCloud = (() => {
 
         const remoteProfile = Array.isArray(profPull.data) ? profPull.data[0] : null;
         if (remoteProfile && !syncState.pendingProfile) {
-          const remoteUpdated = remoteProfile.updated_at ? Date.parse(remoteProfile.updated_at) : 0;
-          if (remoteUpdated >= (syncState.profile.updatedAt || 0)) {
-            if (remoteProfile.display_name != null) {
-              syncState.profile.displayName = remoteProfile.display_name;
-              if (session) {
-                session.user.displayName = remoteProfile.display_name;
-                writeJson(authKey, session);
-              }
-            }
-            syncState.profile.activeRoutineId = remoteProfile.active_routine_id ?? null;
-            syncState.profile.updatedAt = remoteUpdated || syncState.profile.updatedAt;
-          }
+          syncState.profile = readProfile({
+            displayName: remoteProfile.display_name ?? syncState.profile.displayName,
+            fullName: remoteProfile.full_name,
+            sex: remoteProfile.sex,
+            heightCm: remoteProfile.height_cm,
+            weightKg: remoteProfile.weight_kg,
+            avatar: remoteProfile.avatar_data_url,
+            activeRoutineId: remoteProfile.active_routine_id,
+            updatedAt: Date.parse(remoteProfile.updated_at),
+          });
+          syncState.profileCursor = remoteProfile.updated_at;
+          session.user.displayName = syncState.profile.displayName;
+          writeJson(authKey, session);
         }
 
         const routinesChanged = currentRoutinesStore?.applyRemoteRoutines?.(routinesPull.data)?.changed ?? false;
@@ -895,13 +976,17 @@ globalThis.FormaCloud = (() => {
 
         syncState.userId = userId;
         if (serverWatermark) syncState.lastPullAt = serverWatermark;
-        syncState.lastSyncAt = Date.now();
-        saveSyncState();
+        if (!profileMigrationPending) syncState.lastSyncAt = Date.now();
+        if (!saveSyncState()) throw new Error('No se pudo guardar la sincronización en el dispositivo. Comprueba el espacio disponible.');
         status = getPendingCount() ? 'idle' : 'synced';
         retryDelay = initialRetryMs;
         lastError = '';
         if (routinesChanged || seriesChanged || workoutsChanged) {
           try { onRemoteChange?.({ routinesChanged, seriesChanged, workoutsChanged }); } catch {}
+        }
+        if (profileMigrationPending) {
+          retryDelay = maxRetryMs;
+          throw new Error('Perfil guardado en el dispositivo. Para sincronizarlo falta aplicar la migración 003 en Supabase.');
         }
         emit();
         return {
@@ -946,7 +1031,8 @@ globalThis.FormaCloud = (() => {
         userId: null,
         lastPullAt: null,
         lastSyncAt: null,
-        profile: { displayName: '', activeRoutineId: null, updatedAt: 0 },
+        profile: readProfile(),
+        pendingFields: [],
         pendingProfile: false,
       };
       writeJson(syncKey, null);
@@ -1085,6 +1171,7 @@ globalThis.FormaCloud = (() => {
       startOAuth,
       handleAuthCallback,
       updateDisplayName,
+      updateProfile,
       sync,
       scheduleSync,
       signOut,

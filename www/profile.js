@@ -4,6 +4,8 @@ globalThis.FormaProfile = (() => {
   const byId = id => document.getElementById(id);
   const timeFmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' });
   const providerLabels = { google: 'Google', apple: 'Apple', email: 'Correo electrónico' };
+  const sexLabels = { female: 'Mujer', male: 'Hombre', other: 'Otro' };
+  const decimal = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
 
   function localSummary({ routines, workouts, series }) {
     const parts = [
@@ -19,6 +21,138 @@ globalThis.FormaProfile = (() => {
     const words = source.split(/\s+/).filter(Boolean);
     if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
     return source.slice(0, 2).toUpperCase();
+  }
+
+  function showAvatar(image, initials, photo, name, email) {
+    initials.textContent = initialsFor(name, email);
+    initials.hidden = Boolean(photo);
+    image.hidden = !photo;
+    if (photo && image.src !== photo) image.src = photo;
+    if (!photo && image.src) image.removeAttribute('src');
+  }
+
+  function mountEditor(cloud) {
+    const dialog = byId('profileEditor');
+    const form = byId('profileForm');
+    const fields = {
+      displayName: byId('displayNameInput'),
+      fullName: byId('profileFullName'),
+      sex: byId('profileSex'),
+      heightCm: byId('profileHeight'),
+      weightKg: byId('profileWeight'),
+    };
+    const error = byId('profileEditError');
+    const saved = byId('profileSaved');
+    const save = byId('saveProfile');
+    const camera = byId('takeProfilePhoto');
+    const gallery = byId('pickProfilePhoto');
+    const remove = byId('removeProfilePhoto');
+    let draft = null;
+    let feedbackTimer;
+
+    function showError(message = '', field) {
+      for (const input of Object.values(fields)) input.removeAttribute('aria-invalid');
+      error.textContent = message;
+      error.hidden = !message;
+      if (!message) return;
+      const input = fields[field];
+      if (input) {
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+      }
+      error.scrollIntoView({ block: 'nearest' });
+    }
+
+    function preview() {
+      const { avatar, processing } = draft;
+      showAvatar(byId('profilePreview'), byId('profileInitials'), avatar, fields.displayName.value.trim(), draft.email);
+      remove.hidden = !avatar || processing;
+      save.disabled = camera.disabled = gallery.disabled = processing;
+      byId('profilePhotoLabel').textContent = processing ? 'Preparando foto…' : 'Foto de perfil';
+    }
+
+    byId('editProfileBtn').onclick = () => {
+      const { session, sync } = cloud.getState();
+      if (!session || dialog.open) return;
+      const { profile } = sync;
+      const initial = {};
+      for (const [field, input] of Object.entries(fields)) {
+        const value = profile[field];
+        input.value = typeof value === 'number' ? decimal.format(value) : (value ?? '');
+        initial[field] = input.value;
+      }
+      draft = { id: session.user.id, email: session.user.email, initial, photoBefore: profile.avatar, avatar: profile.avatar, processing: false };
+      saved.hidden = true;
+      showError();
+      preview();
+      dialog.showModal();
+      form.querySelector('.profile-form-body').scrollTop = 0;
+    };
+
+    byId('cancelProfileEditor').onclick = byId('closeProfileEditor').onclick = () => dialog.close();
+    dialog.onclose = () => {
+      if (dialog.open) return;
+      draft = null;
+      form.reset();
+      showAvatar(byId('profilePreview'), byId('profileInitials'), null, '', '');
+    };
+    fields.displayName.oninput = preview;
+    form.oninput = () => { if (!error.hidden) showError(); };
+
+    function bindPhoto(button, input) {
+      button.onclick = () => input.click();
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        input.value = '';
+        const current = draft;
+        if (!file || !current || current.processing || !dialog.open) return;
+        current.processing = true;
+        showError();
+        preview();
+        try {
+          if (file.size > 20 * 1024 * 1024) throw new Error('Elige una imagen de hasta 20 MB.');
+          current.avatar = await FormaCustomExercises.compressPhoto(file, 320);
+        } catch (err) {
+          if (draft === current && dialog.open) showError(err.message || 'No se pudo preparar la foto.');
+        } finally {
+          current.processing = false;
+          if (draft === current && dialog.open) preview();
+        }
+      };
+    }
+    bindPhoto(camera, byId('profilePhotoCamera'));
+    bindPhoto(gallery, byId('profilePhotoGallery'));
+    remove.onclick = () => {
+      draft.avatar = null;
+      showError();
+      preview();
+    };
+
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (!draft || draft.processing || !dialog.open) return;
+      if (cloud.getSession()?.user.id !== draft.id) return dialog.close();
+      // Si hay una sincronización con el editor abierto, conserva los campos que el usuario no tocó.
+      const patch = {};
+      for (const [field, input] of Object.entries(fields)) {
+        if (input.value !== draft.initial[field]) patch[field] = input.value;
+      }
+      if (!fields.displayName.value.trim()) patch.displayName = '';
+      if (draft.avatar !== draft.photoBefore) patch.avatar = draft.avatar;
+      const result = cloud.updateProfile(patch);
+      if (!result.ok) return showError(result.error, result.field);
+      dialog.close();
+      if (result.changed) {
+        saved.hidden = false;
+        clearTimeout(feedbackTimer);
+        feedbackTimer = setTimeout(() => { saved.hidden = true; }, 2500);
+      }
+    };
+
+    return user => {
+      if (dialog.open && draft?.id !== user?.id) dialog.close();
+      if (!user) saved.hidden = true;
+    };
   }
 
   function mount({ cloud }) {
@@ -43,9 +177,7 @@ globalThis.FormaProfile = (() => {
     const accountTitle = byId('accountTitle');
     const accountEmail = byId('accountEmail');
     const accountProvider = byId('accountProvider');
-    const displayNameForm = byId('displayNameForm');
-    const displayNameInput = byId('displayNameInput');
-    const displayNameFeedback = byId('displayNameFeedback');
+    const checkEditorSession = mountEditor(cloud);
 
     const syncDot = byId('syncDot');
     const syncStatusLabel = byId('syncStatusLabel');
@@ -88,6 +220,7 @@ globalThis.FormaProfile = (() => {
       oauthApple.disabled = active;
       authSubmit.disabled = active;
       if (signOutBtn) signOutBtn.disabled = active;
+      byId('editProfileBtn').disabled = active;
       if (deleteAccountBtn) deleteAccountBtn.disabled = active;
     }
 
@@ -105,6 +238,7 @@ globalThis.FormaProfile = (() => {
 
     function render(state = cloud.getState()) {
       const signedIn = Boolean(state.session);
+      checkEditorSession(state.session?.user);
       guestPanel.hidden = signedIn;
       accountPanel.hidden = !signedIn;
       setupNotice.hidden = state.configured;
@@ -113,19 +247,25 @@ globalThis.FormaProfile = (() => {
       guestStats.textContent = summary;
 
       if (!signedIn) {
+        showAvatar(avatarEl, byId('accountInitials'), null, '', '');
+        for (const element of [accountTitle, accountEmail, accountProvider, byId('accountFullName'),
+          byId('accountSex'), byId('accountHeight'), byId('accountWeight')]) element.textContent = '';
         if (state.error && authFeedback.hidden) setFeedback(state.error, 'error');
         return;
       }
 
       const { user } = state.session;
-      const shownName = state.sync.profile.displayName || user.displayName || 'Tu cuenta';
-      avatarEl.textContent = initialsFor(shownName, user.email);
+      const { profile } = state.sync;
+      const shownName = profile.displayName || user.displayName || 'Tu cuenta';
+      showAvatar(avatarEl, byId('accountInitials'), profile.avatar, shownName, user.email);
       accountTitle.textContent = shownName;
+      byId('accountFullName').hidden = !profile.fullName;
+      byId('accountFullName').textContent = profile.fullName;
+      byId('accountSex').textContent = sexLabels[profile.sex] || '—';
+      byId('accountHeight').textContent = profile.heightCm ? decimal.format(profile.heightCm) + ' cm' : '—';
+      byId('accountWeight').textContent = profile.weightKg ? decimal.format(profile.weightKg) + ' kg' : '—';
       accountEmail.textContent = user.email || 'Cuenta vinculada';
       accountProvider.textContent = providerLabels[user.provider] || user.provider || 'Cuenta';
-      if (document.activeElement !== displayNameInput) {
-        displayNameInput.value = state.sync.profile.displayName || user.displayName || '';
-      }
 
       const statusInfo = {
         syncing: ['Sincronizando…', 'syncing'],
@@ -195,14 +335,6 @@ globalThis.FormaProfile = (() => {
       } else {
         setFeedback('');
       }
-    };
-
-    displayNameForm.onsubmit = event => {
-      event.preventDefault();
-      cloud.updateDisplayName(displayNameInput.value);
-      displayNameFeedback.hidden = false;
-      displayNameFeedback.textContent = 'Nombre actualizado.';
-      setTimeout(() => { displayNameFeedback.hidden = true; }, 2200);
     };
 
     signOutBtn.onclick = async () => {

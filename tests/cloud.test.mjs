@@ -10,6 +10,7 @@ import '../www/workout.js';
 import '../www/series.js';
 import '../www/routines.js';
 import '../www/cloud.js';
+import '../www/custom-exercises.js';
 import '../www/profile.js';
 
 function memoryStorage(initial = {}) {
@@ -195,7 +196,7 @@ function createMockSupabase() {
           const serverNow = tick();
           const key = tableName === 'profiles' ? row.user_id : row.id;
           if (table.has(key) && options.headers.Prefer?.includes('resolution=ignore-duplicates')) continue;
-          const stored = { ...row, updated_at: serverNow };
+          const stored = { ...table.get(key), ...row, updated_at: serverNow };
           table.set(key, stored);
           saved.push(stored);
         }
@@ -239,14 +240,161 @@ function automaticClient(t, options = {}) {
   return { client, routines, server, storage, advance, detach };
 }
 
-test('Google inicia sesión aunque profiles devuelva 42501 y la sincronización se recupera sola', async t => {
+function mountProfileScreen(t, client) {
   const html = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /syncNowBtn|>Sincronizar<\/span>/);
-  const elements = new Map(Array.from(html.matchAll(/\bid="([^"]+)"/g), ([, id]) => [id, { dataset: {}, setAttribute() {} }]));
+  const elements = new Map(Array.from(html.matchAll(/\bid="([^"]+)"/g), ([, id]) => [id, {
+    dataset: {}, setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; },
+    focus() {}, scrollIntoView() {}, reset() {}, querySelector() { return {}; },
+    showModal() { this.open = true; }, close() { this.open = false; this.onclose?.(); },
+  }]));
   globalThis.document = Object.assign(new EventTarget(), { getElementById: id => elements.get(id) });
   t.after(() => { delete globalThis.document; });
-  const { client, routines, server, advance } = automaticClient(t);
   FormaProfile.mount({ cloud: client });
+  return elements;
+}
+
+const avatar = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+
+test('el editor conserva el borrador durante la sincronización y permite guardar, cancelar y quitar la foto', async t => {
+  const { client, server, advance } = automaticClient(t);
+  const elements = mountProfileScreen(t, client);
+  const el = id => elements.get(id);
+  const submit = () => el('profileForm').onsubmit({ preventDefault() {} });
+  const user = server.seedUser({ displayName: 'Ana' });
+  await client.signInWithEmail(user);
+  el('editProfileBtn').onclick();
+  el('displayNameInput').value = '  ana.fit ';
+  el('profileFullName').value = 'Ana García';
+  el('profileSex').value = 'female';
+  el('profileHeight').value = '170';
+  el('profileWeight').value = '70,33';
+  submit();
+  assert.equal(el('profileEditor').open, true);
+  assert.equal(el('profileWeight')['aria-invalid'], 'true');
+  assert.equal(client.getPendingCount(), 0);
+  el('profileWeight').value = '70,3';
+  t.mock.method(FormaCustomExercises, 'compressPhoto', async (file, size) => {
+    assert.equal(size, 320);
+    return avatar;
+  });
+  el('profilePhotoGallery').files = [{ type: 'image/jpeg', size: 2048 }];
+  await el('profilePhotoGallery').onchange();
+  assert.equal(el('profilePreview').src, avatar);
+  await advance(300000);
+  assert.equal(el('displayNameInput').value, '  ana.fit ');
+  assert.equal(el('accountTitle').textContent, 'Ana');
+  submit();
+  assert.equal(el('profileEditor').open, false);
+  assert.equal(el('accountTitle').textContent, 'ana.fit');
+  assert.equal(el('accountFullName').textContent, 'Ana García');
+  assert.equal(el('accountSex').textContent, 'Mujer');
+  assert.equal(el('accountHeight').textContent, '170 cm');
+  assert.equal(el('accountWeight').textContent, '70,3 kg');
+  assert.equal(el('accountAvatar').src, avatar);
+  await advance(500);
+  assert.equal(server.tables.profiles.get(user.id).avatar_data_url, avatar);
+  el('editProfileBtn').onclick();
+  el('removeProfilePhoto').onclick();
+  el('profileHeight').value = '180';
+  el('cancelProfileEditor').onclick();
+  assert.equal(client.getPendingCount(), 0);
+  el('editProfileBtn').onclick();
+  assert.equal(el('profilePreview').src, avatar);
+  assert.equal(el('profileHeight').value, '170');
+  el('removeProfilePhoto').onclick();
+  el('profileWeight').value = '';
+  submit();
+  await advance(500);
+  assert.equal(server.tables.profiles.get(user.id).avatar_data_url, null);
+  assert.equal(server.tables.profiles.get(user.id).weight_kg, null);
+  assert.equal(el('accountInitials').hidden, false);
+});
+
+test('el perfil sobrevive al reinicio sin conexión y fusiona cambios independientes de dos móviles', async () => {
+  const server = createMockSupabase();
+  const user = server.seedUser({ displayName: 'Usuario anterior' });
+  const a = memoryStorage();
+  const b = memoryStorage();
+  const config = { url: 'https://demo.supabase.co', anonKey: 'anon-key' };
+  let online = true;
+  const device = storage => FormaCloud.createClient({ storage, config, fetchImpl: server.fetchImpl, isOnline: () => online });
+  const first = device(a);
+  await first.signInWithEmail(user);
+  const data = { displayName: 'luna', fullName: 'Luna López', avatar, heightCm: 172.5, weightKg: 61, sex: 'female' };
+  assert.equal(first.updateProfile(data).ok, true);
+  await first.sync();
+  const other = device(b);
+  await other.signInWithEmail(user);
+  for (const [field, value] of Object.entries(data)) assert.equal(other.getState().sync.profile[field], value);
+  online = false;
+  other.updateProfile({ weightKg: '62,5' });
+  const restarted = device(b);
+  assert.equal(restarted.getState().sync.profile.weightKg, 62.5);
+  assert.equal(restarted.getPendingCount(), 1);
+  online = true;
+  first.updateProfile({ fullName: 'Luna Pérez', avatar: null });
+  await first.sync();
+  await restarted.sync();
+  const lastPost = server.calls.filter(c => c.method === 'POST' && c.path.includes('profiles')).at(-1);
+  assert.deepEqual(lastPost.body, [{ user_id: user.id, weight_kg: 62.5 }]);
+  assert.equal(restarted.getState().sync.profile.fullName, 'Luna Pérez');
+  assert.equal(restarted.getState().sync.profile.avatar, null);
+  await first.sync();
+  assert.equal(first.getState().sync.profile.weightKg, 62.5);
+  await restarted.signOut();
+  assert.equal(b.getItem(FormaCloud.syncKey), null);
+  const secondUser = server.seedUser({ email: 'otro@forma.app' });
+  await restarted.signInWithEmail(secondUser);
+  assert.equal(restarted.getState().sync.profile.fullName, '');
+  assert.equal(restarted.getState().sync.profile.weightKg, null);
+});
+
+test('rechaza valores de perfil inválidos y avisa si falla el almacenamiento local', async t => {
+  const { client, server, storage } = automaticClient(t);
+  assert.equal(client.updateProfile({ displayName: 'Sin cuenta' }).ok, false);
+  await client.signInWithEmail(server.seedUser());
+  const before = client.getState().sync;
+  for (const [field, value] of [
+    ['displayName', '   '], ['fullName', 'x'.repeat(121)], ['heightCm', '180 cm'], ['heightCm', '301'],
+    ['weightKg', '-1'], ['weightKg', '1e2'], ['weightKg', '0'], ['sex', 'invalid'],
+    ['avatar', 'https://example.org/avatar.jpg'], ['avatar', 'data:image/svg+xml;base64,AAAA'],
+    ['avatar', avatar + 'A'.repeat(160000)],
+  ]) {
+    const result = client.updateProfile({ [field]: value });
+    assert.equal(result.ok, false);
+    assert.equal(result.field, field);
+  }
+  storage.setItem = () => { throw new Error('QuotaExceededError'); };
+  const failed = client.updateProfile({ displayName: 'Prueba', avatar });
+  assert.equal(failed.ok, false);
+  assert.deepEqual(client.getState().sync, before);
+});
+
+test('una migración de perfil pendiente no bloquea la subida de rutinas y se reintenta automáticamente', async t => {
+  const { client, server, routines, advance } = automaticClient(t);
+  const user = server.seedUser();
+  await client.signInWithEmail(user);
+  const fetchImpl = server.fetchImpl;
+  server.fetchImpl = (url, opts) => url.includes('profiles') && opts.method === 'POST'
+    ? Response.json({ code: 'PGRST204', message: 'missing height_cm' }, { status: 400 })
+    : fetchImpl(url, opts);
+  client.updateProfile({ heightCm: '175,4' });
+  routines.save({ name: 'Fuerza', items: [{ exercise: 'bench', sets: 3, kg: 55 }] });
+  await advance(500);
+  assert.equal(server.tables.routines.size, 1);
+  assert.match(client.getState().error, /003/);
+  assert.equal(client.getPendingCount(), 1);
+  server.fetchImpl = fetchImpl;
+  await advance(60000);
+  assert.equal(server.tables.profiles.get(user.id).height_cm, 175.4);
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(client.getState().status, 'synced');
+});
+
+test('Google inicia sesión aunque profiles devuelva 42501 y la sincronización se recupera sola', async t => {
+  const { client, routines, server, advance } = automaticClient(t);
+  const elements = mountProfileScreen(t, client);
   const user = server.seedUser({ provider: 'google', displayName: 'Google' });
   server.tables.profiles.get(user.id).display_name = 'Alias de la cuenta';
   routines.save({ name: 'Empuje', items: [{ exercise: 'bench', sets: 3, kg: 60 }] });

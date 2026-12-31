@@ -13,6 +13,13 @@ La aplicación está lista para funcionar en modo **Local-First** (como invitado
    - `public.workout_logs` (entrenamientos completos sin blobs de vídeo)
    - Políticas **RLS** por usuario (`auth.uid() = user_id`), triggers de reloj de servidor y creación automática de perfil.
 3. Ejecuta [002_sync_permissions.sql](migrations/002_sync_permissions.sql) en el mismo proyecto. El resultado debe mostrar cuatro filas con todos los indicadores en `true`.
+4. Ejecuta [003_profile_details.sql](migrations/003_profile_details.sql). Si ya aplicaste las dos primeras migraciones, basta con ejecutar esta última en el [SQL Editor](https://supabase.com/dashboard/project/_/sql/new). Comprueba que devuelve cinco columnas nuevas de `public.profiles`.
+
+### Datos personales y foto
+
+El nombre de usuario es el alias visible de Norma (`display_name`). El inicio de sesión sigue usando el proveedor de identidad o el correo. El editor permite modificar el nombre completo, el sexo, la altura y el peso. Al vaciar un valor opcional se guarda `null`.
+
+La app recorta la foto al centro y la convierte a JPEG de 320 × 320 píxeles. La copia reducida se guarda en `avatar_data_url` dentro de la fila privada del perfil, con la política `own_profile`. Se sincroniza únicamente cuando cambia el perfil. El archivo original permanece en el dispositivo. Si falta la migración 003, los datos nuevos quedan pendientes en el dispositivo y la app sigue sincronizando los entrenamientos.
 
 ### Si ya funciona el acceso con Google y aparece `permission denied for table profiles`
 

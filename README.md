@@ -98,6 +98,8 @@ El volumen suma los kilos registrados multiplicados por las repeticiones. Forma 
 
 Como invitado, los datos se guardan solo en el dispositivo. Con una cuenta y [Supabase configurado](supabase/README.md), se sincronizan automáticamente el perfil, las rutinas, los entrenamientos finalizados y las métricas de las series guardadas. Los vídeos permanecen en el dispositivo. La app comprueba los cambios al abrirse, iniciar sesión, guardar, recuperar la conexión o volver al primer plano y cada cinco minutos mientras esté visible. **Perfil** muestra el estado, los cambios pendientes y la última sincronización. Si falla la conexión, la app vuelve a intentarlo automáticamente.
 
+Tras iniciar sesión, abre **Perfil → Editar perfil** para cambiar tu nombre de usuario en Norma, seleccionar una foto de la galería o hacerla con la cámara. **Quitar foto** recupera las iniciales. El nombre completo, el sexo, la altura en cm y el peso en kg son opcionales. Puedes usar coma o punto para indicar un decimal. Los datos se actualizan al pulsar **Guardar cambios**. El peso del perfil es independiente del registrado en los entrenamientos.
+
 En Android e iOS, Forma copia las rutinas, borradores e historial anteriores de `localStorage` a IndexedDB al abrir la nueva versión por primera vez. Al finalizar, guarda el historial y cierra la sesión activa en una sola transacción. Si falla la escritura, puedes reintentarlo. La versión web sigue utilizando `localStorage`.
 
 Cada entrenamiento conserva su nombre y sus datos al cambiar o borrar la rutina. Los entrenamientos antiguos sin cronómetro se muestran sin duración. Borrar los datos de la app o del sitio elimina los registros. El comparador de la cámara mantiene su propio historial de métricas.
