@@ -1,4 +1,4 @@
-// Índice local. La puntuación distingue el nombre visible, los títulos de Hevy
+// Índice local. La puntuación distingue el nombre visible, los alias
 // y las coincidencias que necesitan el grupo muscular para completar la consulta.
 globalThis.FormaSearch = (() => {
   const muscles = {

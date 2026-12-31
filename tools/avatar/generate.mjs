@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
-import '../../www/hevy.js';
+import '../../www/catalog.js';
 import '../../www/exercises.js';
 import '../../www/search.js';
 import { figure, exercise } from './poses.mjs';

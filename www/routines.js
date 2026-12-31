@@ -2,8 +2,8 @@
 globalThis.FormaRoutines = (() => {
   const storageKey = 'forma.routines.v1';
   const activeKey = 'forma.routines.active.v1';
-  const initialImportKey = 'forma.routines.hevy-initial.v1';
   const logsKey = 'forma.routines.logs.v1';
+  const receiptKey = 'forma.training.restore.v1';
   const draftsKey = 'forma.routines.drafts.v1';
   const sessionKey = 'forma.workout.session.v1';
   const maxNameLength = 60;
@@ -51,9 +51,28 @@ globalThis.FormaRoutines = (() => {
     return validRir.has(text) ? text : '';
   }
 
+  const measurements = ['weight_kg', 'reps', 'duration_seconds', 'distance_meters', 'custom_metric'];
+  const types = new Set(['normal', 'warmup', 'failure', 'dropset']);
+  const numberOrNull = value => Number.isFinite(value) && value >= 0 ? value : null;
+
+  function normalizePlan(plan) {
+    if (!Array.isArray(plan?.sets) || !plan.sets.length) return undefined;
+    const sets = plan.sets.map(set => {
+      const clean = Object.fromEntries(measurements.map(key => [key, numberOrNull(set?.[key])]));
+      const start = numberOrNull(set?.rep_range?.start);
+      const end = numberOrNull(set?.rep_range?.end);
+      return {
+        ...clean,
+        type: types.has(set?.type) ? set.type : 'normal',
+        rep_range: start !== null && end !== null && start <= end ? { start, end } : null,
+      };
+    });
+    return { sets, restSeconds: numberOrNull(plan.restSeconds) };
+  }
+
   function itemDetails(raw) {
-    const plan = FormaHevyRoutines.normalizePlan(raw.plan);
-    // Un cero explícito permite desactivar el descanso de un plan de Hevy.
+    const plan = normalizePlan(raw.plan);
+    // Un cero explícito permite desactivar el descanso del plan.
     const rest = Number(raw.restSeconds ?? plan?.restSeconds ?? 0);
     return {
       notes: notesText(raw.notes).slice(0, maxNotesLength),
@@ -183,7 +202,7 @@ globalThis.FormaRoutines = (() => {
 
   let deviceStorage;
   async function prepareStorage() {
-    const keys = [storageKey, initialImportKey, logsKey, draftsKey, sessionKey, activeKey];
+    const keys = [storageKey, logsKey, draftsKey, sessionKey, activeKey, receiptKey];
     if (globalThis.FormaCustomExercises?.storageKey) keys.push(globalThis.FormaCustomExercises.storageKey);
     deviceStorage = await FormaWorkoutStorage.open(keys);
     return deviceStorage;
@@ -931,54 +950,7 @@ globalThis.FormaRoutines = (() => {
       return { ok: true };
     }
 
-    function importHevy(data) {
-      let candidates;
-      try {
-        candidates = FormaHevyRoutines.convert(data, exercises);
-      } catch (error) {
-        return { ok: false, error: error.message };
-      }
-      if (storage) load();
-      const known = new Set();
-      for (const routine of routines) {
-        if (!isActiveRoutine(routine)) continue;
-        known.add(routine.id);
-        if (routine.sourceId) known.add(routine.sourceId);
-      }
-      const imported = [];
-      const now = Date.now();
-      for (const candidate of candidates) {
-        if (known.has(candidate.id)) continue;
-        const checked = validateDraft(candidate, exercises);
-        if (checked.error) return { ok: false, error: candidate.name + ' · ' + checked.error };
-        imported.push({
-          id: candidate.id,
-          sourceId: candidate.id,
-          ...checked,
-          createdAt: now,
-          updatedAt: now,
-          deletedAt: null,
-          pendingSync: true,
-        });
-        known.add(candidate.id);
-      }
-      const next = [...routines, ...imported];
-      if (imported.length && !writeRaw(storageKey, JSON.stringify(next))) {
-        return { ok: false, error: 'No se pudieron guardar las rutinas en el dispositivo.' };
-      }
-      routines = next;
-      if (imported.length) notify('routine');
-      return { ok: true, added: imported.length, existing: candidates.length - imported.length };
-    }
-
-    function importInitialHevy(data) {
-      if (!data || readRaw(initialImportKey)) return;
-      const result = importHevy(data);
-      if (result.ok) writeRaw(initialImportKey, '1');
-      return result;
-    }
-
-    // Migra IDs heredados (rt-*, hevy-*) a UUID una sola vez antes de sincronizar con Supabase.
+    // Asigna UUID a las rutinas antiguas antes de sincronizar sus registros.
     function migrateForSync({ markAllPending = true } = {}) {
       const idMap = new Map();
       let routinesChanged = false;
@@ -1236,7 +1208,12 @@ globalThis.FormaRoutines = (() => {
         if (local && local.pendingSync && (local.updatedAt ?? 0) > remoteUpdated) continue;
 
         const payload = remote.payload && typeof remote.payload === 'object' ? remote.payload : {};
-        const mergedSetsBySlot = clone(payload.setsBySlot ?? remote.setsBySlot ?? {});
+        // JSONB puede reordenar las claves del objeto durante la sincronización.
+        const sets = payload.setsBySlot ?? remote.setsBySlot ?? {};
+        const order = Array.isArray(payload.slotOrder) ? payload.slotOrder : [];
+        const slots = new Set([...order, ...Object.keys(sets)]);
+        const mergedSetsBySlot = Object.fromEntries([...slots]
+          .filter(slot => Object.hasOwn(sets, slot)).map(slot => [slot, clone(sets[slot])]));
         // Conserva referencias de vídeo locales si este dispositivo ya grabó alguna serie de ese entreno.
         if (local?.setsBySlot) {
           for (const [slot, rows] of Object.entries(mergedSetsBySlot)) {
@@ -1312,7 +1289,7 @@ globalThis.FormaRoutines = (() => {
 
     load();
     return {
-      load, list, listAll, get, save, remove, countExerciseReferences, removeExerciseReferences, commit, importHevy, importInitialHevy, getActiveId, setActiveId,
+      load, list, listAll, get, save, remove, countExerciseReferences, removeExerciseReferences, commit, getActiveId, setActiveId,
       updateItemNotes, getDraftSet, updateDraftSet, getLastWorkout, getPreviousSet, saveWorkout,
       getBests, getHistory, getSession, persistSession, finishSession, discardSession, updateWorkout, deleteWorkout,
       subscribe, migrateForSync, getPendingRoutines, markRoutinesSynced, applyRemoteRoutines,
@@ -1356,16 +1333,6 @@ globalThis.FormaRoutines = (() => {
     const activeName = byId('activeRoutineName');
     const activeSteps = byId('activeRoutineSteps');
     const workoutPanel = byId('workoutView');
-    const importButton = byId('importHevy');
-    const hevyFile = byId('hevyFile');
-    const importStatus = byId('hevyImportStatus');
-    const initialImport = store.importInitialHevy(globalThis.FormaInitialHevyRoutines);
-    if (initialImport) store.commit(initialImport).then(result => {
-      if (result.ok) return;
-      importStatus.hidden = false;
-      importStatus.textContent = result.error;
-      render();
-    });
     const dialog = byId('routineEditor');
     const nameInput = byId('routineName');
     const draftList = byId('routineDraftList');
@@ -1405,13 +1372,13 @@ globalThis.FormaRoutines = (() => {
       input.addEventListener('input', sync);
     }
 
-    function buildHevyPlan(plan, open = false) {
+    function buildSetPlan(plan, open = false) {
       const planDetails = document.createElement('details');
-      planDetails.className = 'step-hevy-plan';
+      planDetails.className = 'step-set-plan';
       planDetails.open = open;
       const summary = document.createElement('summary');
       const rest = plan.restSeconds;
-      summary.textContent = 'Plan importado de Hevy' + (rest ? ' · ' + rest + ' s de descanso' : '');
+      summary.textContent = 'Series previstas' + (rest ? ' · ' + rest + ' s de descanso' : '');
       const list = document.createElement('ol');
       for (const set of plan.sets) {
         const row = document.createElement('li');
@@ -1431,12 +1398,12 @@ globalThis.FormaRoutines = (() => {
         notes.textContent = item.notes || 'Sin comentarios para este ejercicio.';
         panel.append(notes);
       }
-      if (item.plan) panel.append(buildHevyPlan(item.plan, true));
+      if (item.plan) panel.append(buildSetPlan(item.plan, true));
       return panel;
     }
 
     const journal = FormaWorkoutHistory.mount({
-      store, exercises, makeStepVisual, buildHevyPlan,
+      store, exercises, makeStepVisual, buildSetPlan,
       onWorkoutUpdated: () => training.reload(),
     });
     const training = FormaWorkoutView.mount({
@@ -1883,32 +1850,6 @@ globalThis.FormaRoutines = (() => {
     }
 
     byId('newRoutine').onclick = () => openEditor(null);
-    importButton.onclick = () => hevyFile.click();
-    hevyFile.onchange = async () => {
-      const file = hevyFile.files[0];
-      if (!file) return;
-      importButton.disabled = true;
-      importStatus.hidden = false;
-      importStatus.textContent = 'Importando rutinas…';
-      try {
-        const data = JSON.parse(await file.text());
-        const result = await store.commit(store.importHevy(data));
-        if (!result.ok) {
-          importStatus.textContent = result.error;
-          return;
-        }
-        const added = result.added === 1 ? '1 rutina importada.' : result.added + ' rutinas importadas.';
-        const existing = result.existing === 1 ? ' 1 ya estaba guardada.' :
-          result.existing ? ' ' + result.existing + ' ya estaban guardadas.' : '';
-        importStatus.textContent = added + existing;
-        render();
-      } catch {
-        importStatus.textContent = 'Selecciona un archivo JSON de rutinas de Hevy que se pueda leer.';
-      } finally {
-        hevyFile.value = '';
-        importButton.disabled = false;
-      }
-    };
     byId('closeRoutineEditor').onclick = () => dialog.close();
     nameInput.oninput = () => {
       draft.name = nameInput.value;
@@ -2020,5 +1961,5 @@ globalThis.FormaRoutines = (() => {
     };
   }
 
-  return { prepareStorage, createStore, validateDraft, mount, exerciseSlotKey, isUuid, rirOptions, storageKey, activeKey, logsKey, draftsKey, sessionKey };
+  return { prepareStorage, createStore, validateDraft, mount, exerciseSlotKey, isUuid, rirOptions, storageKey, activeKey, logsKey, draftsKey, sessionKey, receiptKey };
 })();

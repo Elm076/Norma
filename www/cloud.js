@@ -737,6 +737,7 @@ globalThis.FormaCloud = (() => {
         record_count: workout.recordCount ?? 0,
         payload: {
           setsBySlot: workout.setsBySlot ?? {},
+          slotOrder: Object.keys(workout.setsBySlot ?? {}),
           notes: workout.notes ?? {},
           comment: typeof workout.comment === 'string' ? workout.comment : '',
           records: workout.records ?? {},

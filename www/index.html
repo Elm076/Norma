@@ -13,7 +13,7 @@
   <link rel="icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="workout.css">
-  <script defer src="hevy.js"></script>
+  <script defer src="catalog.js"></script>
   <script defer src="exercises.js"></script>
   <script defer src="photo-crop.js"></script>
   <script defer src="custom-exercises.js"></script>
@@ -28,7 +28,6 @@
   <script defer src="capture.js"></script>
   <script defer src="replay.js"></script>
   <script defer src="series.js"></script>
-  <script defer src="hevy-routines.js"></script>
   <script defer src="workout.js"></script>
   <script defer src="workout-storage.js"></script>
   <script defer src="workout-insights.js"></script>
@@ -155,6 +154,7 @@
         <button type="button" class="workout-blue" id="retryStorage">Volver a intentar</button>
       </div>
       <p id="workoutResult" class="workout-save-status" role="status" hidden></p>
+      <p id="restoreNotice" class="workout-save-status" role="status" hidden></p>
       <h1 id="homeTitle">Mis entrenamientos</h1>
       <section id="weekOverview" class="workout-block" aria-label="Actividad del periodo">
         <div id="periodOptions" role="group" aria-label="Periodo de actividad">
@@ -307,15 +307,13 @@
           </div>
           <div class="routine-actions">
             <button id="newCustomExercise" type="button" class="text-action">Crear ejercicio</button>
-            <button id="importHevy" type="button" class="text-action">Importar Hevy</button>
-            <input id="hevyFile" type="file" accept=".json,application/json" hidden>
             <button id="newRoutine" type="button" class="pill-action">
               <svg aria-hidden="true"><use href="#plus"/></svg>
               Nueva rutina
             </button>
           </div>
         </div>
-        <p id="hevyImportStatus" class="hevy-import-status" role="status" hidden></p>
+        <p id="routinesStatus" class="routines-status" role="status" hidden></p>
         <div id="routinesEmpty" class="routines-empty">
           <p>Agrupa tus ejercicios habituales para cargar peso, objetivo y técnica en un toque.</p>
         </div>
@@ -990,6 +988,15 @@
         <button type="submit" class="primary" id="saveProfile">Guardar cambios</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="restoreTraining" aria-labelledby="restoreTitle" aria-describedby="restoreMessage">
+    <div class="dialog-heading"><h2 id="restoreTitle">Recuperar entrenamientos</h2></div>
+    <p id="restoreMessage" role="status"></p>
+    <div class="account-confirm-actions">
+      <button type="button" class="secondary" id="restoreCancel" autofocus>Más tarde</button>
+      <button type="button" class="primary" id="restoreAccept">Añadir a mi cuenta</button>
+    </div>
   </dialog>
 
   <dialog id="accountConfirm" aria-labelledby="accountConfirmTitle" aria-describedby="accountConfirmText">

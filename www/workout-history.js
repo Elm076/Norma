@@ -265,7 +265,7 @@ globalThis.FormaWorkoutHistory = (() => {
     return table;
   }
 
-  function mount({ store, exercises, makeStepVisual, buildHevyPlan, onWorkoutUpdated }) {
+  function mount({ store, exercises, makeStepVisual, buildSetPlan, onWorkoutUpdated }) {
     const modal = byId('setDetails');
     modal.querySelector('button').onclick = () => modal.close();
     modal.onclose = () => {
@@ -777,7 +777,7 @@ globalThis.FormaWorkoutHistory = (() => {
         button.onclick = back;
         content.prepend(button);
       }
-      if (item.plan) content.append(buildHevyPlan(item.plan));
+      if (item.plan) content.append(buildSetPlan(item.plan));
       content.append(node('h3', '', 'Series anteriores'));
       let matches = 0;
       for (const workout of history) {

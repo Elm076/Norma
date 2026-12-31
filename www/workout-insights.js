@@ -1,5 +1,5 @@
 globalThis.FormaInsights = (() => {
-  // Secundarios de las plantillas públicas de Hevy, unidos sin duplicar variantes.
+  // Músculos secundarios por ejercicio, unidos sin duplicar variantes.
   // Los movimientos personalizados sin plantilla siguen su equivalente en el catálogo.
   const secondary = {
     '29083183': ['biceps', 'forearms', 'upper_back'], // Dominadas supinas

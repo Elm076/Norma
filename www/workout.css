@@ -214,7 +214,7 @@
 .history-preview .history-thumb { width: 36px; height: 36px; border-radius: 9px }
 #workoutHistory .dialog-heading h2 { overflow-wrap: anywhere; min-width: 0 }
 #workoutHistory .round, #workoutHelp .round { flex-shrink: 0 }
-#workoutHistory .step-hevy-plan { margin-top: 12px }
+#workoutHistory .step-set-plan { margin-top: 12px }
 .logged-exercise { padding-top: 15px; border-top: 1px solid var(--border); margin-top: 16px }
 .logged-exercise h3 { display: flex; gap: 12px; align-items: center; margin: 0 }
 .logged-exercise-link { width: 100%; text-align: left; justify-content: flex-start; gap: 12px }

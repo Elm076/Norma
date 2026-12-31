@@ -585,7 +585,7 @@
             picker.forget(exercise.id);
             picker.refresh();
             routines?.onExerciseDeleted?.(exercise.id);
-            const status = byId('hevyImportStatus');
+            const status = byId('routinesStatus');
             if (status && !byId('routinesView').hidden) {
               status.textContent = 'Ejercicio «' + exercise.name + '» eliminado.';
               status.hidden = false;
@@ -616,7 +616,7 @@
   if (newCustomExerciseBtn) {
     newCustomExerciseBtn.onclick = () => exerciseCreator.open({
       onCreated(exercise) {
-        const status = byId('hevyImportStatus');
+        const status = byId('routinesStatus');
         if (status) {
           status.textContent = 'Ejercicio «' + exercise.name + '» creado y disponible en tu catálogo.';
           status.hidden = false;
@@ -732,13 +732,14 @@
   window.addEventListener('pagehide', () => interrupt(session, 'Sesión interrumpida.'));
   selectExercise();
   let storageReady = true;
+  let trainingStorage;
   if (native) {
     const home = byId('homeView');
     home.hidden = true;
     document.body.inert = true;
     try {
-      const storage = await FormaRoutines.prepareStorage();
-      customExercises.useStorage(storage);
+      trainingStorage = await FormaRoutines.prepareStorage();
+      customExercises.useStorage(trainingStorage);
     } catch {
       // Evita crear otro historial vacío si la base de datos no se pudo abrir.
       storageReady = false;
@@ -873,6 +874,15 @@
         if (isActive && cloud.getSession()) cloud.scheduleSync(150, 'resume');
       });
       if (Capacitor.getPlatform() === 'android') {
+        if (trainingStorage) {
+          import('./training-restore.mjs').then(({ offerRestore }) =>
+            offerRestore({ fs: registerPlugin('Filesystem'), storage: trainingStorage, cloud, routines })
+          ).catch(() => {
+            const notice = byId('workoutResult');
+            notice.hidden = false;
+            notice.textContent = 'No se pudo leer la copia de entrenamiento del dispositivo.';
+          });
+        }
         app.addListener('backButton', ({ canGoBack }) => {
           const modal = document.activeElement?.closest('dialog[open]') || document.querySelector('dialog[open]');
           if (modal) modal.close();

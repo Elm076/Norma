@@ -2012,7 +2012,7 @@ html:has(dialog[open]) { overflow: hidden }
   gap: 8px;
 }
 .routine-actions button { min-height: 42px }
-.hevy-import-status {
+.routines-status {
   margin-bottom: 12px;
   color: var(--muted);
   font-size: 13.5px;
@@ -2328,7 +2328,7 @@ html:has(dialog[open]) { overflow: hidden }
   font-size: 13.5px;
   line-height: 1.45;
 }
-.step-hevy-plan:first-child { border-top: 0; padding-top: 0 }
+.step-set-plan:first-child { border-top: 0; padding-top: 0 }
 .step-comment-box {
   display: flex;
   flex-direction: column;
@@ -2362,18 +2362,18 @@ html:has(dialog[open]) { overflow: hidden }
   background: var(--surface);
 }
 
-.step-hevy-plan {
+.step-set-plan {
   padding-top: 6px;
   border-top: 1px solid var(--border);
   font-size: 12.5px;
   line-height: 1.5;
 }
-.step-hevy-plan summary {
+.step-set-plan summary {
   color: var(--ink-secondary);
   font-weight: 600;
   cursor: pointer;
 }
-.step-hevy-plan ol {
+.step-set-plan ol {
   margin: 4px 0 0;
   padding-inline-start: 22px;
   color: var(--muted);

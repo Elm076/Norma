@@ -2,10 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import '../www/hevy.js';
+import '../www/catalog.js';
 import '../www/exercises.js';
 import '../www/performance.js';
-import '../www/hevy-routines.js';
 import '../www/workout.js';
 import '../www/series.js';
 import '../www/routines.js';
@@ -586,10 +585,10 @@ test('modo invitado sin configurar Supabase funciona en local y avisa limpiament
   assert.match(oauthAttempt.error, /supabase-config\.js/);
 });
 
-test('invitado → cuenta migra IDs heredados a UUID, fusiona nube + local sin vídeos y conserva deduplicación Hevy', async () => {
+test('invitado → cuenta migra IDs heredados a UUID, fusiona nube + local sin vídeos y evita duplicados', async () => {
   const server = createMockSupabase();
   const storage = memoryStorage({
-    // Rutina heredada con ID rt-* y rutina importada de Hevy
+    // Rutina heredada con ID rt-*
     [FormaRoutines.storageKey]: JSON.stringify([
       { id: 'rt-legacy-1', name: 'Torso invitado', items: [{ exercise: 'bench', goal: 0, sets: 3, kg: 70 }], createdAt: 1000, updatedAt: 1000 },
     ]),
@@ -600,23 +599,24 @@ test('invitado → cuenta migra IDs heredados a UUID, fusiona nube + local sin v
   });
 
   const routines = FormaRoutines.createStore(storage, FormaExercises);
-  assert.equal(routines.importHevy([{ id: 'hevy1', title: 'Hevy Push', exercises: [{ title: 'EMOM Fondos', exercise_template_id: 'custom', sets: [{ reps: 8 }] }] }]).ok, true);
+  const secondRoutine = routines.save({
+    name: 'Empuje', items: [{ exercise: 'dip', sets: 1, kg: 10 }],
+  }).routine;
 
   // Guarda un entrenamiento con una referencia de vídeo local que NO debe subir a Supabase.
-  const hevyRoutine = routines.get('hevy-hevy1');
   const workoutRes = routines.finishSession;
   assert.ok(typeof workoutRes === 'function');
   const session = {
     id: crypto.randomUUID(),
-    routineId: hevyRoutine.id,
-    name: hevyRoutine.name,
+    routineId: secondRoutine.id,
+    name: secondRoutine.name,
     startedAt: 1700000001000,
     pausedAt: null,
     pausedMs: 0,
     rest: null,
     occurrences: { dip: 1 },
     items: [{
-      ...hevyRoutine.items[0],
+      ...secondRoutine.items[0],
       slot: 'dip#0',
       rows: [{ id: crypto.randomUUID(), done: true, kg: '10', reps: '8', rir: '1', order: 1, analysis: { score: 100, video: 'local-clip-id-123' } }],
     }],
@@ -676,9 +676,8 @@ test('invitado → cuenta migra IDs heredados a UUID, fusiona nube + local sin v
   assert.ok(mergedRoutines.every(r => FormaRoutines.isUuid(r.id)));
   assert.equal(server.tables.routines.size, 3);
 
-  // Reimportar la misma rutina de Hevy NO crea duplicado pese a la migración a UUID.
-  const reimport = routines.importHevy([{ id: 'hevy1', title: 'Hevy Push', exercises: [{ title: 'EMOM Fondos', exercise_template_id: 'custom', sets: [{ reps: 8 }] }] }]);
-  assert.deepEqual(reimport, { ok: true, added: 0, existing: 1 });
+  await client.sync();
+  assert.equal(routines.list().length, 3);
 
   // El historial de series se fusionó sin duplicados (1 local + 1 remota = 2).
   assert.equal(FormaSeries.countLocal(storage), 2);
@@ -911,8 +910,11 @@ test('comentario de entrenamiento y ediciones posteriores se sincronizan entre d
   const fin = routinesA.finishSession(session, 1801000, 'Muy buena sesión de fuerza');
   assert.equal(fin.ok, true);
   assert.equal((await deviceA.sync()).ok, true);
+  const payload = server.tables.workout_logs.get(fin.workout.id).payload;
+  payload.setsBySlot = Object.fromEntries(Object.entries(payload.setsBySlot).reverse());
   assert.equal((await deviceB.sync()).ok, true);
 
+  assert.deepEqual(routinesB.getHistory()[0].items.map(item => item.exercise), ['bench', 'curl']);
   assert.equal(routinesB.getHistory()[0].comment, 'Muy buena sesión de fuerza');
   assert.equal(routinesB.getHistory()[0].durationMs, 1800000);
 

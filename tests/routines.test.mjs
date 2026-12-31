@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../www/hevy.js';
+import '../www/catalog.js';
 import '../www/exercises.js';
-import '../www/hevy-routines.js';
 import '../www/routines.js';
 
 function memoryStorage(initial = {}) {
@@ -131,7 +130,7 @@ test('mantiene consistencia si el almacenamiento falla al escribir', () => {
   assert.equal(store.list().length, 1);
 });
 
-test('importa plantillas y alias con su plan completo, y conserva las notas editadas al volver a importar', () => {
+test('conserva los planes por serie y las notas al editar y reordenar una rutina', () => {
   const storage = memoryStorage();
   const store = FormaRoutines.createStore(storage, FormaExercises);
   const own = store.save({
@@ -139,23 +138,16 @@ test('importa plantillas y alias con su plan completo, y conserva las notas edit
     items: [{ exercise: 'bench', sets: 2, kg: 20 }],
   }).routine;
   store.setActiveId(own.id);
-  const file = { routines: [{
-    id: 'example',
-    title: 'Torso',
-    exercises: [
-      { exercise_template_id: '07B38369', title: 'Incline Bench Press (Dumbbell)', notes: 'Primera línea\nSegunda línea',
-        pinned_notes: [{ content: 'Primera línea\nSegunda línea' }, { content: 'Banco en posición 2' }],
-        rest_seconds: 90, sets: [
-          { type: 'warmup', weight_kg: 15, reps: 6 },
-          { type: 'normal', weight_kg: 25, rep_range: { start: 8, end: 12 } },
-          { type: 'dropset', weight_kg: 0, reps: 12 },
-        ] },
-      { exercise_template_id: 'custom-template', title: 'EMOM Fondos', sets: [{ duration_seconds: 60 }] },
-    ],
-  }] };
-  assert.deepEqual(store.importHevy(file), { ok: true, added: 1, existing: 0 });
+  const saved = store.save({ name: 'Torso', items: [
+    { exercise: 'bench', sets: 3, kg: 25, notes: 'Primera línea\nSegunda línea\n\nBanco en posición 2',
+      plan: { restSeconds: 90, sets: [
+        { type: 'warmup', weight_kg: 15, reps: 6 },
+        { type: 'normal', weight_kg: 25, rep_range: { start: 8, end: 12 } },
+        { type: 'dropset', weight_kg: 0, reps: 12 },
+      ] } },
+    { exercise: 'dip', sets: 1, plan: { sets: [{ duration_seconds: 60 }] } },
+  ] }).routine;
   assert.equal(store.getActiveId(), own.id);
-  const saved = store.get('hevy-example');
   assert.equal(saved.items[0].kg, 25);
   assert.equal(saved.items[0].sets, 3);
   assert.equal(saved.items[0].plan.restSeconds, 90);
@@ -169,39 +161,11 @@ test('importa plantillas y alias con su plan completo, y conserva las notas edit
   saved.items.reverse();
   assert.equal(store.save(saved).ok, true);
   const reloaded = FormaRoutines.createStore(storage, FormaExercises);
-  assert.deepEqual(reloaded.importHevy(file), { ok: true, added: 0, existing: 1 });
   assert.equal(reloaded.get(own.id).items[0].notes, '');
-  const edited = reloaded.get('hevy-example');
+  const edited = reloaded.get(saved.id);
   assert.equal(edited.items[0].notes, 'Otra nota');
   assert.equal(edited.items[1].notes, 'Ajustar el respaldo\nControlar la bajada');
   assert.deepEqual(edited.items[1].plan, saved.items[1].plan);
-});
-
-test('revisa el archivo entero antes de importar y conserva las rutinas si falla la escritura', () => {
-  const storage = memoryStorage();
-  const store = FormaRoutines.createStore(storage, FormaExercises);
-  const valid = { id: 'valid', title: 'Válida', exercises: [
-    { title: 'EMOM Fondos', exercise_template_id: 'custom-template', sets: [{ reps: 8 }] },
-  ] };
-  const invalid = { ...valid, id: 'invalid', exercises: [{ title: 'Ejercicio sin correspondencia' }] };
-  assert.equal(store.importHevy({ routines: [valid, invalid] }).ok, false);
-  assert.deepEqual(store.list(), []);
-  storage.setItem = () => { throw new Error('QuotaExceededError'); };
-  assert.equal(store.importHevy([valid]).ok, false);
-  assert.deepEqual(store.list(), []);
-});
-
-test('la importación incluida con una instalación solo se aplica una vez', () => {
-  const storage = memoryStorage();
-  const data = [{ id: 'initial', title: 'Inicial', exercises: [
-    { title: 'EMOM Fondos', exercise_template_id: 'custom-template', sets: [{ reps: 6 }] },
-  ] }];
-  const store = FormaRoutines.createStore(storage, FormaExercises);
-  assert.equal(store.importInitialHevy(data).added, 1);
-  assert.equal(store.remove('hevy-initial').ok, true);
-  const reloaded = FormaRoutines.createStore(storage, FormaExercises);
-  assert.equal(reloaded.importInitialHevy(data), undefined);
-  assert.deepEqual(reloaded.list(), []);
 });
 
 test('registra series por ejercicio, guarda entrenos y recupera el entreno anterior con RIR de Fallo a 10', () => {

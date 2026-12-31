@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 const platform = process.argv[2];
 if (!['android', 'ios'].includes(platform)) throw new Error('Selecciona android o ios.');
@@ -13,20 +13,12 @@ async function bundle() {
   const vision = 'node_modules/@mediapipe/tasks-vision';
   const vendor = 'dist/vendor';
   const modelPath = vendor + '/pose_landmarker_lite.task';
-  await cp('www', 'dist', { recursive: true });
-  const initialRoutines = 'dist/hevy-initial.js';
-  await rm(initialRoutines, { force: true });
-  const localRoutines = 'rutinas-hevy.local.json';
-  const importFile = process.env.FORMA_HEVY_ROUTINES_FILE ??
-    (existsSync(localRoutines) ? localRoutines : '');
-  if (importFile) {
-    const routines = JSON.parse(await readFile(importFile, 'utf8'));
-    const indexPath = 'dist/index.html';
-    const index = await readFile(indexPath, 'utf8');
-    await writeFile(initialRoutines, 'globalThis.FormaInitialHevyRoutines = ' + JSON.stringify(routines) + ';\n');
-    await writeFile(indexPath, index.replace('  <script defer src="app.js"></script>',
-      '  <script defer src="hevy-initial.js"></script>\n  <script defer src="app.js"></script>'));
+  // Elimina scripts obsoletos de compilaciones anteriores y conserva el modelo local.
+  await mkdir('dist', { recursive: true });
+  for (const file of await readdir('dist')) {
+    if (file.endsWith('.js') && !existsSync('www/' + file)) await rm('dist/' + file);
   }
+  await cp('www', 'dist', { recursive: true });
   await mkdir(vendor, { recursive: true });
   await cp('node_modules/@capacitor/core/dist/index.js', vendor + '/capacitor.js');
   await cp(vision + '/vision_bundle.mjs', vendor + '/vision.js');
