@@ -109,6 +109,8 @@ globalThis.FormaWorkoutView = (() => {
     const notice = byId('workoutNotice');
     const undo = notice.querySelector('button');
     const confirm = byId('workoutConfirm');
+    const commentWrap = byId('workoutCommentWrap');
+    const commentInput = byId('workoutCommentInput');
     const audio = restSound();
     const ongoing = byId('ongoing');
     const toast = byId('awardToast');
@@ -197,18 +199,36 @@ globalThis.FormaWorkoutView = (() => {
       return true;
     }
 
-    function ask(title, text, action, callback, danger = false) {
+    function ask(title, text, action, callback, options = false) {
+      const danger = typeof options === 'object' ? !!options.danger : !!options;
+      const withComment = typeof options === 'object' && !!options.comment;
       byId('workoutConfirmTitle').textContent = title;
       byId('workoutConfirmText').textContent = text;
+      commentWrap.hidden = !withComment;
+      if (withComment) {
+        commentInput.value = session?.comment ?? '';
+        commentInput.oninput = () => {
+          if (session) session.comment = commentInput.value;
+        };
+      } else {
+        commentInput.value = '';
+        commentInput.oninput = null;
+      }
       const accept = byId('workoutAccept');
       accept.textContent = action;
       accept.className = danger ? 'workout-red' : 'workout-blue';
       accept.onclick = () => {
+        const note = withComment ? commentInput.value : '';
         confirm.close();
-        callback();
+        callback(note);
       };
       confirm.showModal();
     }
+    confirm.onclose = () => {
+      if (confirm.open) return;
+      commentWrap.hidden = true;
+      commentInput.oninput = null;
+    };
     byId('workoutCancel').onclick = () => confirm.close();
     byId('workoutHelpButton').onclick = () => byId('workoutHelp').showModal();
     byId('workoutHelp').querySelector('button').onclick = () => byId('workoutHelp').close();
@@ -287,12 +307,12 @@ globalThis.FormaWorkoutView = (() => {
       return true;
     }
 
-    async function end(discard) {
+    async function end(discard, comment = '') {
       if (ending || !session) return;
       ending = true;
       view.inert = ongoing.inert = true;
       audio.sync(null);
-      const result = await store.commit(discard ? store.discardSession(session) : store.finishSession(session));
+      const result = await store.commit(discard ? store.discardSession(session) : store.finishSession(session, Date.now(), comment));
       if (result.ok && session.hasVideos) await media.prune(session.id, result.workout).catch(() => {
         console.warn('No se pudieron eliminar los vídeos descartados.');
       });
@@ -328,7 +348,9 @@ globalThis.FormaWorkoutView = (() => {
           ask(discard ? '¿Confirmas que quieres descartarlo?' : '¿Guardar y cerrar la sesión?',
             discard ? 'Perderás las series, métricas y vídeos de este entrenamiento. Esta acción es irreversible.' :
               'Se guardarán ' + series(count) + ' en tu historial.' + warning,
-            discard ? 'Sí, descartar' : 'Sí, finalizar', () => end(discard), discard);
+            discard ? 'Sí, descartar' : 'Sí, finalizar',
+            note => end(discard, note),
+            { danger: discard, comment: !discard });
         }, discard);
     }
     byId('discardWorkout').onclick = byId('ongoingDiscard').onclick = () => requestEnd(true);

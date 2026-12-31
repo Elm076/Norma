@@ -141,7 +141,6 @@
         <span class="brand-word">NORMA</span>
       </div>
       <button id="openAnalysis" class="help" type="button"><svg aria-hidden="true"><use href="#camera"/></svg>Analizar técnica</button>
-      <button id="helpButton" class="help" hidden><svg><use href="#help"/></svg>Cómo funciona</button>
       <button id="cancel" class="round" aria-label="Cancelar vista previa" hidden><svg><use href="#close"/></svg></button>
     </div>
   </header>
@@ -830,6 +829,10 @@
   <dialog id="workoutConfirm" aria-labelledby="workoutConfirmTitle" aria-describedby="workoutConfirmText">
     <div class="dialog-heading"><h2 id="workoutConfirmTitle"></h2></div>
     <p id="workoutConfirmText"></p>
+    <label id="workoutCommentWrap" class="workout-comment-field" hidden>
+      <span>Comentario del entrenamiento (opcional)</span>
+      <textarea id="workoutCommentInput" maxlength="4000" rows="3" placeholder="Sensaciones, energía, molestias o notas de la sesión…"></textarea>
+    </label>
     <div class="workout-actions">
       <button type="button" class="workout-light" id="workoutCancel" autofocus>Cancelar</button>
       <button type="button" id="workoutAccept"></button>
@@ -837,8 +840,11 @@
   </dialog>
   <dialog id="workoutHistory" aria-labelledby="workoutHistoryTitle">
     <div class="dialog-heading">
-      <h2 id="workoutHistoryTitle"></h2>
-      <button type="button" class="round" aria-label="Cerrar historial de ejercicio"><svg aria-hidden="true"><use href="#close"/></svg></button>
+      <h2 id="workoutHistoryTitle" tabindex="-1" autofocus></h2>
+      <div class="dialog-heading-actions">
+        <button type="button" id="editWorkoutBtn" class="history-edit-btn" hidden>Editar</button>
+        <button type="button" class="round" id="closeWorkoutHistory" aria-label="Cerrar historial"><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
     </div>
     <div id="workoutHistoryContent"></div>
   </dialog>
