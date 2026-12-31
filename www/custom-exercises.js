@@ -334,55 +334,6 @@ globalThis.FormaCustomExercises = (() => {
     return { load, useStorage, list, get, save, remove, commit, subscribe };
   }
 
-  // Recorta al centro en cuadrado y comprime la foto del usuario para mantener bajo el almacenamiento local.
-  async function compressPhoto(file, size = 240) {
-    if (!file || (file.type && !file.type.startsWith('image/'))) {
-      throw new Error('Selecciona un archivo de imagen válido.');
-    }
-    const draw = (source, width, height) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#f3f5f8';
-      ctx.fillRect(0, 0, size, size);
-      const side = Math.min(width, height);
-      const sx = Math.max(0, (width - side) / 2);
-      const sy = Math.max(0, (height - side) / 2);
-      ctx.drawImage(source, sx, sy, side, side, 0, 0, size, size);
-      let url = canvas.toDataURL('image/jpeg', 0.82);
-      if (url.length > maxPhotoLength) url = canvas.toDataURL('image/jpeg', 0.62);
-      return url;
-    };
-
-    if (typeof createImageBitmap === 'function') {
-      try {
-        const bitmap = await createImageBitmap(file);
-        try {
-          return draw(bitmap, bitmap.width, bitmap.height);
-        } finally {
-          bitmap.close?.();
-        }
-      } catch {
-        // Respaldo con Image + FileReader.
-      }
-    }
-
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
-      reader.readAsDataURL(file);
-    });
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('No se pudo procesar la imagen seleccionada.'));
-      el.src = dataUrl;
-    });
-    return draw(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
-  }
-
   function mountCreator({ store, onSaved, onRequestDelete }) {
     const byId = id => document.getElementById(id);
     const dialog = byId('customExerciseDialog');
@@ -407,10 +358,12 @@ globalThis.FormaCustomExercises = (() => {
     const errorEl = byId('customExerciseError');
     const saveBtn = byId('saveCustomExercise');
 
+    previewEl.onclick = () => FormaExerciseDetail.preview(nameInput.value.trim(), photoData || defaultImage);
+
     let photoData = null;
     let selectedSecondary = new Set();
     let onCreatedCallback = null;
-    let processingPhoto = false;
+    let photoRequest = null;
 
     const muscles = validMuscles();
     const equipmentMap = validEquipment();
@@ -450,10 +403,9 @@ globalThis.FormaCustomExercises = (() => {
         const row = document.createElement('div');
         row.className = 'custom-saved-item';
 
-        const thumb = document.createElement('span');
+        const thumb = document.createElement('button');
         thumb.className = 'exercise-thumb custom-thumb custom-saved-thumb';
-        thumb.setAttribute('aria-hidden', 'true');
-        globalThis.FormaSearch?.applyThumb?.(thumb, record.id);
+        FormaExerciseDetail.thumbnail(thumb, record.id);
 
         const copy = document.createElement('div');
         copy.className = 'custom-saved-copy';
@@ -492,10 +444,11 @@ globalThis.FormaCustomExercises = (() => {
     function renderPhoto() {
       const src = photoData || defaultImage;
       previewEl.style.backgroundImage = 'url("' + src.replace(/"/g, '%22') + '")';
-      captionEl.textContent = processingPhoto
+      captionEl.textContent = photoRequest
         ? 'Procesando…'
         : photoData ? 'Foto personalizada' : 'Icono por defecto';
-      clearPhotoBtn.hidden = !photoData || processingPhoto;
+      clearPhotoBtn.hidden = !photoData || Boolean(photoRequest);
+      cameraBtn.disabled = galleryBtn.disabled = saveBtn.disabled = Boolean(photoRequest);
     }
 
     function updateTypeHint() {
@@ -544,19 +497,20 @@ globalThis.FormaCustomExercises = (() => {
     async function handleFileInput(input) {
       const file = input.files?.[0];
       input.value = '';
-      if (!file) return;
+      if (!file || !dialog.open || photoRequest) return;
       showError('');
-      processingPhoto = true;
-      cameraBtn.disabled = galleryBtn.disabled = saveBtn.disabled = true;
+      photoRequest = file;
       renderPhoto();
       try {
-        photoData = await compressPhoto(file);
+        const crop = await FormaPhotoCrop.edit(file, { owner: dialog, size: 240, maxLength: maxPhotoLength });
+        if (crop && dialog.open && photoRequest === file) photoData = crop;
       } catch (err) {
-        showError(err?.message || 'No se pudo cargar la imagen.');
+        if (dialog.open && photoRequest === file) showError(err?.message || 'No se pudo cargar la imagen.');
       } finally {
-        processingPhoto = false;
-        cameraBtn.disabled = galleryBtn.disabled = saveBtn.disabled = false;
-        renderPhoto();
+        if (photoRequest === file) {
+          photoRequest = null;
+          renderPhoto();
+        }
       }
     }
 
@@ -582,7 +536,7 @@ globalThis.FormaCustomExercises = (() => {
     byId('closeCustomExercise').onclick = byId('cancelCustomExercise').onclick = () => dialog.close();
 
     saveBtn.onclick = async () => {
-      if (processingPhoto) return;
+      if (photoRequest) return;
       showError('');
       dialog.inert = true;
       const result = await store.commit(store.save({
@@ -618,7 +572,7 @@ globalThis.FormaCustomExercises = (() => {
       onCreatedCallback = onCreated;
       titleEl.textContent = 'Crear ejercicio';
       photoData = null;
-      processingPhoto = false;
+      photoRequest = null;
       selectedSecondary = new Set();
       nameInput.value = typeof initialName === 'string' ? initialName.trim().slice(0, maxNameLength) : '';
       typeSelect.value = 'weight_reps';
@@ -646,7 +600,6 @@ globalThis.FormaCustomExercises = (() => {
     validate,
     toCatalogEntry,
     createStore,
-    compressPhoto,
     mountCreator,
   };
 })();

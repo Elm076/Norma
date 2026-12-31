@@ -5,6 +5,11 @@
 globalThis.FormaSupabaseConfig = {
   url: '',
   anonKey: '',
-  redirectUrl: 'app.formagym.coach://auth-callback',
+  redirectUrl: 'app.normagym.coach://auth-callback',
   webRedirectUrl: '',
+  // Client ID de tipo "Aplicación web" en Google Cloud Console (necesario para login nativo en Android e iOS).
+  // Si está vacío, la app usa automáticamente el flujo web PKCE como respaldo.
+  googleWebClientId: '',
+  // Client ID de tipo "iOS" en Google Cloud Console (solo necesario para login nativo en iPhone/iPad).
+  googleIosClientId: '',
 };

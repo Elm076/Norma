@@ -8,7 +8,7 @@ Abre [www/index.html](www/index.html). En **Inicio** encontrarás tu actividad d
 
 Para analizar una serie con la cámara, pulsa **Analizar técnica** en Inicio y toca el nombre del ejercicio. Puedes buscar por nombre en español o inglés, con o sin tildes, y combinar los filtros **Grupo Muscular** y **Material**. Los filtros también están disponibles al añadir ejercicios a una rutina. La tecla Intro elige el primer resultado. Cerrar el buscador conserva el ejercicio, el objetivo y el peso.
 
-El selector muestra las 431 fichas al abrirse. Cada ficha aparece con todos los materiales de sus variantes en Hevy. Por ejemplo, encontrarás el press de banca tanto al seleccionar **Barra** como **Mancuerna**. Para quitar un filtro, elige **Todos** o **Todos los materiales** en su desplegable.
+El selector muestra las 431 fichas al abrirse. Cada ficha aparece con todos los materiales de sus variantes. Por ejemplo, encontrarás el press de banca tanto al seleccionar **Barra** como **Mancuerna**. Para quitar un filtro, elige **Todos** o **Todos los materiales** en su desplegable.
 
 - **Con análisis** filtra los 271 ejercicios con referencia de movimiento. Pulsa **Probar demo** para simular tres repeticiones o una serie isométrica en unos 13 segundos. Varios ejercicios comparten una referencia de ángulo o de separación entre articulaciones.
 - **Medición libre** permite grabar las otras 160 actividades, elegir una articulación y observar el ángulo actual, el mínimo y el máximo. **Probar medición** muestra un ejemplo del ángulo. En este modo no hay conteo de repeticiones ni valoración de técnica.
@@ -17,9 +17,7 @@ Las simulaciones alimentan el mismo analizador que la cámara. Pulsa la imagen o
 
 ### Catálogo de ejercicios
 
-El [catálogo local](www/hevy.js) reúne las 451 plantillas activas de la biblioteca de Hevy comprobadas el 28 de diciembre de 2026 y 26 títulos personalizados encontrados en la cuenta. Las variantes con barra y mancuernas y los nombres equivalentes comparten ficha. Hay 431 fichas seleccionables. La búsqueda funciona sin conexión. Los cambios posteriores en Hevy requieren actualizar la copia local.
-
-Cada ficha enlaza los títulos de Hevy con un patrón de [medición](www/exercises.js). Los identificadores públicos permiten comprobar la cobertura. Los ejercicios personalizados conservan sus nombres como alias, sin identificadores de cuenta, rutinas ni credenciales. Para añadir un ejercicio sin referencia específica usa el patrón `observe`. Al cambiar el catálogo, actualiza los recuentos en [las pruebas](tests/catalog.test.mjs) y la versión de caché en [sw.js](www/sw.js).
+El [catálogo local](www/catalog.js) incluye 431 fichas con nombres alternativos en español e inglés. Las variantes con barra y mancuernas comparten ficha. El buscador funciona sin conexión. Cada ficha tiene un identificador estable y un patrón de [medición](www/exercises.js). Para añadir un ejercicio sin referencia específica usa el patrón `observe`. Al cambiar el catálogo, actualiza los recuentos en [las pruebas](tests/catalog.test.mjs) y la versión de caché en [sw.js](www/sw.js).
 
 Para usar la cámara web, ejecuta desde la carpeta que contiene este README y abre [localhost](http://localhost:8000).
 
@@ -53,25 +51,19 @@ npm run ios
 npx cap open ios
 ```
 
-Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` de plataforma prepara `dist/`, incorpora el modelo y WebAssembly locales, genera el proyecto si hace falta, declara la cámara y sincroniza los cambios. Repite el comando después de modificar `www/`. El identificador de ejemplo es `app.formagym.coach`. En iOS, el script incluye [PrivacyInfo.xcprivacy](PrivacyInfo.xcprivacy) como recurso de la aplicación para [Filesystem](https://capacitorjs.com/docs/v8/apis/filesystem) y conserva el manifiesto si ya existe.
+Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` de plataforma prepara `dist/`, incorpora el modelo y WebAssembly locales, genera el proyecto si hace falta, declara la cámara y sincroniza los cambios. Repite el comando después de modificar `www/`. El identificador de ejemplo es `app.normagym.coach`. En iOS, el script incluye [PrivacyInfo.xcprivacy](PrivacyInfo.xcprivacy) como recurso de la aplicación para [Filesystem](https://capacitorjs.com/docs/v8/apis/filesystem) y conserva el manifiesto si ya existe.
 
-## Rutinas de Hevy
+## Rutinas
 
 En **Mis rutinas**, toca una tarjeta para mostrar **Comenzar entrenamiento** y **Editar rutina**. Tócala de nuevo o pulsa el icono del ojo para consultar los ejercicios, sus notas y las series previstas. Puedes volver a la lista sin cambiar el entrenamiento en curso. Para registrar y guardar series, elige **Comenzar entrenamiento**.
 
-Para importar tus rutinas, pulsa **Importar Hevy** y selecciona un archivo JSON. El archivo puede contener una lista de rutinas o un objeto con una propiedad `routines`. Forma identifica los ejercicios por su plantilla o por un nombre exacto del catálogo. Al volver a importar el mismo archivo, conserva las rutinas y notas que ya guardaste.
-
-Abre el editor de una rutina para cambiar las **Notas del ejercicio**, el **Peso inicial** o el **Descanso (s)** de cada ejercicio. Se aprovechan los descansos que vienen en el plan de Hevy. Deja el campo en blanco o escribe cero para desactivar el descanso.
-
-Guarda el archivo como `rutinas-hevy.local.json` en la raíz de la app, junto a `package.json`, para incluirlo al ejecutar `npm run android` o `npm run ios`. Git ignora ese archivo. Forma importa las rutinas una vez por instalación, conservando las que ya estén guardadas.
-
-Para usar otro archivo, indica su ruta en `FORMA_HEVY_ROUTINES_FILE`. Para preparar una compilación destinada a otras personas, ejecuta `FORMA_HEVY_ROUTINES_FILE= npm run android` o su equivalente en iOS. Así el paquete se genera sin datos personales.
+Abre el editor de una rutina para cambiar las **Notas del ejercicio**, el **Peso inicial** o el **Descanso (s)** de cada ejercicio. Deja el campo en blanco o escribe cero para desactivar el descanso.
 
 ## Entrenamiento en directo
 
 El cronómetro empieza al pulsar **Comenzar entrenamiento**. La franja superior muestra el tiempo y el número de series completadas. La tarjeta inicial incluye el volumen, los récords y un botón para pausar y reanudar ambos relojes. Puedes volver a la lista, consultar otra rutina o pasar al análisis con la cámara. En las demás pantallas, una franja fija muestra el nombre de la rutina, el tiempo en directo y las series hechas. Pulsa el nombre para volver, incluso tras reabrir la app. A su lado están los botones de pausa, finalización y descarte.
 
-- Ajusta los kilos, repeticiones y RIR de una serie y toca su marca de la derecha. Vuelve a tocarla para corregir datos. Las series de Hevy programadas exclusivamente por tiempo admiten segundos.
+- Ajusta los kilos, repeticiones y RIR de una serie y toca su marca de la derecha. Vuelve a tocarla para corregir datos. Las series programadas exclusivamente por tiempo admiten segundos.
 - Desliza una serie a la izquierda o toca su número para eliminarla. Puedes deshacer la eliminación. Añadir o quitar series y ejercicios durante el entrenamiento conserva la plantilla original. Los comentarios de la sesión quedan en el historial.
 - Ajusta el próximo descanso del ejercicio en pasos de 15 segundos. Si ya hay un descanso en marcha, los botones de la barra inferior cambian solo la cuenta actual. Al llegar a cero se reproduce un aviso mediante Web Audio. Si el sistema suspende la app o silencia el dispositivo, el sonido puede no oírse. Un ejercicio sin descanso no programa aviso. **Omitir** cancela la cuenta actual y su aviso, conservando el tiempo del próximo descanso. También puedes omitirlo desde la franja fija.
 - **Finalizar entrenamiento** guarda las series marcadas. **Descartar entrenamiento** elimina la sesión en curso y sus vídeos vinculados. Ambas acciones requieren dos confirmaciones desde cualquier pantalla. Si hay una grabación en marcha, primero termina la serie para revisarla.
@@ -88,7 +80,7 @@ Pulsa **Volver a la serie**, revisa el resultado y marca la serie como completad
 
 El resumen de **Inicio** muestra los últimos siete días, el mes o año natural en curso o todo el historial. Suma el tiempo registrado sin pausas. Despliega **Grupos trabajados** para ver el reparto. También aparece al abrir cualquier entrenamiento.
 
-El reparto estima el volumen por grupos a partir de las series marcadas. Cada serie cuenta como 1 para el músculo principal y 0,5 para cada secundario. El porcentaje usa la suma de estas contribuciones, mientras que el contador general cuenta cada serie una vez. Por ejemplo, dos series de press de banca con objetivo pectoral aportan 2 a pecho, 1 a hombros y 1 a tríceps. Los grupos secundarios proceden de las plantillas públicas de Hevy, sin repetir músculos al agrupar variantes. Los ejercicios personalizados usan movimientos equivalentes. En press de banca y sentadilla se respeta el objetivo muscular elegido. Es una estimación del volumen programado por grupo, independiente de las fuerzas que estima la cámara.
+El reparto estima el volumen por grupos a partir de las series marcadas. Cada serie cuenta como 1 para el músculo principal y 0,5 para cada secundario. El porcentaje usa la suma de estas contribuciones, mientras que el contador general cuenta cada serie una vez. Por ejemplo, dos series de press de banca con objetivo pectoral aportan 2 a pecho, 1 a hombros y 1 a tríceps. El catálogo agrupa las variantes sin repetir músculos secundarios. Los ejercicios personalizados usan movimientos equivalentes. En press de banca y sentadilla se respeta el objetivo muscular elegido. Es una estimación del volumen programado por grupo, independiente de las fuerzas que estima la cámara.
 
 Un récord activa un sonido breve y un aviso de dos segundos. El trofeo de la fila abre los valores superados en esa serie. Si vuelves a batir la misma marca en otro intento, ambos trofeos conservan su propio resultado y el resumen muestra el mejor. Puedes deslizar hacia la izquierda para eliminar una fila con trofeo.
 
@@ -96,7 +88,11 @@ En **Inicio**, usa la lupa para filtrar por rutina o ejercicio. Pulsa un entrena
 
 El volumen suma los kilos registrados multiplicados por las repeticiones. Forma calcula tres marcas por ejercicio del catálogo, compartidas entre rutinas. Son el mayor peso por repetición, el mayor volumen de una serie y el mayor 1RM estimado. La primera marca positiva sirve como referencia y los empates la conservan. Se aplica la fórmula de Epley de esta app con RIR cero si queda vacío. Las series por tiempo cuentan como completadas sin convertir segundos en repeticiones.
 
-Los datos se guardan solo en el dispositivo. En Android e iOS, Forma copia las rutinas, borradores e historial anteriores de `localStorage` a IndexedDB al abrir la nueva versión por primera vez. Al finalizar, guarda el historial y cierra la sesión activa en una sola transacción. Si falla la escritura, puedes reintentarlo. La versión web sigue utilizando `localStorage`.
+Como invitado, los datos se guardan solo en el dispositivo. Con una cuenta y [Supabase configurado](supabase/README.md), se sincronizan automáticamente el perfil, las rutinas, los entrenamientos finalizados y las métricas de las series guardadas. Los vídeos permanecen en el dispositivo. La app comprueba los cambios al abrirse, iniciar sesión, guardar, recuperar la conexión o volver al primer plano y cada cinco minutos mientras esté visible. **Perfil** muestra el estado, los cambios pendientes y la última sincronización. Si falla la conexión, la app vuelve a intentarlo automáticamente.
+
+Tras iniciar sesión, abre **Perfil → Editar perfil** para cambiar tu nombre de usuario en Norma, seleccionar una foto de la galería o hacerla con la cámara. **Quitar foto** recupera las iniciales. El nombre completo, el sexo, la altura en cm y el peso en kg son opcionales. Puedes usar coma o punto para indicar un decimal. Los datos se actualizan al pulsar **Guardar cambios**. El peso del perfil es independiente del registrado en los entrenamientos.
+
+En Android e iOS, Forma copia las rutinas, borradores e historial anteriores de `localStorage` a IndexedDB al abrir la nueva versión por primera vez. Al finalizar, guarda el historial y cierra la sesión activa en una sola transacción. Si falla la escritura, puedes reintentarlo. La versión web sigue utilizando `localStorage`.
 
 Cada entrenamiento conserva su nombre y sus datos al cambiar o borrar la rutina. Los entrenamientos antiguos sin cronómetro se muestran sin duración. Borrar los datos de la app o del sitio elimina los registros. El comparador de la cámara mantiene su propio historial de métricas.
 

@@ -212,14 +212,13 @@ globalThis.FormaExercises = (() => {
     observeForGroup: group => observe(group),
   };
 
-  return Object.fromEntries(FormaHevy.map(({ key, name, muscle, alternateMuscles = [], equipment, pattern, load, templates, aliases }) => {
-    const id = key ?? templates[0][0];
+  return Object.fromEntries(FormaCatalog.map(({ id, name, muscle, alternateMuscles = [], equipment, pattern, load, aliases }) => {
     const group = groups[muscle];
     const config = pattern === 'observe' ? observe(group) : patterns[pattern];
     const details = {
       name, group, muscle, muscles: [muscle, ...alternateMuscles], equipment, load, pose: pattern, metric: 'Recorrido',
       goals: ['Recorrido', 'Ritmo'], variants: ['Al menos 90 %', 'Mín. 2,5 s'],
-      aliases: [...(aliases ?? []), ...(templates ?? []).flatMap(([, en, es]) => [en, es])],
+      aliases,
       ...config,
     };
     if (!details.observe && !details.hold) details.eccentricFirst = eccentricFirst.has(details.pose);

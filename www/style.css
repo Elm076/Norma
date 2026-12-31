@@ -1789,7 +1789,7 @@ html:has(dialog[open]) { overflow: hidden }
   text-underline-offset: 2px;
 }
 .custom-photo-reset[hidden] { display: none }
-.custom-ex-form .field-block select {
+.custom-ex-form .field-block select, #profileSex {
   width: 100%;
   min-height: 46px;
   padding: 10px 12px;
@@ -1801,7 +1801,7 @@ html:has(dialog[open]) { overflow: hidden }
   font-size: 14.5px;
   font-weight: 530;
 }
-.custom-ex-form .field-block select:focus {
+.custom-ex-form .field-block select:focus, #profileSex:focus {
   outline: none;
   border-color: var(--accent);
   background: var(--surface);
@@ -2012,7 +2012,7 @@ html:has(dialog[open]) { overflow: hidden }
   gap: 8px;
 }
 .routine-actions button { min-height: 42px }
-.hevy-import-status {
+.routines-status {
   margin-bottom: 12px;
   color: var(--muted);
   font-size: 13.5px;
@@ -2328,7 +2328,7 @@ html:has(dialog[open]) { overflow: hidden }
   font-size: 13.5px;
   line-height: 1.45;
 }
-.step-hevy-plan:first-child { border-top: 0; padding-top: 0 }
+.step-set-plan:first-child { border-top: 0; padding-top: 0 }
 .step-comment-box {
   display: flex;
   flex-direction: column;
@@ -2362,18 +2362,18 @@ html:has(dialog[open]) { overflow: hidden }
   background: var(--surface);
 }
 
-.step-hevy-plan {
+.step-set-plan {
   padding-top: 6px;
   border-top: 1px solid var(--border);
   font-size: 12.5px;
   line-height: 1.5;
 }
-.step-hevy-plan summary {
+.step-set-plan summary {
   color: var(--ink-secondary);
   font-weight: 600;
   cursor: pointer;
 }
-.step-hevy-plan ol {
+.step-set-plan ol {
   margin: 4px 0 0;
   padding-inline-start: 22px;
   color: var(--muted);
@@ -2585,12 +2585,19 @@ html:has(dialog[open]) { overflow: hidden }
   gap: 14px;
 }
 .account-avatar {
+  width: 70px;
+  height: 70px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  font-size: 22px;
   background: var(--action);
   color: var(--on-action);
   border-color: transparent;
 }
+.account-avatar img { width: 100%; height: 100%; object-fit: cover }
 .account-meta {
   min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2607,36 +2614,109 @@ html:has(dialog[open]) { overflow: hidden }
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.display-name-form {
-  padding-top: 12px;
+#accountFullName { font-size: 14px; color: var(--ink-secondary) }
+.account-meta .profile-badge { margin-top: 4px }
+.profile-measures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  margin: 0;
+  padding: 14px 0;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.profile-measures > div + div { border-left: 1px solid var(--border-strong) }
+.profile-measures dt { font-size: 12px; font-weight: 540; color: var(--muted) }
+.profile-measures dd { font-size: 15px; font-weight: 660; margin: 5px 0 0 }
+#editProfileBtn { height: 44px }
+#profileSaved { text-align: center; font-size: 13px; font-weight: 600; color: var(--success) }
+
+#profileEditor { padding: 0; overflow: hidden; max-height: 92dvh }
+#profileForm {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(92dvh - 2px);
+  --gutter: clamp(14px, 5vw, 22px);
+}
+#profileForm .dialog-heading { padding: 16px var(--gutter) 8px }
+.profile-form-body {
+  display: grid;
+  gap: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px var(--gutter) 16px;
+  scroll-padding: 14px;
+}
+.profile-photo-row { display: flex; align-items: center; gap: 16px }
+.profile-photo-row .account-avatar { width: 80px; height: 80px; font-size: 26px }
+.profile-photo-actions { flex: 1; min-width: 0; display: grid; gap: 6px; font-size: 13px; font-weight: 600 }
+.profile-photo-actions .custom-photo-btn { min-height: 42px }
+.profile-photo-actions .custom-photo-reset { min-height: 34px; color: var(--danger) }
+.profile-size-fields, .profile-form-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+#profileForm .field-block { min-width: 0 }
+#profileForm .field-block input, #profileSex { font-size: 16px; min-width: 0 }
+#profileForm [aria-invalid="true"] { border-color: var(--danger) }
+#profileForm .profile-help, #profileEditError { margin: 0; font-size: 12.5px }
+.profile-form-buttons {
+  grid-template-columns: 2fr 3fr;
   border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  padding: 14px var(--gutter) 16px;
 }
-.display-name-form label {
-  text-transform: none;
-  letter-spacing: normal;
-}
-.display-name-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.display-name-row input { flex: 1; height: 42px }
-.display-name-row .text-action { height: 42px; padding: 0 16px; border-radius: 12px }
-.display-name-feedback {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--success);
+.profile-form-buttons button { min-height: 46px; height: auto; padding: 10px 6px; font-size: 14px }
+#viewProfilePhoto:disabled { opacity: 1 }
+#viewProfilePhoto:enabled:hover { box-shadow: 0 0 0 3px var(--border-strong) }
+#profilePhotoDialog { width: min(92vw, 500px); max-height: 92dvh; padding: clamp(14px, 4vw, 22px) }
+#profilePhotoFull {
+  display: block;
+  width: 100%;
+  max-height: 74dvh;
+  margin: 14px auto 0;
+  border-radius: var(--radius);
+  object-fit: contain;
 }
 
-.sync-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+#photoCropDialog { --gutter: clamp(14px, 4vw, 22px); max-height: 94dvh; padding: var(--gutter) }
+#photoCropDialog .dialog-heading button, #profilePhotoDialog .dialog-heading button { flex-shrink: 0 }
+#photoCropHint { font-size: 13px; margin: 4px 0 12px }
+#photoCropStage {
+  position: relative;
+  width: min(100%, 51dvh, 360px);
+  margin-inline: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--inset);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
+#photoCropStage[data-dragging] { cursor: grabbing }
+#photoCropStage canvas { display: block; width: 100%; height: 100%; pointer-events: none }
+#photoCropStage::after {
+  content: "";
+  position: absolute;
+  inset: 0.5px;
+  border: 1px solid #fff;
+  pointer-events: none;
+}
+#photoCropStage[data-shape="circle"]::after {
+  border-radius: 50%;
+  box-shadow: 0 0 0 200px rgb(0 0 0 / 60%);
+}
+.photo-crop-controls { display: flex; align-items: flex-end; gap: 12px; margin-top: 12px }
+.photo-crop-zoom { flex: 1; min-width: 0; font-size: 13px; font-weight: 600 }
+.photo-crop-zoom > span { display: flex; justify-content: space-between; gap: 8px }
+#photoCropZoom { width: 100%; display: block; height: 34px; margin: 0; accent-color: var(--action) }
+#resetPhotoCrop { width: auto; height: 36px; padding: 0 12px; font-size: 13px }
+#photoCropDialog .profile-form-buttons { margin-top: 10px; padding: 12px 0 0 }
+@media (max-width: 345px) {
+  .profile-photo-row .account-avatar { width: 60px; height: 60px }
+  .profile-photo-row { gap: 10px }
+  .profile-photo-actions .custom-photo-btn { flex-basis: 76px; padding: 0 6px }
+  .profile-measures dd { font-size: 13px }
+}
+
 .sync-state-wrap {
   display: flex;
   align-items: center;
@@ -2672,13 +2752,6 @@ html:has(dialog[open]) { overflow: hidden }
 .sync-dot[data-state="error"] {
   background: var(--danger);
 }
-.sync-now-btn {
-  height: 36px;
-  padding: 0 13px;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.sync-now-btn svg { width: 15px; height: 15px }
 .sync-details {
   display: flex;
   flex-direction: column;

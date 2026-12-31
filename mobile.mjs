@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 const platform = process.argv[2];
 if (!['android', 'ios'].includes(platform)) throw new Error('Selecciona android o ios.');
@@ -13,20 +13,12 @@ async function bundle() {
   const vision = 'node_modules/@mediapipe/tasks-vision';
   const vendor = 'dist/vendor';
   const modelPath = vendor + '/pose_landmarker_lite.task';
-  await cp('www', 'dist', { recursive: true });
-  const initialRoutines = 'dist/hevy-initial.js';
-  await rm(initialRoutines, { force: true });
-  const localRoutines = 'rutinas-hevy.local.json';
-  const importFile = process.env.FORMA_HEVY_ROUTINES_FILE ??
-    (existsSync(localRoutines) ? localRoutines : '');
-  if (importFile) {
-    const routines = JSON.parse(await readFile(importFile, 'utf8'));
-    const indexPath = 'dist/index.html';
-    const index = await readFile(indexPath, 'utf8');
-    await writeFile(initialRoutines, 'globalThis.FormaInitialHevyRoutines = ' + JSON.stringify(routines) + ';\n');
-    await writeFile(indexPath, index.replace('  <script defer src="app.js"></script>',
-      '  <script defer src="hevy-initial.js"></script>\n  <script defer src="app.js"></script>'));
+  // Elimina scripts obsoletos de compilaciones anteriores y conserva el modelo local.
+  await mkdir('dist', { recursive: true });
+  for (const file of await readdir('dist')) {
+    if (file.endsWith('.js') && !existsSync('www/' + file)) await rm('dist/' + file);
   }
+  await cp('www', 'dist', { recursive: true });
   await mkdir(vendor, { recursive: true });
   await cp('node_modules/@capacitor/core/dist/index.js', vendor + '/capacitor.js');
   await cp(vision + '/vision_bundle.mjs', vendor + '/vision.js');
@@ -57,10 +49,26 @@ async function cameraPermission() {
 }
 
 async function oauthDeepLink() {
-  const scheme = 'app.formagym.coach';
+  const scheme = 'app.normagym.coach';
+  const legacyScheme = 'app.formagym.coach';
   const android = platform === 'android';
   const file = android ? 'android/app/src/main/AndroidManifest.xml' : 'ios/App/App/Info.plist';
-  const xml = await readFile(file, 'utf8');
+  let xml = await readFile(file, 'utf8');
+  if (xml.includes(legacyScheme)) {
+    xml = xml.replaceAll(legacyScheme, scheme);
+    await writeFile(file, xml);
+  }
+  if (android) {
+    const stringsFile = 'android/app/src/main/res/values/strings.xml';
+    if (existsSync(stringsFile)) {
+      const stringsXml = await readFile(stringsFile, 'utf8');
+      const updatedStrings = stringsXml.replace(
+        /(<string name="custom_url_scheme">)[^<]*(<\/string>)/,
+        `$1${scheme}$2`
+      );
+      if (updatedStrings !== stringsXml) await writeFile(stringsFile, updatedStrings);
+    }
+  }
   if (xml.includes(scheme)) return;
   if (android) {
     const marker = '</activity>';
@@ -122,7 +130,65 @@ async function syncAppName() {
       .replace(/(<string name="app_name">)[^<]*(<\/string>)/, `$1${appName}$2`)
       .replace(/(<string name="title_activity_main">)[^<]*(<\/string>)/, `$1${appName}$2`);
     if (updated !== xml) await writeFile(file, updated);
+  } else if (platform === 'ios') {
+    const file = 'ios/App/App/Info.plist';
+    if (!existsSync(file)) return;
+    const xml = await readFile(file, 'utf8');
+    const updated = xml.replace(
+      /(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*(<\/string>)/,
+      `$1${appName}$2`
+    );
+    if (updated !== xml) await writeFile(file, updated);
   }
+}
+
+async function iosGoogleSignIn() {
+  if (platform !== 'ios') return;
+  const plistPath = 'ios/App/App/Info.plist';
+  const cfgPath = 'www/supabase-config.js';
+  if (!existsSync(plistPath) || !existsSync(cfgPath)) return;
+  const cfgSrc = await readFile(cfgPath, 'utf8');
+  const match = cfgSrc.match(/googleIosClientId\s*:\s*['"]([^'"]+)['"]/);
+  const clientId = match?.[1]?.trim() || '';
+  if (!clientId || !clientId.endsWith('.apps.googleusercontent.com')) return;
+  const reversed = clientId.split('.').reverse().join('.');
+  let xml = await readFile(plistPath, 'utf8');
+  let changed = false;
+  if (xml.includes('<key>GIDClientID</key>')) {
+    const next = xml.replace(
+      /(<key>GIDClientID<\/key>\s*<string>)[^<]*(<\/string>)/,
+      `$1${clientId}$2`
+    );
+    if (next !== xml) {
+      xml = next;
+      changed = true;
+    }
+  } else {
+    const insertion = xml.lastIndexOf('</dict>');
+    if (insertion >= 0) {
+      const entry = `    <key>GIDClientID</key>\n    <string>${clientId}</string>\n`;
+      xml = xml.slice(0, insertion) + entry + xml.slice(insertion);
+      changed = true;
+    }
+  }
+  if (!xml.includes(`<string>${reversed}</string>`)) {
+    const urlTypesMatch = xml.match(/<key>CFBundleURLTypes<\/key>\s*<array>/);
+    if (urlTypesMatch) {
+      const idx = urlTypesMatch.index + urlTypesMatch[0].length;
+      const entry = [
+        '',
+        '        <dict>',
+        '            <key>CFBundleURLSchemes</key>',
+        '            <array>',
+        `                <string>${reversed}</string>`,
+        '            </array>',
+        '        </dict>',
+      ].join('\n');
+      xml = xml.slice(0, idx) + entry + xml.slice(idx);
+      changed = true;
+    }
+  }
+  if (changed) await writeFile(plistPath, xml);
 }
 
 async function syncAndroidBrandIcon() {
@@ -174,5 +240,8 @@ await syncAppName();
 await syncAndroidBrandIcon();
 await cameraPermission();
 await oauthDeepLink();
-if (platform === 'ios') await iosPrivacyManifest();
+if (platform === 'ios') {
+  await iosGoogleSignIn();
+  await iosPrivacyManifest();
+}
 capacitor('sync');

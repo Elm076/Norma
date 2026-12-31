@@ -3,4 +3,5 @@ dist/
 android/
 ios/
 .DS_Store
-/rutinas-hevy.local.json
+/*.local.json
+/privado/

@@ -89,6 +89,7 @@
     if (selected) weights.set(selected, byId('kg').value);
     selected = exercise;
     byId('exerciseName').textContent = details.name;
+    FormaExerciseDetail.thumbnail(byId('selectedThumb'), exercise);
     byId('kg').value = weights.get(exercise) ?? '0';
     byId('view').textContent = details.view;
     byId('demoLabel').textContent = details.observe ? 'Probar medición' : 'Probar demo';
@@ -585,7 +586,7 @@
             picker.forget(exercise.id);
             picker.refresh();
             routines?.onExerciseDeleted?.(exercise.id);
-            const status = byId('hevyImportStatus');
+            const status = byId('routinesStatus');
             if (status && !byId('routinesView').hidden) {
               status.textContent = 'Ejercicio «' + exercise.name + '» eliminado.';
               status.hidden = false;
@@ -616,7 +617,7 @@
   if (newCustomExerciseBtn) {
     newCustomExerciseBtn.onclick = () => exerciseCreator.open({
       onCreated(exercise) {
-        const status = byId('hevyImportStatus');
+        const status = byId('routinesStatus');
         if (status) {
           status.textContent = 'Ejercicio «' + exercise.name + '» creado y disponible en tu catálogo.';
           status.hidden = false;
@@ -732,13 +733,14 @@
   window.addEventListener('pagehide', () => interrupt(session, 'Sesión interrumpida.'));
   selectExercise();
   let storageReady = true;
+  let trainingStorage;
   if (native) {
     const home = byId('homeView');
     home.hidden = true;
     document.body.inert = true;
     try {
-      const storage = await FormaRoutines.prepareStorage();
-      customExercises.useStorage(storage);
+      trainingStorage = await FormaRoutines.prepareStorage();
+      customExercises.useStorage(trainingStorage);
     } catch {
       // Evita crear otro historial vacío si la base de datos no se pudo abrir.
       storageReady = false;
@@ -772,10 +774,76 @@
     onChange: updateRoutineChrome,
     exercises,
   });
+  let socialLoginHandle = null;
+  let initializedGoogleKey = '';
+  async function getSocialLoginPlugin() {
+    if (!native) return null;
+    if (!socialLoginHandle) {
+      try {
+        const { registerPlugin } = await import('./vendor/capacitor.js');
+        const plugin = registerPlugin('SocialLogin');
+        // El Proxy de registerPlugin intercepta `.then`; devolverlo desde un async/Promise cuelga el await.
+        socialLoginHandle = {
+          initialize: opts => plugin.initialize(opts),
+          login: opts => plugin.login(opts),
+          logout: opts => plugin.logout(opts),
+        };
+      } catch {
+        return null;
+      }
+    }
+    return socialLoginHandle;
+  }
+  async function ensureGoogleSocialLogin({ webClientId, iosClientId, platform }) {
+    const plugin = await getSocialLoginPlugin();
+    if (!plugin) throw new Error('Plugin nativo de Google no disponible en esta compilación.');
+    const key = [platform, webClientId || '', iosClientId || ''].join('|');
+    if (initializedGoogleKey !== key) {
+      const google = {
+        mode: 'online',
+        ...(platform === 'ios'
+          ? {
+            iOSClientId: iosClientId,
+            ...(webClientId ? { iOSServerClientId: webClientId } : {}),
+          }
+          : {
+            webClientId,
+            skipAuthOnlyAuthorizationAfterSignIn: true,
+          }),
+      };
+      await plugin.initialize({ google });
+      initializedGoogleKey = key;
+    }
+    return plugin;
+  }
+
   cloud = FormaCloud.createClient({
     config: () => globalThis.FormaSupabaseConfig,
     routinesStore: routines?.store,
     seriesApi: FormaSeries,
+    nativeGoogleSignIn: native ? async ({ webClientId, iosClientId, nonce, platform }) => {
+      const plugin = await ensureGoogleSocialLogin({ webClientId, iosClientId, platform });
+      // En Android con BridgeActivity estándar no se pasa `scopes` (email y profile vienen por defecto).
+      const res = await plugin.login({
+        provider: 'google',
+        options: { nonce },
+      });
+      return {
+        idToken: res?.result?.idToken || '',
+        accessToken: res?.result?.accessToken?.token || '',
+      };
+    } : null,
+    nativeGoogleSignOut: native ? async () => {
+      const cfg = globalThis.FormaSupabaseConfig || {};
+      const currentPlatform = Capacitor.getPlatform();
+      if (currentPlatform === 'ios' ? !cfg.googleIosClientId : !cfg.googleWebClientId) return;
+      const plugin = await ensureGoogleSocialLogin({
+        webClientId: cfg.googleWebClientId,
+        iosClientId: cfg.googleIosClientId,
+        platform: currentPlatform,
+      });
+      await plugin.logout({ provider: 'google' });
+    } : null,
     onRemoteChange() {
       routines?.reloadAll();
       FormaSeries.refreshHistory();
@@ -804,9 +872,18 @@
         });
       });
       app.addListener('appStateChange', ({ isActive }) => {
-        if (isActive && cloud.getSession()) cloud.sync({ reason: 'appStateChange' });
+        if (isActive && cloud.getSession()) cloud.scheduleSync(150, 'resume');
       });
       if (Capacitor.getPlatform() === 'android') {
+        if (trainingStorage) {
+          import('./training-restore.mjs').then(({ offerRestore }) =>
+            offerRestore({ fs: registerPlugin('Filesystem'), storage: trainingStorage, cloud, routines })
+          ).catch(() => {
+            const notice = byId('workoutResult');
+            notice.hidden = false;
+            notice.textContent = 'No se pudo leer la copia de entrenamiento del dispositivo.';
+          });
+        }
         app.addListener('backButton', ({ canGoBack }) => {
           const modal = document.activeElement?.closest('dialog[open]') || document.querySelector('dialog[open]');
           if (modal) modal.close();
