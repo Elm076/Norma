@@ -187,6 +187,7 @@ globalThis.FormaWorkoutView = (() => {
     }
 
     function save() {
+      if (!session) return false;
       audio.sync(session);
       const current = session;
       const failed = () => {
@@ -325,6 +326,7 @@ globalThis.FormaWorkoutView = (() => {
       }
       toast.hidden = true;
       session = null;
+      list.replaceChildren();
       updateTicker();
       message('');
       restPanel.hidden = true;
@@ -444,23 +446,54 @@ globalThis.FormaWorkoutView = (() => {
         session.items.indexOf(item), candidate.id);
     }
 
+    function formatPrevious(previous, typeId) {
+      if (!previous) return '–';
+      if (typeId === 'distance_duration') {
+        return previous.km != null && previous.seconds
+          ? kg(previous.km) + ' km · ' + W.formatDuration(previous.seconds) : '–';
+      }
+      if (typeId === 'weight_distance') {
+        if (previous.km == null) return '–';
+        return (previous.kg > 0 ? kg(previous.kg) + ' kg · ' : '') + kg(previous.km) + ' km';
+      }
+      if (typeId === 'duration') {
+        return previous.seconds ? W.formatDuration(previous.seconds) : '–';
+      }
+      if (typeId === 'weight_duration') {
+        if (!previous.seconds) return '–';
+        return (previous.kg > 0 ? kg(previous.kg) + ' kg · ' : '') + W.formatDuration(previous.seconds);
+      }
+      if (typeId === 'bodyweight_reps') {
+        return previous.reps != null ? previous.reps + ' reps' : '–';
+      }
+      if (typeId === 'weighted_bodyweight') {
+        if (previous.reps == null) return '–';
+        return (previous.kg > 0 ? '+' + kg(previous.kg) + ' × ' : '') + previous.reps;
+      }
+      return previous.seconds ? previous.seconds + ' s' : (previous.kg != null || previous.reps != null)
+        ? kg(previous.kg) + ' × ' + (previous.reps ?? '–') : '–';
+    }
+
     function buildRow(item, data, index) {
       const wrap = instantiate('workoutSet');
       const strip = wrap.querySelector('.set-row');
       const number = wrap.querySelector('.set-index');
       const done = wrap.querySelector('.set-done');
-      const name = 'serie ' + (index + 1) + ' de ' + exercises[item.exercise].name;
+      const details = exercises[item.exercise];
+      const isCustom = !!details?.custom;
+      const typeId = W.trackingFor(item);
+      const customType = isCustom ? globalThis.FormaCustomExercises?.getTrackingType?.(typeId) : null;
+      const name = 'serie ' + (index + 1) + ' de ' + details.name;
       const previous = store.getPreviousSet(session.routineId, item.slot, index);
       const prev = wrap.querySelector('.set-prev');
-      prev.textContent = previous?.seconds ? previous.seconds + ' s' : previous && (previous.kg != null || previous.reps != null)
-        ? kg(previous.kg) + ' × ' + (previous.reps ?? '–') : '–';
+      prev.textContent = formatPrevious(previous, isCustom ? typeId : 'weight_reps');
       prev.setAttribute('aria-label', 'Anterior · ' + prev.textContent);
       number.textContent = index + 1;
       number.setAttribute('aria-label', 'Eliminar ' + name);
       const removeRow = () => ask('¿Eliminar serie?', 'Se quitará la ' + name + ' de esta sesión.',
         'Eliminar', () => remove(item, data), true);
       wrap.dataset.row = data.id;
-      const camera = wrap.querySelector('.set-camera');
+      let camera = wrap.querySelector('.set-camera');
       const showDetails = () => FormaWorkoutHistory.showSet(item.exercise, { number: index + 1, analysis: data.analysis, records: control.records });
       const control = {
         update(set) {
@@ -471,13 +504,20 @@ globalThis.FormaWorkoutView = (() => {
           number.onclick = won ? showDetails : removeRow;
           if (won) number.innerHTML = '<svg aria-hidden="true"><use href="#trophy"/></svg>';
           else number.textContent = index + 1;
-          camera.classList.toggle('analyzed', !!data.analysis);
-          camera.setAttribute('aria-label', (data.analysis ? 'Ver análisis de la ' : 'Grabar ') + name);
-          camera.querySelector('use').setAttribute('href', data.analysis?.video ? '#play' : data.analysis ? '#tempo' : '#camera');
+          if (camera) {
+            camera.classList.toggle('analyzed', !!data.analysis);
+            camera.setAttribute('aria-label', (data.analysis ? 'Ver análisis de la ' : 'Grabar ') + name);
+            camera.querySelector('use').setAttribute('href', data.analysis?.video ? '#play' : data.analysis ? '#tempo' : '#camera');
+          }
         },
       };
       controls.set(data, control);
-      camera.onclick = () => data.analysis ? showDetails() : analyzeRow(item, data);
+      if (isCustom) {
+        camera?.remove();
+        camera = null;
+      } else {
+        camera.onclick = () => data.analysis ? showDetails() : analyzeRow(item, data);
+      }
       if (data.analysis) {
         const info = document.createElement('button');
         info.type = 'button';
@@ -491,6 +531,8 @@ globalThis.FormaWorkoutView = (() => {
       }
       enableSwipe(wrap, () => remove(item, data));
 
+      const kgEl = wrap.querySelector('[name="kg"]');
+      const repsEl = wrap.querySelector('[name="reps"]');
       const rir = wrap.querySelector('[name="rir"]');
       for (const option of FormaRoutines.rirOptions) {
         const choice = new Option(option.value, option.value);
@@ -505,18 +547,51 @@ globalThis.FormaWorkoutView = (() => {
           if (event.detail && !rir.disabled) rir.showPicker();
         };
       }
-      const fields = wrap.querySelectorAll('input, select');
-      const labels = { kg: 'Peso en kg', reps: 'Repeticiones', seconds: 'Duración en segundos', rir: 'RIR' };
-      const reps = wrap.querySelector('[name="reps"]');
-      const target = item.plan?.sets[index]?.rep_range;
-      if (target) reps.placeholder = target.start + '–' + target.end;
-      if (item.timed) {
-        reps.name = 'seconds';
-        reps.maxLength = 5;
+
+      if (isCustom && customType) {
+        const makeInput = (fieldName, inputmode, maxLength, placeholder) => {
+          const el = document.createElement('input');
+          el.type = 'text';
+          el.className = 'set-input';
+          el.name = fieldName;
+          el.inputMode = inputmode;
+          el.maxLength = maxLength;
+          el.autocomplete = 'off';
+          el.placeholder = placeholder;
+          return el;
+        };
+        kgEl.remove();
+        repsEl.remove();
+        rir.remove();
+        const inputs = [];
+        for (const fieldName of customType.fields) {
+          if (fieldName === 'kg') inputs.push(makeInput('kg', 'decimal', 6, '0'));
+          else if (fieldName === 'reps') inputs.push(makeInput('reps', 'numeric', 3, '–'));
+          else if (fieldName === 'seconds') inputs.push(makeInput('seconds', 'text', 8, '00:45'));
+          else if (fieldName === 'km') inputs.push(makeInput('km', 'decimal', 6, '0,0'));
+        }
+        if (customType.rir) inputs.push(rir);
+        for (const el of inputs) strip.insertBefore(el, done);
+      } else {
+        const target = item.plan?.sets[index]?.rep_range;
+        if (target) repsEl.placeholder = target.start + '–' + target.end;
+        if (item.timed) {
+          repsEl.name = 'seconds';
+          repsEl.maxLength = 5;
+        }
       }
+
+      const fields = wrap.querySelectorAll('input, select');
+      const labels = {
+        kg: customType?.id === 'weighted_bodyweight' ? 'Peso añadido en kg' : 'Peso en kg',
+        reps: 'Repeticiones',
+        seconds: 'Duración (segundos o mm:ss)',
+        km: 'Distancia en kilómetros',
+        rir: 'RIR',
+      };
       for (const field of fields) {
         field.setAttribute('aria-label', labels[field.name] + ' · ' + name);
-        field.value = data[field.name];
+        field.value = data[field.name] ?? '';
         field.oninput = () => {
           field.removeAttribute('aria-invalid');
           data[field.name] = field.value;
@@ -529,7 +604,7 @@ globalThis.FormaWorkoutView = (() => {
         strip.classList.toggle('completed', data.done);
         done.setAttribute('aria-pressed', String(data.done));
         done.setAttribute('aria-label', (data.done ? 'Desmarcar ' : 'Completar ') + name);
-        for (const field of fields) field.disabled = data.done || (item.timed && field === rir);
+        for (const field of fields) field.disabled = data.done || (!isCustom && item.timed && field === rir);
       }
       done.onclick = () => {
         const result = W.toggleSet(session, item, data);
@@ -554,13 +629,23 @@ globalThis.FormaWorkoutView = (() => {
     function buildExercise(item, index) {
       const card = instantiate('workoutExercise');
       const details = exercises[item.exercise];
+      const isCustom = !!details?.custom;
+      const typeId = W.trackingFor(item);
+      const customType = isCustom ? globalThis.FormaCustomExercises?.getTrackingType?.(typeId) : null;
+      if (isCustom) card.dataset.tracking = typeId;
       card.querySelector('.workout-exercise-head').prepend(makeStepVisual(item.exercise, index, 'draft-thumb'));
       card.querySelector('h2').textContent = details.name;
-      card.querySelector('small').textContent = details.goals?.[item.goal] || details.group;
+      card.querySelector('small').textContent = isCustom
+        ? details.group + ' · ' + customType.label
+        : (details.goals?.[item.goal] || details.group);
       const analyze = card.querySelector('.routine-step-go');
-      analyze.setAttribute('aria-label', 'Analizar ' + details.name);
-      analyze.onclick = () => analyzeRow(item, item.rows.find(row => !row.done && !row.analysis) ??
-        item.rows.find(row => !row.analysis));
+      if (isCustom) {
+        analyze.hidden = true;
+      } else {
+        analyze.setAttribute('aria-label', 'Analizar ' + details.name);
+        analyze.onclick = () => analyzeRow(item, item.rows.find(row => !row.done && !row.analysis) ??
+          item.rows.find(row => !row.analysis));
+      }
       const notes = card.querySelector('textarea');
       notes.value = item.notes ?? '';
       notes.setAttribute('aria-label', 'Comentario de ' + details.name);
@@ -571,10 +656,26 @@ globalThis.FormaWorkoutView = (() => {
       };
 
       const history = card.querySelector('.exercise-history');
-      const rm = bests[item.exercise]?.rm;
-      const label = rm ? kg(rm) + ' kg' : '—';
-      history.querySelector('output').textContent = label;
-      history.setAttribute('aria-label', 'Historial de ' + details.name + ' · Mejor 1RM ' + label);
+      const marks = bests[item.exercise];
+      let bestHeading = '1RM ';
+      let label = marks?.rm ? kg(marks.rm) + ' kg' : '—';
+      if (isCustom) {
+        if (typeId === 'bodyweight_reps') {
+          bestHeading = 'Máx. ';
+          label = marks?.reps ? marks.reps + ' reps' : '—';
+        } else if (typeId === 'duration' || typeId === 'weight_duration') {
+          bestHeading = 'Mejor ';
+          label = marks?.seconds ? W.formatDuration(marks.seconds) : '—';
+        } else if (typeId === 'distance_duration' || typeId === 'weight_distance') {
+          bestHeading = 'Mejor ';
+          label = marks?.km ? kg(marks.km) + ' km' : '—';
+        }
+      }
+      const span = history.querySelector('span');
+      const out = history.querySelector('output');
+      out.textContent = label;
+      span.firstChild.textContent = bestHeading;
+      history.setAttribute('aria-label', 'Historial de ' + details.name + ' · ' + bestHeading.trim() + ' ' + label);
       history.onclick = () => journal.showExercise(item);
       const rest = card.querySelector('.exercise-rest');
       const minus = rest.querySelector('.rest-less');
@@ -597,7 +698,25 @@ globalThis.FormaWorkoutView = (() => {
       showRest();
 
       const rows = card.querySelector('.workout-rows');
-      if (item.timed) card.querySelector('.set-row-head').children[3].textContent = 'Seg.';
+      const head = card.querySelector('.set-row-head');
+      if (isCustom && customType) {
+        const headers = ['Serie', 'Anterior'];
+        for (const fieldName of customType.fields) {
+          if (fieldName === 'kg') headers.push(customType.kgLabel || 'kg');
+          else if (fieldName === 'reps') headers.push('Reps');
+          else if (fieldName === 'seconds') headers.push('Tiempo');
+          else if (fieldName === 'km') headers.push('km');
+        }
+        if (customType.rir) headers.push('RIR');
+        headers.push('Hecha');
+        head.replaceChildren(...headers.map(text => {
+          const el = document.createElement('span');
+          el.textContent = text;
+          return el;
+        }));
+      } else if (item.timed) {
+        head.children[3].textContent = 'Seg.';
+      }
       item.rows.forEach((row, i) => rows.append(buildRow(item, row, i)));
       card.querySelector('.add-set').onclick = () => {
         const row = W.addSet(item);

@@ -64,17 +64,22 @@ globalThis.FormaSearch = (() => {
   }
 
   const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
-  const index = Object.entries(FormaExercises).map(([id, details]) => {
-    const name = normalize(details.name);
-    const titles = [name, ...details.aliases.map(normalize)];
-    if (synonyms[id]) titles.push(normalize(synonyms[id]));
-    const area = normalize(details.group);
-    const zone = details.muscle === 'forearms' ? '' : area.split(' y ')[0];
-    const groups = details.muscles.flatMap(key => [key, muscles[key], muscleAliases[key]]);
-    const tags = normalize([zone, ...groups, ...details.equipment.map(key => equipment[key])].join(' ')).split(' ');
-    const words = [...new Set([...titles.join(' ').split(' '), ...tags])];
-    return { id, details, name, titles, words, area, tags };
-  }).sort((a, b) => collator.compare(a.details.name, b.details.name));
+  let index = [];
+
+  function rebuildIndex() {
+    index = Object.entries(FormaExercises).map(([id, details]) => {
+      const name = normalize(details.name);
+      const titles = [name, ...(details.aliases ?? []).map(normalize)];
+      if (synonyms[id]) titles.push(normalize(synonyms[id]));
+      const area = normalize(details.group);
+      const zone = details.muscle === 'forearms' ? '' : area.split(' y ')[0];
+      const groups = (details.muscles ?? [details.muscle]).flatMap(key => [key, muscles[key], muscleAliases[key]]);
+      const tags = normalize([zone, ...groups, ...(details.equipment ?? []).map(key => equipment[key])].join(' ')).split(' ');
+      const words = [...new Set([...titles.join(' ').split(' '), ...tags])];
+      return { id, details, name, titles, words, area, tags };
+    }).sort((a, b) => collator.compare(a.details.name, b.details.name));
+  }
+  rebuildIndex();
 
   function find(query = '', group = '', analysis = false, material = '') {
     const text = normalize(query);
@@ -238,7 +243,15 @@ globalThis.FormaSearch = (() => {
   }
 
   function exerciseThumb(id, preferredMaterial = '') {
-    const key = thumbKeyFor(FormaExercises[id], preferredMaterial);
+    const details = FormaExercises[id];
+    if (details?.custom) {
+      return {
+        key: details.photo ? 'custom-photo-' + id : 'custom-default',
+        image: details.photo || globalThis.FormaCustomExercises?.defaultImage || 'assets/custom-exercise-default.svg',
+        position: 'center',
+      };
+    }
+    const key = thumbKeyFor(details, preferredMaterial);
     const idx = thumbIndex.get(key) ?? 0;
     const col = idx % thumbCols;
     const row = Math.floor(idx / thumbCols);
@@ -250,5 +263,22 @@ globalThis.FormaSearch = (() => {
     };
   }
 
-  return { find, muscles, muscleSections, equipment, figureKeys, musclePosition, thumbKeys, exerciseThumb };
+  function applyThumb(el, id, preferredMaterial = '') {
+    if (!el) return null;
+    const thumb = exerciseThumb(id, preferredMaterial);
+    if (thumb.image) {
+      el.classList.add('custom-thumb');
+      el.dataset.thumb = thumb.key;
+      el.style.backgroundImage = 'url("' + thumb.image.replace(/"/g, '%22') + '")';
+      el.style.backgroundPosition = 'center';
+    } else {
+      el.classList.remove('custom-thumb');
+      el.dataset.thumb = thumb.key;
+      el.style.backgroundImage = '';
+      el.style.backgroundPosition = thumb.position;
+    }
+    return thumb;
+  }
+
+  return { find, rebuildIndex, muscles, muscleSections, equipment, figureKeys, musclePosition, thumbKeys, exerciseThumb, applyThumb };
 })();

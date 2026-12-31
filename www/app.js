@@ -520,10 +520,110 @@
   let routines;
   let cloud;
   let profile;
+  const customExercises = FormaCustomExercises.createStore(globalThis.localStorage);
+  let exerciseCreator;
+
+  function askCustomConfirm(title, text, action, onAccept, danger = false) {
+    const dialog = byId('workoutConfirm');
+    byId('workoutConfirmTitle').textContent = title;
+    byId('workoutConfirmText').textContent = text;
+    const commentWrap = byId('workoutCommentWrap');
+    if (commentWrap) commentWrap.hidden = true;
+    const accept = byId('workoutAccept');
+    accept.textContent = action;
+    accept.className = danger ? 'workout-red' : 'workout-blue';
+    accept.onclick = () => {
+      dialog.close();
+      onAccept();
+    };
+    dialog.showModal();
+  }
+
+  function requestDeleteCustomExercise(exercise) {
+    if (!exercise?.id) return;
+    const refs = routines?.store?.countExerciseReferences?.(exercise.id) ?? { activeSession: false, routineCount: 0, emptiedRoutines: 0 };
+    if (refs.activeSession) {
+      askCustomConfirm(
+        'Ejercicio en uso',
+        'Finaliza o descarta el entrenamiento en curso antes de eliminar «' + exercise.name + '».',
+        'Entendido',
+        () => {},
+        false
+      );
+      return;
+    }
+    const routineNotice = refs.routineCount
+      ? ' También se quitará de ' + refs.routineCount + (refs.routineCount === 1 ? ' rutina' : ' rutinas') +
+        (refs.emptiedRoutines ? ' (y se eliminarán las que queden vacías)' : '') + '.'
+      : '';
+    askCustomConfirm(
+      '¿Eliminar ejercicio?',
+      '«' + exercise.name + '» se eliminará de tu catálogo personal.' + routineNotice,
+      'Continuar',
+      () => {
+        askCustomConfirm(
+          '¿Confirmas que quieres eliminarlo?',
+          'Esta acción eliminará «' + exercise.name + '» de forma permanente y no se puede deshacer.',
+          'Sí, eliminar',
+          async () => {
+            if (routines?.store?.removeExerciseReferences) {
+              const refRes = await routines.store.commit(routines.store.removeExerciseReferences(exercise.id));
+              if (!refRes.ok) {
+                askCustomConfirm('No se pudo eliminar', refRes.error, 'Entendido', () => {}, false);
+                return;
+              }
+            }
+            const res = await customExercises.commit(customExercises.remove(exercise.id));
+            if (!res.ok) {
+              askCustomConfirm('No se pudo eliminar', res.error, 'Entendido', () => {}, false);
+              return;
+            }
+            if (byId('exercise').value === exercise.id) {
+              byId('exercise').value = 'bench';
+              selectExercise();
+            }
+            picker.forget(exercise.id);
+            picker.refresh();
+            routines?.onExerciseDeleted?.(exercise.id);
+            const status = byId('hevyImportStatus');
+            if (status && !byId('routinesView').hidden) {
+              status.textContent = 'Ejercicio «' + exercise.name + '» eliminado.';
+              status.hidden = false;
+            }
+          },
+          true
+        );
+      },
+      true
+    );
+  }
+
   const picker = FormaPicker(() => {
     selectExercise();
     routines?.clearActiveItem();
+  }, {
+    onCreateExercise: opts => exerciseCreator?.open(opts),
+    onDeleteExercise: requestDeleteCustomExercise,
   });
+  exerciseCreator = FormaCustomExercises.mountCreator({
+    store: customExercises,
+    onSaved() {
+      picker.refresh();
+    },
+    onRequestDelete: requestDeleteCustomExercise,
+  });
+  const newCustomExerciseBtn = byId('newCustomExercise');
+  if (newCustomExerciseBtn) {
+    newCustomExerciseBtn.onclick = () => exerciseCreator.open({
+      onCreated(exercise) {
+        const status = byId('hevyImportStatus');
+        if (status) {
+          status.textContent = 'Ejercicio «' + exercise.name + '» creado y disponible en tu catálogo.';
+          status.hidden = false;
+        }
+      },
+    });
+  }
 
   function applyRoutineItem(item) {
     const details = exercises[item.exercise];
@@ -637,7 +737,8 @@
     home.hidden = true;
     document.body.inert = true;
     try {
-      await FormaRoutines.prepareStorage();
+      const storage = await FormaRoutines.prepareStorage();
+      customExercises.useStorage(storage);
     } catch {
       // Evita crear otro historial vacío si la base de datos no se pudo abrir.
       storageReady = false;

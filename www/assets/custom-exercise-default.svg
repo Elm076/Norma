@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Ejercicio personalizado">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e9edf3"/>
+    </radialGradient>
+    <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#14161b" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#14161b" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#14161b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="plateDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3c4049"/>
+      <stop offset="55%" stop-color="#22252b"/>
+      <stop offset="100%" stop-color="#14161a"/>
+    </linearGradient>
+    <linearGradient id="plateMid" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5a606d"/>
+      <stop offset="60%" stop-color="#31353e"/>
+      <stop offset="100%" stop-color="#1d2026"/>
+    </linearGradient>
+    <linearGradient id="barMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#cfd5df"/>
+      <stop offset="45%" stop-color="#8b92a0"/>
+      <stop offset="100%" stop-color="#4e5460"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fondo estudio minimalista a juego con los iconos 3D de Norma -->
+  <rect width="240" height="240" fill="url(#bgGlow)"/>
+  <ellipse cx="122" cy="186" rx="68" ry="15" fill="url(#floorShadow)"/>
+
+  <!-- Mancuerna 3D minimalista en monocromo grafito -->
+  <g transform="translate(120 116) rotate(-32)">
+    <!-- Eje metálico central -->
+    <rect x="-78" y="-8" width="156" height="16" rx="8" fill="url(#barMetal)"/>
+    <rect x="-34" y="-6.5" width="68" height="4" rx="2" fill="#ffffff" fill-opacity="0.38"/>
+
+    <!-- Bloque izquierdo de discos -->
+    <rect x="-74" y="-30" width="15" height="60" rx="6" fill="url(#plateMid)"/>
+    <rect x="-57" y="-44" width="22" height="88" rx="8" fill="url(#plateDark)"/>
+    <rect x="-53" y="-38" width="4" height="76" rx="2" fill="#ffffff" fill-opacity="0.14"/>
+
+    <!-- Bloque derecho de discos -->
+    <rect x="35" y="-44" width="22" height="88" rx="8" fill="url(#plateDark)"/>
+    <rect x="39" y="-38" width="4" height="76" rx="2" fill="#ffffff" fill-opacity="0.14"/>
+    <rect x="59" y="-30" width="15" height="60" rx="6" fill="url(#plateMid)"/>
+
+    <!-- Topes exteriores -->
+    <rect x="-82" y="-12" width="8" height="24" rx="3" fill="#2b2f37"/>
+    <rect x="74" y="-12" width="8" height="24" rx="3" fill="#2b2f37"/>
+  </g>
+</svg>

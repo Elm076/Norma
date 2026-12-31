@@ -1,4 +1,4 @@
-globalThis.FormaPicker = function setupPicker(onSelect) {
+globalThis.FormaPicker = function setupPicker(onSelect, { onCreateExercise, onDeleteExercise } = {}) {
   const byId = id => document.getElementById(id);
   const dialog = byId('exercisePicker');
   const titleEl = byId('pickerTitle');
@@ -181,26 +181,40 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     if (!buttons.has(id)) {
       const button = byId('exerciseOption').content.firstElementChild.cloneNode(true);
       button.value = id;
-      button.querySelector('b').textContent = exercise.name;
-      buttons.set(id, button);
+      if (exercise.custom && onDeleteExercise) {
+        const row = document.createElement('div');
+        row.className = 'exercise-option-row';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'icon-btn danger exercise-delete-btn';
+        del.value = id;
+        del.setAttribute('aria-label', 'Eliminar ' + exercise.name);
+        del.innerHTML = '<svg aria-hidden="true"><use href="#trash"/></svg>';
+        row.append(button, del);
+        buttons.set(id, row);
+      } else {
+        buttons.set(id, button);
+      }
     }
-    const button = buttons.get(id);
-    const thumb = FormaSearch.exerciseThumb(id, material.value);
+    const itemNode = buttons.get(id);
+    const button = itemNode.matches('button.exercise-option') ? itemNode : itemNode.querySelector('button.exercise-option');
+    const titleEl = button.querySelector('b');
+    if (titleEl.textContent !== exercise.name) titleEl.textContent = exercise.name;
     const muscle = muscles[group.value || exercise.muscle];
+    const customType = exercise.custom ? globalThis.FormaCustomExercises?.getTrackingType?.(exercise) : null;
     const gear = material.value ? equipment[material.value] : exercise.equipment.map(key => equipment[key]).join(' / ');
     const mode = exercise.observe ? 'Medición libre' : exercise.hold ? 'Isometría' : 'Análisis';
-    const caption = [muscle, gear, mode].join(' · ');
+    const caption = exercise.custom
+      ? [muscle, gear, customType?.short || customType?.label, 'Personalizado'].filter(Boolean).join(' · ')
+      : [muscle, gear, mode].join(' · ');
     const thumbEl = button.querySelector('.exercise-thumb');
-    if (thumbEl.dataset.thumb !== thumb.key) {
-      thumbEl.dataset.thumb = thumb.key;
-      thumbEl.style.backgroundPosition = thumb.position;
-    }
+    FormaSearch.applyThumb(thumbEl, id, material.value);
     const subtitle = button.querySelector('small');
     if (subtitle.textContent !== caption) {
       subtitle.textContent = caption;
     }
     button.setAttribute('aria-current', id === currentId ? 'true' : 'false');
-    return button;
+    return itemNode;
   }
 
   function render() {
@@ -210,8 +224,15 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     }
     list.replaceChildren(...ids.map(result));
     list.scrollTop = 0;
+    const queryText = search.value.trim();
     byId('clearSearch').hidden = !search.value;
     byId('noResults').hidden = !!ids.length;
+    const emptyCreateLabel = byId('createFromSearch')?.querySelector('span');
+    if (emptyCreateLabel) {
+      emptyCreateLabel.textContent = queryText
+        ? 'Crear «' + (queryText.length > 26 ? queryText.slice(0, 25) + '…' : queryText) + '»'
+        : 'Crear ejercicio';
+    }
     byId('resultCount').textContent = ids.length + (ids.length === 1 ? ' ejercicio' : ' ejercicios');
   }
 
@@ -225,18 +246,23 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
     if (window.matchMedia('(pointer: fine)').matches) search.focus();
   }
 
-  function select(button) {
-    if (!button) return;
+  function selectId(id) {
+    if (!id) return;
     const handler = customPick;
     customPick = null;
     dialog.close();
     if (handler) {
-      handler(button.value);
+      handler(id);
       return;
     }
-    if (trigger.value === button.value) return;
-    trigger.value = button.value;
+    if (trigger.value === id) return;
+    trigger.value = id;
     onSelect();
+  }
+
+  function select(button) {
+    if (!button) return;
+    selectId(button.value);
   }
 
   // En Safari el teclado puede cubrir parte del diálogo sin cambiar los dvh.
@@ -264,6 +290,17 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
   };
   byId('closePicker').onclick = () => dialog.close();
   byId('resetFilters').onclick = reset;
+  const openCreator = () => {
+    if (!onCreateExercise) return;
+    onCreateExercise({
+      initialName: search.value.trim(),
+      onCreated(exercise) {
+        if (dialog.open) selectId(exercise.id);
+      },
+    });
+  };
+  if (byId('pickerCreateExercise')) byId('pickerCreateExercise').onclick = openCreator;
+  if (byId('createFromSearch')) byId('createFromSearch').onclick = openCreator;
   byId('clearSearch').onclick = () => {
     search.value = '';
     render();
@@ -320,24 +357,39 @@ globalThis.FormaPicker = function setupPicker(onSelect) {
       closeOptions(true);
     }
   };
-  list.onclick = event => select(event.target.closest('button'));
+  list.onclick = event => {
+    const delBtn = event.target.closest('.exercise-delete-btn');
+    if (delBtn) {
+      event.stopPropagation();
+      const details = FormaExercises[delBtn.value];
+      if (details) onDeleteExercise?.({ id: delBtn.value, name: details.name });
+      return;
+    }
+    select(event.target.closest('button.exercise-option'));
+  };
   search.onkeydown = event => {
     if (event.isComposing) return;
     if (event.key === 'Enter' && search.value.trim()) {
       event.preventDefault();
-      select(list.firstElementChild);
+      select(list.querySelector('button.exercise-option'));
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      list.firstElementChild?.focus();
+      list.querySelector('button.exercise-option')?.focus();
     }
   };
   list.onkeydown = event => {
-    const button = event.target;
-    if (event.key === 'ArrowDown') button.nextElementSibling?.focus();
-    else if (event.key === 'ArrowUp') (button.previousElementSibling || search).focus();
+    const items = [...list.querySelectorAll('button.exercise-option')];
+    const idx = items.indexOf(event.target);
+    if (idx < 0) return;
+    if (event.key === 'ArrowDown') items[idx + 1]?.focus();
+    else if (event.key === 'ArrowUp') (items[idx - 1] || search).focus();
     else return;
     event.preventDefault();
   };
 
-  return { open };
+  return {
+    open,
+    refresh: () => { if (dialog.open) render(); },
+    forget: id => { buttons.delete(id); },
+  };
 };
