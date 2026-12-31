@@ -163,7 +163,7 @@ globalThis.FormaProfile = (() => {
       setBusy(true);
       const res = await cloud.startOAuth(provider);
       setBusy(false);
-      if (!res.ok) setFeedback(res.error, 'error');
+      if (!res.ok && !res.cancelled) setFeedback(res.error, 'error');
     }
 
     oauthGoogle.onclick = () => handleOAuth('google');

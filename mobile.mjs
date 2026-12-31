@@ -57,10 +57,26 @@ async function cameraPermission() {
 }
 
 async function oauthDeepLink() {
-  const scheme = 'app.formagym.coach';
+  const scheme = 'app.normagym.coach';
+  const legacyScheme = 'app.formagym.coach';
   const android = platform === 'android';
   const file = android ? 'android/app/src/main/AndroidManifest.xml' : 'ios/App/App/Info.plist';
-  const xml = await readFile(file, 'utf8');
+  let xml = await readFile(file, 'utf8');
+  if (xml.includes(legacyScheme)) {
+    xml = xml.replaceAll(legacyScheme, scheme);
+    await writeFile(file, xml);
+  }
+  if (android) {
+    const stringsFile = 'android/app/src/main/res/values/strings.xml';
+    if (existsSync(stringsFile)) {
+      const stringsXml = await readFile(stringsFile, 'utf8');
+      const updatedStrings = stringsXml.replace(
+        /(<string name="custom_url_scheme">)[^<]*(<\/string>)/,
+        `$1${scheme}$2`
+      );
+      if (updatedStrings !== stringsXml) await writeFile(stringsFile, updatedStrings);
+    }
+  }
   if (xml.includes(scheme)) return;
   if (android) {
     const marker = '</activity>';
@@ -122,7 +138,65 @@ async function syncAppName() {
       .replace(/(<string name="app_name">)[^<]*(<\/string>)/, `$1${appName}$2`)
       .replace(/(<string name="title_activity_main">)[^<]*(<\/string>)/, `$1${appName}$2`);
     if (updated !== xml) await writeFile(file, updated);
+  } else if (platform === 'ios') {
+    const file = 'ios/App/App/Info.plist';
+    if (!existsSync(file)) return;
+    const xml = await readFile(file, 'utf8');
+    const updated = xml.replace(
+      /(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*(<\/string>)/,
+      `$1${appName}$2`
+    );
+    if (updated !== xml) await writeFile(file, updated);
   }
+}
+
+async function iosGoogleSignIn() {
+  if (platform !== 'ios') return;
+  const plistPath = 'ios/App/App/Info.plist';
+  const cfgPath = 'www/supabase-config.js';
+  if (!existsSync(plistPath) || !existsSync(cfgPath)) return;
+  const cfgSrc = await readFile(cfgPath, 'utf8');
+  const match = cfgSrc.match(/googleIosClientId\s*:\s*['"]([^'"]+)['"]/);
+  const clientId = match?.[1]?.trim() || '';
+  if (!clientId || !clientId.endsWith('.apps.googleusercontent.com')) return;
+  const reversed = clientId.split('.').reverse().join('.');
+  let xml = await readFile(plistPath, 'utf8');
+  let changed = false;
+  if (xml.includes('<key>GIDClientID</key>')) {
+    const next = xml.replace(
+      /(<key>GIDClientID<\/key>\s*<string>)[^<]*(<\/string>)/,
+      `$1${clientId}$2`
+    );
+    if (next !== xml) {
+      xml = next;
+      changed = true;
+    }
+  } else {
+    const insertion = xml.lastIndexOf('</dict>');
+    if (insertion >= 0) {
+      const entry = `    <key>GIDClientID</key>\n    <string>${clientId}</string>\n`;
+      xml = xml.slice(0, insertion) + entry + xml.slice(insertion);
+      changed = true;
+    }
+  }
+  if (!xml.includes(`<string>${reversed}</string>`)) {
+    const urlTypesMatch = xml.match(/<key>CFBundleURLTypes<\/key>\s*<array>/);
+    if (urlTypesMatch) {
+      const idx = urlTypesMatch.index + urlTypesMatch[0].length;
+      const entry = [
+        '',
+        '        <dict>',
+        '            <key>CFBundleURLSchemes</key>',
+        '            <array>',
+        `                <string>${reversed}</string>`,
+        '            </array>',
+        '        </dict>',
+      ].join('\n');
+      xml = xml.slice(0, idx) + entry + xml.slice(idx);
+      changed = true;
+    }
+  }
+  if (changed) await writeFile(plistPath, xml);
 }
 
 async function syncAndroidBrandIcon() {
@@ -174,5 +248,8 @@ await syncAppName();
 await syncAndroidBrandIcon();
 await cameraPermission();
 await oauthDeepLink();
-if (platform === 'ios') await iosPrivacyManifest();
+if (platform === 'ios') {
+  await iosGoogleSignIn();
+  await iosPrivacyManifest();
+}
 capacitor('sync');

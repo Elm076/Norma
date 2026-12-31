@@ -18,14 +18,39 @@ La aplicación está lista para funcionar en modo **Local-First** (como invitado
 En **Authentication → URL Configuration**:
 - **Site URL:** la URL donde sirvas la PWA (p. ej. `https://tu-dominio.com` o `http://127.0.0.1:8000` en local).
 - **Redirect URLs:** añade:
-  - `app.formagym.coach://auth-callback` (para Android e iOS con Capacitor)
+  - `app.normagym.coach://auth-callback` (para Android e iOS con Capacitor)
   - `http://127.0.0.1:8000/` (desarrollo web local)
   - tu dominio web de producción si aplica.
 
 En **Authentication → Providers**:
 - **Email:** activado (puedes desactivar *Confirm email* durante pruebas locales para iniciar sesión al instante).
-- **Google:** pega tu Client ID y Client Secret de Google Cloud Console.
+- **Google:**
+  - En **Client IDs** pega tu **Web Client ID** (y si compilas en iOS, añade también el **iOS Client ID** separado por comas).
+  - En **Client Secret** pega el secreto del cliente web (solo requerido para el flujo web/navegador; el flujo nativo usa `id_token`).
 - **Apple:** configura Services ID, Key ID, Team ID y Private Key desde Apple Developer (obligatorio en iOS si ofreces acceso con Google).
+
+### Inicio de sesión nativo con Google (Android e iOS sin dominio propio)
+
+Para que el selector nativo de Google muestre **Norma** y su logotipo (en lugar de `*.supabase.co`) incluso en el plan gratuito de Supabase, Norma usa `@capgo/capacitor-social-login` + `grant_type=id_token` con verificación criptográfica de `nonce` (SHA-256).
+
+1. **Google Cloud Console → Pantalla de consentimiento de OAuth / Branding:**
+   - Configura el nombre **Norma** y sube el logotipo.
+   - Si está en modo *Prueba*, añade tus correos de prueba en **Público → Usuarios de prueba**.
+2. **Cliente OAuth de tipo "Aplicación web"** (obligatorio en Android e iOS):
+   - Copia su `Client ID` (`*.apps.googleusercontent.com`) y pégalo en `googleWebClientId` dentro de `forma/www/supabase-config.js` y en Supabase (**Providers → Google → Client IDs**).
+3. **Cliente OAuth de tipo "Android"** (en el **mismo** proyecto de Google Cloud):
+   - Obtén el `SHA-1` de tu keystore de desarrollo (y del de release / Play App Signing cuando publiques):
+     ```bash
+     cd forma/android && ./gradlew signingReport
+     ```
+   - Crea un ID de cliente OAuth de tipo **Android** con el nombre de paquete exacto de `forma/android/app/build.gradle` (`applicationId`) y ese `SHA-1`.
+   - Este ID de Android solo vive en Google Cloud Console (no se pega en `googleWebClientId`).
+4. **Cliente OAuth de tipo "iOS"** (solo si compilas en iOS):
+   - Crea un ID de cliente OAuth de tipo **iOS** con el Bundle ID de la app.
+   - Pega ese ID en `googleIosClientId` dentro de `forma/www/supabase-config.js` y añádelo también en Supabase (**Providers → Google → Client IDs**).
+   - Al ejecutar `npm run ios`, `mobile.mjs` registra automáticamente `GIDClientID` y el esquema invertido en `Info.plist`.
+
+> Si `googleWebClientId` está vacío (o en navegador web), Norma usa automáticamente el flujo OAuth PKCE por navegador como respaldo.
 
 ## 3. Desplegar la función de borrado de cuenta
 
@@ -40,19 +65,21 @@ Esta función valida el JWT del usuario y elimina su registro en `auth.users`, b
 
 ## 4. Conectar las claves en Norma
 
-Abre `forma/www/supabase-config.js` y rellena `url` y `anonKey` (disponibles en **Project Settings → API**):
+Abre `forma/www/supabase-config.js` y rellena `url`, `anonKey` (disponibles en **Project Settings → API**) y `googleWebClientId` (tu Client ID web de Google Cloud):
 
 ```js
 globalThis.FormaSupabaseConfig = {
   url: 'https://TU-PROYECTO.supabase.co',
   anonKey: 'TU_ANON_PUBLIC_KEY',
-  redirectUrl: 'app.formagym.coach://auth-callback',
+  redirectUrl: 'app.normagym.coach://auth-callback',
   webRedirectUrl: '',
+  googleWebClientId: 'TU-WEB-CLIENT-ID.apps.googleusercontent.com',
+  googleIosClientId: '',
 };
 ```
 
 > Nota: `anonKey` es la clave pública de cliente (nunca pongas la `service_role` key en la app). La seguridad recae en las políticas RLS de PostgreSQL.
 
-## 5. Compilar en Android / iOS con deep links OAuth
+## 5. Compilar en Android / iOS
 
-Al ejecutar `npm run android` o `npm run ios` dentro de `forma/`, `mobile.mjs` registra automáticamente el esquema `app.formagym.coach://auth-callback` en `AndroidManifest.xml` e `Info.plist`. Si instalas `@capacitor/browser`, el flujo OAuth usará Custom Tabs / ASWebAuthenticationSession del sistema automáticamente.
+Al ejecutar `npm run android` o `npm run ios` dentro de `forma/`, `mobile.mjs` sincroniza el plugin nativo de Google Sign-In (`@capgo/capacitor-social-login`), registra el esquema `app.normagym.coach://auth-callback` y, en iOS, añade automáticamente `GIDClientID` y el esquema inverso de Google si `googleIosClientId` está configurado.

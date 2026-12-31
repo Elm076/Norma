@@ -1,11 +1,37 @@
-// Cliente ligero de autenticación (Email, Google OAuth, Apple OAuth con PKCE S256)
+// Cliente ligero de autenticación (Email, Google nativo por id_token y OAuth PKCE S256)
 // y motor de sincronización Local-First contra Supabase (PostgREST + GoTrue + Edge Functions).
 // Cero dependencias externas: funciona en navegador, Capacitor (Android/iOS) y Node.js.
 globalThis.FormaCloud = (() => {
   const authKey = 'forma.auth.v1';
   const syncKey = 'forma.sync.v1';
   const pkceKey = 'forma.auth.pkce.v1';
-  const defaultNativeRedirect = 'app.formagym.coach://auth-callback';
+  const defaultNativeRedirect = 'app.normagym.coach://auth-callback';
+
+  function toHex(bytes) {
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, '0');
+    return out;
+  }
+
+  async function generateNoncePair() {
+    const bytes = new Uint8Array(32);
+    globalThis.crypto.getRandomValues(bytes);
+    const rawNonce = toHex(bytes);
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawNonce));
+    const nonceDigest = toHex(new Uint8Array(digest));
+    return { rawNonce, nonceDigest };
+  }
+
+  function isCancellationError(err) {
+    if (!err) return false;
+    const code = String(err.code || '').toUpperCase();
+    if (code === 'USER_CANCELLED' || code === 'CANCELED' || code === 'CANCELLED') return true;
+    const msg = String(err.message || err || '').toLowerCase();
+    return msg.includes('cancelled by user')
+      || msg.includes('canceled by user')
+      || msg.includes('user_cancelled')
+      || msg.includes('the user canceled');
+  }
 
   function toBase64Url(bytes) {
     let binary = '';
@@ -78,6 +104,21 @@ globalThis.FormaCloud = (() => {
     if (text.includes('already registered') || text.includes('already exists')) return 'Ya existe una cuenta con ese correo electrónico.';
     if (text.includes('password') && text.includes('6')) return 'La contraseña debe tener al menos 6 caracteres.';
     if (text.includes('provider is not enabled')) return 'Este proveedor OAuth aún no está activado en tu proyecto de Supabase.';
+    if (text.includes('nonce') && (text.includes('mismatch') || text.includes('id_token'))) {
+      return 'Error de seguridad (nonce) al validar el acceso con Google. Inténtalo de nuevo.';
+    }
+    if (text.includes('google cloud oauth is not configured') || text.includes('developer console') || text.includes('28404') || text.includes('28444') || text.includes('10:')) {
+      return 'Falta configurar el cliente Android (paquete y SHA-1) o el Web Client ID en Google Cloud Console.';
+    }
+    if (text.includes('unacceptable audience') || (text.includes('audience') && text.includes('client'))) {
+      return 'El Client ID de Google no está autorizado en Supabase (Authentication → Providers → Google → Client IDs).';
+    }
+    if (text.includes('no credentials available') || text.includes('no google accounts')) {
+      return 'No se encontró ninguna cuenta de Google disponible en este dispositivo.';
+    }
+    if (text.includes('account reauth failed')) {
+      return 'Google solicitó volver a verificar tu cuenta en este dispositivo. Revisa tus cuentas de Google o los usuarios de prueba en Google Cloud.';
+    }
     if (text.includes('network') || text.includes('failed to fetch')) return 'Sin conexión con el servidor. Tus cambios siguen guardados en este dispositivo.';
     return String(raw);
   }
@@ -113,6 +154,9 @@ globalThis.FormaCloud = (() => {
     seriesApi = globalThis.FormaSeries || null,
     isOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false),
     isNative = () => Boolean(globalThis.Capacitor?.isNativePlatform?.()),
+    platform = () => (globalThis.Capacitor?.getPlatform?.() || (isNative() ? 'android' : 'web')),
+    nativeGoogleSignIn = null,
+    nativeGoogleSignOut = null,
     openExternalUrl = null,
     closeExternalUrl = null,
     onRemoteChange = null,
@@ -142,6 +186,8 @@ globalThis.FormaCloud = (() => {
         anonKey: String(live?.anonKey ?? '').trim(),
         redirectUrl: String(live?.redirectUrl ?? defaultNativeRedirect).trim() || defaultNativeRedirect,
         webRedirectUrl: String(live?.webRedirectUrl ?? '').trim(),
+        googleWebClientId: String(live?.googleWebClientId ?? '').trim(),
+        googleIosClientId: String(live?.googleIosClientId ?? '').trim(),
       };
     }
 
@@ -391,6 +437,46 @@ globalThis.FormaCloud = (() => {
       return cfg.redirectUrl;
     }
 
+    function canUseNativeGoogle(cfg) {
+      if (!isNative() || typeof nativeGoogleSignIn !== 'function') return false;
+      const currentPlatform = String(platform() || '').toLowerCase();
+      if (currentPlatform === 'ios') return Boolean(cfg.googleIosClientId);
+      return Boolean(cfg.googleWebClientId);
+    }
+
+    async function signInWithIdToken({ provider = 'google', idToken, accessToken = '', nonce = '' } = {}) {
+      if (!['google', 'apple'].includes(provider)) {
+        return { ok: false, error: 'Proveedor OAuth no admitido.' };
+      }
+      if (!isConfigured()) {
+        return { ok: false, error: 'Añade tu URL y anonKey de Supabase en www/supabase-config.js para iniciar sesión.' };
+      }
+      const cleanToken = String(idToken ?? '').trim();
+      if (!cleanToken) {
+        return { ok: false, error: 'El proveedor no devolvió un token de identidad válido.' };
+      }
+      const body = {
+        provider,
+        id_token: cleanToken,
+        ...(nonce ? { nonce: String(nonce) } : {}),
+        ...(accessToken ? { access_token: String(accessToken) } : {}),
+      };
+      const res = await request('/auth/v1/token?grant_type=id_token', {
+        method: 'POST',
+        body,
+      });
+      if (!res.ok) {
+        lastError = res.error;
+        status = 'error';
+        emit();
+        return { ok: false, error: res.error };
+      }
+      const nextSession = extractSession(res.data, provider);
+      if (!nextSession) return { ok: false, error: 'No se pudo iniciar sesión con el proveedor.' };
+      await onSignedIn(nextSession);
+      return { ok: true, native: true, provider, session: getState().session };
+    }
+
     async function startOAuth(provider) {
       if (!['google', 'apple'].includes(provider)) {
         return { ok: false, error: 'Proveedor OAuth no admitido.' };
@@ -399,6 +485,37 @@ globalThis.FormaCloud = (() => {
         return { ok: false, error: 'Añade tu URL y anonKey de Supabase en www/supabase-config.js para activar Google y Apple.' };
       }
       const cfg = getConfig();
+      if (provider === 'google' && canUseNativeGoogle(cfg)) {
+        try {
+          const { rawNonce, nonceDigest } = await generateNoncePair();
+          const nativeRes = await nativeGoogleSignIn({
+            webClientId: cfg.googleWebClientId,
+            iosClientId: cfg.googleIosClientId,
+            nonce: nonceDigest,
+            platform: String(platform() || '').toLowerCase(),
+          });
+          if (nativeRes?.cancelled) return { ok: false, cancelled: true, error: '' };
+          const idToken = nativeRes?.idToken || nativeRes?.result?.idToken || '';
+          const accessToken = typeof nativeRes?.accessToken === 'string'
+            ? nativeRes.accessToken
+            : (nativeRes?.accessToken?.token || nativeRes?.result?.accessToken?.token || '');
+          if (!idToken) {
+            const msg = 'Google no devolvió un token de identidad válido.';
+            lastError = msg;
+            status = 'error';
+            emit();
+            return { ok: false, error: msg };
+          }
+          return await signInWithIdToken({ provider: 'google', idToken, accessToken, nonce: rawNonce });
+        } catch (err) {
+          if (isCancellationError(err)) return { ok: false, cancelled: true, error: '' };
+          const message = mapErrorMessage(err?.message || err);
+          lastError = message;
+          status = 'error';
+          emit();
+          return { ok: false, error: message };
+        }
+      }
       const pkce = await generatePkce();
       const redirectTo = oauthRedirectTarget();
       writeJson(pkceKey, { verifier: pkce.verifier, provider, redirectTo, createdAt: Date.now() });
@@ -810,8 +927,12 @@ globalThis.FormaCloud = (() => {
         }
       }
       const token = session.accessToken;
+      const provider = session.user?.provider;
       if (token && isOnline() && isConfigured()) {
         await request('/auth/v1/logout', { method: 'POST', token });
+      }
+      if (provider === 'google' && typeof nativeGoogleSignOut === 'function') {
+        try { await nativeGoogleSignOut(); } catch {}
       }
       await wipeLocalAccountData();
       return { ok: true };
@@ -823,12 +944,16 @@ globalThis.FormaCloud = (() => {
       if (!isOnline()) return { ok: false, error: 'Necesitas conexión a internet para eliminar tu cuenta.' };
       const activeSession = await ensureValidSession();
       if (!activeSession) return { ok: false, error: 'Inicia sesión de nuevo antes de eliminar tu cuenta.' };
+      const provider = activeSession.user?.provider;
       const res = await request('/functions/v1/delete-account', {
         method: 'POST',
         token: activeSession.accessToken,
         body: {},
       });
       if (!res.ok) return { ok: false, error: res.error };
+      if (provider === 'google' && typeof nativeGoogleSignOut === 'function') {
+        try { await nativeGoogleSignOut(); } catch {}
+      }
       await wipeLocalAccountData();
       return { ok: true };
     }
@@ -895,6 +1020,7 @@ globalThis.FormaCloud = (() => {
       attachLifecycle,
       signUpWithEmail,
       signInWithEmail,
+      signInWithIdToken,
       startOAuth,
       handleAuthCallback,
       updateDisplayName,
@@ -908,6 +1034,7 @@ globalThis.FormaCloud = (() => {
   return {
     createClient,
     generatePkce,
+    generateNoncePair,
     buildAuthorizeUrl,
     parseAuthCallbackUrl,
     authKey,

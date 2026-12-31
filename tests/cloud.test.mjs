@@ -91,6 +91,12 @@ function createMockSupabase() {
     pkceCodes.set(code, { userId: user.id, challenge, provider: user.provider });
   }
 
+  function makeFakeIdToken({ sub, email, name = '', nonce = '', aud = '' }) {
+    const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ sub, email, name, nonce, aud })).toString('base64url');
+    return `${header}.${payload}.fake-signature`;
+  }
+
   async function fetchImpl(rawUrl, options = {}) {
     const url = new URL(rawUrl);
     const method = options.method || 'GET';
@@ -124,6 +130,33 @@ function createMockSupabase() {
         if (digest !== entry.challenge) return jsonResponse(400, { error_description: 'Invalid code verifier' });
         pkceCodes.delete(body.auth_code);
         return jsonResponse(200, issueSession(users.get(entry.userId)));
+      }
+      if (grant === 'id_token') {
+        const parts = String(body.id_token || '').split('.');
+        if (parts.length !== 3) return jsonResponse(400, { error_description: 'Invalid id_token' });
+        let claims;
+        try {
+          claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+        } catch {
+          return jsonResponse(400, { error_description: 'Invalid id_token payload' });
+        }
+        if (claims.nonce || body.nonce) {
+          const expectedDigest = body.nonce
+            ? crypto.createHash('sha256').update(String(body.nonce)).digest('hex')
+            : '';
+          if (!body.nonce || !claims.nonce || expectedDigest !== claims.nonce) {
+            return jsonResponse(400, { msg: 'Passed nonce and nonce in id_token mismatch' });
+          }
+        }
+        let user = [...users.values()].find(u => u.email === claims.email);
+        if (!user) {
+          user = seedUser({
+            email: claims.email || 'native@gmail.com',
+            provider: body.provider || 'google',
+            displayName: claims.name || '',
+          });
+        }
+        return jsonResponse(200, issueSession(user));
       }
     }
     if (url.pathname === '/auth/v1/logout' && method === 'POST') {
@@ -179,7 +212,7 @@ function createMockSupabase() {
     return jsonResponse(404, { error: 'Not found: ' + url.pathname });
   }
 
-  return { fetchImpl, tables, users, calls, tick, seedUser, registerOAuthCode };
+  return { fetchImpl, tables, users, calls, tick, seedUser, registerOAuthCode, makeFakeIdToken };
 }
 
 test('modo invitado sin configurar Supabase funciona en local y avisa limpiamente al intentar acceder', async () => {
@@ -321,7 +354,7 @@ test('OAuth PKCE S256 (Google nativo y Apple web) construye URL correcta e inter
   let browserClosed = false;
 
   const nativeClient = FormaCloud.createClient({
-    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key', redirectUrl: 'app.formagym.coach://auth-callback' },
+    config: { url: 'https://demo.supabase.co', anonKey: 'anon-key', redirectUrl: 'app.normagym.coach://auth-callback' },
     storage,
     fetchImpl: server.fetchImpl,
     routinesStore: routines,
@@ -337,14 +370,14 @@ test('OAuth PKCE S256 (Google nativo y Apple web) construye URL correcta e inter
   const authUrl = new URL(openedUrl);
   assert.equal(authUrl.pathname, '/auth/v1/authorize');
   assert.equal(authUrl.searchParams.get('provider'), 'google');
-  assert.equal(authUrl.searchParams.get('redirect_to'), 'app.formagym.coach://auth-callback');
+  assert.equal(authUrl.searchParams.get('redirect_to'), 'app.normagym.coach://auth-callback');
   assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256');
   const challenge = authUrl.searchParams.get('code_challenge');
   assert.ok(challenge && challenge.length >= 40);
 
   // Simula el retorno por deep link desde el navegador del sistema.
   server.registerOAuthCode('code-google-999', googleUser, challenge);
-  const cb = await nativeClient.handleAuthCallback('app.formagym.coach://auth-callback?code=code-google-999');
+  const cb = await nativeClient.handleAuthCallback('app.normagym.coach://auth-callback?code=code-google-999');
   assert.equal(cb.ok, true);
   assert.equal(cb.handled, true);
   assert.equal(browserClosed, true);
@@ -570,4 +603,204 @@ test('comentario de entrenamiento y ediciones posteriores se sincronizan entre d
   assert.equal(server.tables.workout_logs.get(w.id).deleted_at !== null, true);
   assert.equal((await deviceB.sync()).ok, true);
   assert.equal(routinesB.getHistory().length, 0);
+});
+
+test('Google Sign-In nativo usa id_token + nonce SHA-256, migra datos de invitado y cierra sesión nativa', async () => {
+  const pair = await FormaCloud.generateNoncePair();
+  assert.match(pair.rawNonce, /^[0-9a-f]{64}$/);
+  assert.equal(pair.nonceDigest, crypto.createHash('sha256').update(pair.rawNonce).digest('hex'));
+
+  const server = createMockSupabase();
+  const storage = memoryStorage({
+    [FormaRoutines.storageKey]: JSON.stringify([
+      { id: 'rt-guest-google', name: 'Full Body Invitado', items: [{ exercise: 'squat', goal: 0, sets: 3, kg: 80 }], createdAt: 1000, updatedAt: 1000 },
+    ]),
+  });
+  const routines = FormaRoutines.createStore(storage, FormaExercises);
+  let browserOpened = false;
+  let receivedNativeArgs = null;
+  let nativeSignedOut = false;
+
+  const client = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      redirectUrl: 'app.normagym.coach://auth-callback',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage,
+    fetchImpl: server.fetchImpl,
+    routinesStore: routines,
+    seriesApi: FormaSeries,
+    isNative: () => true,
+    platform: () => 'android',
+    openExternalUrl: async () => { browserOpened = true; },
+    nativeGoogleSignIn: async args => {
+      receivedNativeArgs = args;
+      return {
+        idToken: server.makeFakeIdToken({
+          sub: 'google-sub-1',
+          email: 'norma.athlete@gmail.com',
+          name: 'Adrián Norma',
+          nonce: args.nonce,
+          aud: args.webClientId,
+        }),
+        accessToken: 'ya29.fake-access-token',
+      };
+    },
+    nativeGoogleSignOut: async () => { nativeSignedOut = true; },
+  });
+
+  const res = await client.startOAuth('google');
+  assert.equal(res.ok, true);
+  assert.equal(res.native, true);
+  assert.equal(browserOpened, false);
+  assert.equal(receivedNativeArgs.webClientId, '123456-web.apps.googleusercontent.com');
+  assert.equal(receivedNativeArgs.platform, 'android');
+  assert.match(receivedNativeArgs.nonce, /^[0-9a-f]{64}$/);
+
+  const tokenCall = server.calls.find(c => c.path === '/auth/v1/token?grant_type=id_token');
+  assert.ok(tokenCall);
+  assert.equal(tokenCall.body.provider, 'google');
+  assert.equal(crypto.createHash('sha256').update(tokenCall.body.nonce).digest('hex'), receivedNativeArgs.nonce);
+  assert.equal(client.getSession().user.email, 'norma.athlete@gmail.com');
+  assert.equal(client.getSession().user.provider, 'google');
+  assert.equal(client.getPendingCount(), 0);
+  assert.equal(server.tables.routines.size, 1);
+  assert.ok(FormaRoutines.isUuid(routines.list()[0].id));
+
+  const out = await client.signOut();
+  assert.equal(out.ok, true);
+  assert.equal(nativeSignedOut, true);
+  assert.equal(client.getSession(), null);
+});
+
+test('Google Sign-In nativo gestiona cancelación sin error, rechaza nonce inválido, mapea SHA-1 y cae a PKCE si falta config', async () => {
+  const server = createMockSupabase();
+
+  // 1. Cancelación del usuario en el selector nativo -> sin mensaje de error ni estado error.
+  const cancelledClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'android',
+    nativeGoogleSignIn: async () => {
+      const err = new Error('Google Sign-In cancelled by user');
+      err.code = 'USER_CANCELLED';
+      throw err;
+    },
+  });
+  const cancelRes = await cancelledClient.startOAuth('google');
+  assert.deepEqual(cancelRes, { ok: false, cancelled: true, error: '' });
+  assert.equal(cancelledClient.getState().status, 'idle');
+  assert.equal(cancelledClient.getState().error, '');
+
+  // 2. Nonce manipulado -> Supabase lo rechaza con mensaje claro en español.
+  const badNonceClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'android',
+    nativeGoogleSignIn: async () => ({
+      idToken: server.makeFakeIdToken({ sub: 's2', email: 'bad@gmail.com', nonce: 'wrong-digest' }),
+    }),
+  });
+  const badNonceRes = await badNonceClient.startOAuth('google');
+  assert.equal(badNonceRes.ok, false);
+  assert.match(badNonceRes.error, /nonce/i);
+
+  // 3. Error de Google Cloud Console (28444 / SHA-1) -> mensaje claro de configuración.
+  const misconfigClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'android',
+    nativeGoogleSignIn: async () => {
+      throw new Error('Google Sign-In failed: Google Cloud OAuth is not configured for this installed build ([28444])');
+    },
+  });
+  const misconfigRes = await misconfigClient.startOAuth('google');
+  assert.equal(misconfigRes.ok, false);
+  assert.match(misconfigRes.error, /SHA-1/i);
+
+  // 4. En iOS sin googleIosClientId, o en web aunque exista googleWebClientId -> usa respaldo PKCE.
+  let iosFallbackUrl = '';
+  const iosNoClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      redirectUrl: 'app.normagym.coach://auth-callback',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+      googleIosClientId: '',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'ios',
+    nativeGoogleSignIn: async () => { throw new Error('No debería invocarse sin googleIosClientId'); },
+    openExternalUrl: async url => { iosFallbackUrl = url; },
+  });
+  const iosRes = await iosNoClient.startOAuth('google');
+  assert.equal(iosRes.ok, true);
+  assert.match(iosFallbackUrl, /\/auth\/v1\/authorize/);
+
+  let webFallbackUrl = '';
+  const webClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      webRedirectUrl: 'http://127.0.0.1:8000/',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => false,
+    platform: () => 'web',
+    nativeGoogleSignIn: async () => { throw new Error('No debería invocarse en web'); },
+    openExternalUrl: async url => { webFallbackUrl = url; },
+  });
+  const webRes = await webClient.startOAuth('google');
+  assert.equal(webRes.ok, true);
+  assert.match(webFallbackUrl, /\/auth\/v1\/authorize/);
+
+  // 5. En iOS CON googleIosClientId -> usa flujo nativo pasando iosClientId + webClientId.
+  let iosNativeArgs = null;
+  const iosNativeClient = FormaCloud.createClient({
+    config: {
+      url: 'https://demo.supabase.co',
+      anonKey: 'anon-key',
+      googleWebClientId: '123456-web.apps.googleusercontent.com',
+      googleIosClientId: '999999-ios.apps.googleusercontent.com',
+    },
+    storage: memoryStorage(),
+    fetchImpl: server.fetchImpl,
+    isNative: () => true,
+    platform: () => 'ios',
+    nativeGoogleSignIn: async args => {
+      iosNativeArgs = args;
+      return {
+        idToken: server.makeFakeIdToken({ sub: 'ios-1', email: 'ios@gmail.com', nonce: args.nonce }),
+      };
+    },
+  });
+  const iosNativeRes = await iosNativeClient.startOAuth('google');
+  assert.equal(iosNativeRes.ok, true);
+  assert.equal(iosNativeRes.native, true);
+  assert.equal(iosNativeArgs.iosClientId, '999999-ios.apps.googleusercontent.com');
+  assert.equal(iosNativeArgs.webClientId, '123456-web.apps.googleusercontent.com');
 });

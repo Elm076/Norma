@@ -772,10 +772,67 @@
     onChange: updateRoutineChrome,
     exercises,
   });
+  let socialLoginPluginPromise = null;
+  let initializedGoogleKey = '';
+  function getSocialLoginPlugin() {
+    if (!native) return Promise.resolve(null);
+    if (!socialLoginPluginPromise) {
+      socialLoginPluginPromise = import('./vendor/capacitor.js')
+        .then(({ registerPlugin }) => registerPlugin('SocialLogin'))
+        .catch(() => null);
+    }
+    return socialLoginPluginPromise;
+  }
+  async function ensureGoogleSocialLogin({ webClientId, iosClientId, platform }) {
+    const plugin = await getSocialLoginPlugin();
+    if (!plugin) throw new Error('Plugin nativo de Google no disponible en esta compilación.');
+    const key = [platform, webClientId || '', iosClientId || ''].join('|');
+    if (initializedGoogleKey !== key) {
+      const google = {
+        mode: 'online',
+        ...(platform === 'ios'
+          ? {
+            iOSClientId: iosClientId,
+            ...(webClientId ? { iOSServerClientId: webClientId } : {}),
+          }
+          : {
+            webClientId,
+            skipAuthOnlyAuthorizationAfterSignIn: true,
+          }),
+      };
+      await plugin.initialize({ google });
+      initializedGoogleKey = key;
+    }
+    return plugin;
+  }
+
   cloud = FormaCloud.createClient({
     config: () => globalThis.FormaSupabaseConfig,
     routinesStore: routines?.store,
     seriesApi: FormaSeries,
+    nativeGoogleSignIn: native ? async ({ webClientId, iosClientId, nonce, platform }) => {
+      const plugin = await ensureGoogleSocialLogin({ webClientId, iosClientId, platform });
+      // En Android con BridgeActivity estándar no se pasa `scopes` (email y profile vienen por defecto).
+      const res = await plugin.login({
+        provider: 'google',
+        options: { nonce },
+      });
+      return {
+        idToken: res?.result?.idToken || '',
+        accessToken: res?.result?.accessToken?.token || '',
+      };
+    } : null,
+    nativeGoogleSignOut: native ? async () => {
+      const cfg = globalThis.FormaSupabaseConfig || {};
+      const currentPlatform = Capacitor.getPlatform();
+      if (currentPlatform === 'ios' ? !cfg.googleIosClientId : !cfg.googleWebClientId) return;
+      const plugin = await ensureGoogleSocialLogin({
+        webClientId: cfg.googleWebClientId,
+        iosClientId: cfg.googleIosClientId,
+        platform: currentPlatform,
+      });
+      await plugin.logout({ provider: 'google' });
+    } : null,
     onRemoteChange() {
       routines?.reloadAll();
       FormaSeries.refreshHistory();

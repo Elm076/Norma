@@ -1,5 +1,15 @@
 {
-  "appId": "app.formagym.coach",
+  "appId": "app.normagym.coach",
   "appName": "Norma",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "facebook": false,
+        "apple": true,
+        "twitter": false
+      }
+    }
+  }
 }

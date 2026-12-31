@@ -53,7 +53,7 @@ npm run ios
 npx cap open ios
 ```
 
-Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` de plataforma prepara `dist/`, incorpora el modelo y WebAssembly locales, genera el proyecto si hace falta, declara la cámara y sincroniza los cambios. Repite el comando después de modificar `www/`. El identificador de ejemplo es `app.formagym.coach`. En iOS, el script incluye [PrivacyInfo.xcprivacy](PrivacyInfo.xcprivacy) como recurso de la aplicación para [Filesystem](https://capacitorjs.com/docs/v8/apis/filesystem) y conserva el manifiesto si ya existe.
+Elige un dispositivo físico en el IDE y ejecuta la app. Cada comando `npm run` de plataforma prepara `dist/`, incorpora el modelo y WebAssembly locales, genera el proyecto si hace falta, declara la cámara y sincroniza los cambios. Repite el comando después de modificar `www/`. El identificador de ejemplo es `app.normagym.coach`. En iOS, el script incluye [PrivacyInfo.xcprivacy](PrivacyInfo.xcprivacy) como recurso de la aplicación para [Filesystem](https://capacitorjs.com/docs/v8/apis/filesystem) y conserva el manifiesto si ya existe.
 
 ## Rutinas de Hevy
 
