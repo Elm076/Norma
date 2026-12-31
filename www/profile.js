@@ -161,9 +161,14 @@ globalThis.FormaProfile = (() => {
       if (busy) return;
       setFeedback('');
       setBusy(true);
-      const res = await cloud.startOAuth(provider);
-      setBusy(false);
-      if (!res.ok && !res.cancelled) setFeedback(res.error, 'error');
+      try {
+        const res = await cloud.startOAuth(provider);
+        if (!res.ok && !res.cancelled) setFeedback(res.error, 'error');
+      } catch (err) {
+        setFeedback(err?.message || 'No se pudo iniciar sesión.', 'error');
+      } finally {
+        setBusy(false);
+      }
     }
 
     oauthGoogle.onclick = () => handleOAuth('google');

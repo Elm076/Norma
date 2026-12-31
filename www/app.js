@@ -772,16 +772,25 @@
     onChange: updateRoutineChrome,
     exercises,
   });
-  let socialLoginPluginPromise = null;
+  let socialLoginHandle = null;
   let initializedGoogleKey = '';
-  function getSocialLoginPlugin() {
-    if (!native) return Promise.resolve(null);
-    if (!socialLoginPluginPromise) {
-      socialLoginPluginPromise = import('./vendor/capacitor.js')
-        .then(({ registerPlugin }) => registerPlugin('SocialLogin'))
-        .catch(() => null);
+  async function getSocialLoginPlugin() {
+    if (!native) return null;
+    if (!socialLoginHandle) {
+      try {
+        const { registerPlugin } = await import('./vendor/capacitor.js');
+        const plugin = registerPlugin('SocialLogin');
+        // El Proxy de registerPlugin intercepta `.then`; devolverlo desde un async/Promise cuelga el await.
+        socialLoginHandle = {
+          initialize: opts => plugin.initialize(opts),
+          login: opts => plugin.login(opts),
+          logout: opts => plugin.logout(opts),
+        };
+      } catch {
+        return null;
+      }
     }
-    return socialLoginPluginPromise;
+    return socialLoginHandle;
   }
   async function ensureGoogleSocialLogin({ webClientId, iosClientId, platform }) {
     const plugin = await getSocialLoginPlugin();
